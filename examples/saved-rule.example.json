@@ -1,0 +1,34 @@
+{
+  "name": "monthly-finance-inbox",
+  "version": "1",
+  "query_spec": {
+    "schema_version": 1,
+    "root": "REPLACE_WITH_REGISTERED_ROOT_PATH_OR_ID",
+    "include_mode": "any",
+    "include": [
+      {"op": "lexical", "query": "invoice receipt statement"},
+      {
+        "op": "evidence",
+        "kind": "classification.document",
+        "minimum_confidence": 0.7,
+        "payload_contains": {"labels": "finance"}
+      }
+    ],
+    "exclude": [{"op": "path_glob", "pattern": "Finance/**"}],
+    "limit": 10000
+  },
+  "organization_spec": {
+    "schema_version": 1,
+    "summary": "Monthly finance inbox shadow rule",
+    "ambiguity_policy": "first_match",
+    "unmatched_policy": "leave",
+    "rules": [
+      {
+        "name": "Finance destination",
+        "when": [],
+        "destination_folder": "Finance/Inbox",
+        "naming": {"strategy": "preserve"}
+      }
+    ]
+  }
+}

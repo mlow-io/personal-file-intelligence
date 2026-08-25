@@ -77,3 +77,19 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 **Decision:** Workers claim one durable item with a time-bounded lease. Attempts are append-only, successful items are not repeated, and expired leases require a visible recovery transition.
 
 **Reason:** Long scans and model runs must survive process crashes and agent-session boundaries without ambiguous duplicate work.
+
+## ADR-012 - Agents author typed intent; deterministic code compiles it
+
+**Status:** Accepted
+
+**Decision:** Natural-language interpretation ends at versioned QuerySpec and OrganizationSpec contracts. Deterministic code evaluates predicates, snapshots files, resolves ordered rules, validates paths/collisions, and constructs exact plans.
+
+**Reason:** This keeps language flexibility while making repeated organization requests inspectable, testable, token-efficient, and stable across model changes.
+
+## ADR-013 - Refresh creates a new selection and a diff
+
+**Status:** Accepted
+
+**Decision:** An unchanged query and snapshot reuse an immutable selection. Changed results create a new selection linked to the prior snapshot with added, removed, and unchanged counts.
+
+**Reason:** A saved rule must never make an old approval appear to cover newly discovered files.

@@ -67,6 +67,12 @@ Providers advertise capabilities and use one of three adapters:
 
 Versioned escalation policies choose eligible providers by evidence kind and advance on ambiguity, low confidence, or exhausted retries. Cost and privacy labels remain declared policy data; later schedulers can enforce budgets without changing evidence identity.
 
+## Typed intent compiler
+
+Agents translate niche natural-language requests into versioned data contracts; they do not assemble filesystem calls. `QuerySpec` evaluates explicit include/exclude predicates over paths, metadata, current evidence, corrections, and relationships. The resulting immutable selection is reused when both the normalized spec and filesystem snapshot are unchanged. A changed result creates a new selection and an inspectable added/removed diff.
+
+`OrganizationSpec` applies ordered destination rules to one selection with explicit ambiguity and unmatched policies. The compiler preserves the selection snapshot's expected file identity and produces the same plan hash for unchanged input. Saved rules bind both specs; shadow runs persist projected action diffs but never create a proposal or mutate files.
+
 ## Agent tools
 
 The CLI follows the useful parts of Rote's tool contract:

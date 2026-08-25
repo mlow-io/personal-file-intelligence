@@ -37,6 +37,7 @@ from .jobs import (
     register_provider,
     run_job,
 )
+from .specs import compile_organization_spec, list_rules, run_query_spec, save_rule, shadow_rule
 from .plans import apply_proposal, create_proposal, preflight, proposal_details, undo_transaction
 from .scanner import exact_duplicate_groups, hash_files, register_root, scan_root
 from .search import create_selection, resolve_root_id, search_files, selection_details
@@ -212,6 +213,17 @@ def build_parser() -> argparse.ArgumentParser:
     job_recover.add_argument("--job")
     job_import = commands.add_parser("job-result-import", help="Import JSONL results for awaiting external-agent items")
     job_import.add_argument("jsonl")
+
+    query_run = commands.add_parser("query-run", help="Compile a typed QuerySpec into a reusable immutable selection")
+    query_run.add_argument("spec")
+    organization_compile = commands.add_parser("organization-compile", help="Compile typed organization rules into an exact proposal")
+    organization_compile.add_argument("spec")
+    organization_compile.add_argument("--shadow", action="store_true", help="Return the plan without persisting a proposal")
+    rule_save = commands.add_parser("rule-save", help="Save an immutable versioned query and organization rule")
+    rule_save.add_argument("spec")
+    commands.add_parser("rules", help="List saved rules")
+    rule_shadow = commands.add_parser("rule-shadow", help="Evaluate a saved rule without filesystem mutation and diff the prior run")
+    rule_shadow.add_argument("rule")
 
     review = commands.add_parser("review-export", help="Export bounded JSONL records for an external agent or VLM")
     review.add_argument("selection_id")
@@ -452,6 +464,16 @@ def dispatch(args: argparse.Namespace) -> Any:
             return {"recovered_count": recover_expired_leases(ledger, args.job)}
         if args.command == "job-result-import":
             return import_external_results(ledger, args.jsonl)
+        if args.command == "query-run":
+            return run_query_spec(ledger, args.spec)
+        if args.command == "organization-compile":
+            return compile_organization_spec(ledger, args.spec, persist_proposal=not args.shadow)
+        if args.command == "rule-save":
+            return save_rule(ledger, args.spec)
+        if args.command == "rules":
+            return list_rules(ledger)
+        if args.command == "rule-shadow":
+            return shadow_rule(ledger, args.rule)
         if args.command == "review-export":
             return {
                 "selection_id": args.selection_id,

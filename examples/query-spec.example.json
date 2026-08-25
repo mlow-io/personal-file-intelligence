@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "root": "REPLACE_WITH_REGISTERED_ROOT_PATH_OR_ID",
+  "include_mode": "all",
+  "include": [
+    {"op": "extension_in", "values": ["pdf", "docx", "txt"]},
+    {"op": "lexical", "query": "invoice receipt"}
+  ],
+  "exclude": [
+    {"op": "path_glob", "pattern": "Archive/**"}
+  ],
+  "limit": 10000
+}

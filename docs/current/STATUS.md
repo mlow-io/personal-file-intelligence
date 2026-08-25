@@ -1,7 +1,7 @@
 # Build Status Ledger
 
 **Updated:** August 25, 2026  
-**Current cursor:** M5 - Query and organization compiler
+**Current cursor:** M6 - Transaction expansion and capabilities
 
 ## Baseline already complete
 
@@ -25,10 +25,11 @@ Baseline commit: `f111c06 feat: add headless personal file intelligence kit`
 - M2 - Ledger lifecycle and diagnostics
 - M3 - Evidence graph, requirements, taxonomies, and relationships
 - M4 - Jobs, providers, and escalation
+- M5 - Query and organization compiler
 
 ## Current milestone
 
-M5 adds typed query and organization specifications, deterministic compilation, saved rules, and shadow evaluation.
+M6 adds copy and quarantine effects, root locks, capability approvals, and stronger transaction recovery.
 
 ## Validation history
 
@@ -45,6 +46,9 @@ M5 adds typed query and organization specifications, deterministic compilation, 
 - 2026-08-25: Built-in text jobs completed once and resumed without repeating successful items.
 - 2026-08-25: External-agent request/export/import and expired-lease recovery validated.
 - 2026-08-25: Eleven automated tests passed after provider and job orchestration.
+- 2026-08-25: Identical QuerySpec runs reused the same immutable selection; changed membership produced an explicit refresh diff.
+- 2026-08-25: Organization compilation produced stable plans and saved-rule shadow runs diffed projected actions.
+- 2026-08-25: Thirteen automated tests passed after typed intent compilation.
 
 ## Known risks
 
@@ -57,4 +61,4 @@ M5 adds typed query and organization specifications, deterministic compilation, 
 
 ## Next action
 
-Implement M5: typed query and organization specs, deterministic compilation, saved rules, and shadow evaluation.
+Implement M6: copy/quarantine actions, locks, capability approvals, and recovery inspection.

@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "selection_id": "REPLACE_WITH_SELECTION_ID",
+  "summary": "Route reviewed finance documents",
+  "ambiguity_policy": "first_match",
+  "unmatched_policy": "leave",
+  "rules": [
+    {
+      "name": "Receipts first",
+      "when": [
+        {
+          "op": "evidence",
+          "kind": "classification.document",
+          "minimum_confidence": 0.7,
+          "payload_equals": {"label": "receipt"}
+        }
+      ],
+      "destination_folder": "Finance/Receipts",
+      "naming": {"strategy": "preserve"},
+      "reason": "Reviewed receipt classification"
+    },
+    {
+      "name": "Other finance files",
+      "when": [{"op": "lexical", "query": "invoice statement"}],
+      "destination_folder": "Finance/Documents",
+      "naming": {"strategy": "preserve"}
+    }
+  ]
+}

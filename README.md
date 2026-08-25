@@ -22,6 +22,7 @@ The kit maintains one SQLite ledger containing file identity, content hashes, ex
 - Workflow evidence requirements with missing/stale/failed/low-confidence coverage reports
 - Provenance edges, non-destructive user corrections, versioned taxonomies, and typed relationships
 - Registered local/command/external providers with per-item attempts, expiring leases, resume, cancel, and confidence-based escalation
+- Typed QuerySpec and OrganizationSpec compilers, immutable selection refresh diffs, saved rules, and mutation-free shadow runs
 
 There is deliberately no raw delete command, overwrite mode, autonomous purge, cross-volume move, whole-Mac scan, or UI.
 
@@ -41,6 +42,8 @@ bin/pfi evidence-coverage basic-document-organization --root "$HOME/Desktop"
 bin/pfi provider-load config/providers/native-text.json
 bin/pfi provider-load config/providers/agent-review.json
 bin/pfi policy-load config/policies/personal-default.v1.json
+bin/pfi query-run examples/query-spec.example.json
+bin/pfi organization-compile examples/organization-spec.example.json --shadow
 ```
 
 Use the returned selection ID to inspect evidence or prepare a proposal. See the installed `pfi-*` skills for the complete agent workflows.
@@ -100,4 +103,5 @@ The future Rote integration should call the same domain contracts or import the 
 - [Architecture](docs/ARCHITECTURE.md)
 - [What MediaVault added](docs/MEDIAVAULT-DELTA.md)
 - [Evidence contract](docs/EVIDENCE-CONTRACT.md)
+- [Typed spec contracts](docs/SPEC-CONTRACTS.md)
 - [Roadmap and current limits](docs/ROADMAP.md)

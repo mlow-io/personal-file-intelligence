@@ -14,6 +14,9 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Artifact provenance edges, superseding user corrections, immutable versioned taxonomies, and typed exact/inferred/user relationships.
 - Provider registry with built-in text, trusted JSON-command, and explicit external-agent adapters.
 - Durable job items and attempts with expiring leases, retry, resume, cancellation, external result import, and confidence/ambiguity escalation.
+- Versioned QuerySpec predicates and deterministic immutable selection reuse/refresh diffs.
+- Versioned OrganizationSpec rules with explicit precedence, ambiguity, unmatched, naming, path, and collision policy.
+- Immutable saved rules and persisted shadow-run action diffs.
 
 ## 0.1.0 - 2026-08-25
 

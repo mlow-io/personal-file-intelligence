@@ -182,6 +182,53 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
+    Migration(
+        version=5,
+        name="typed query organization and saved rules",
+        sql=r"""
+        ALTER TABLE selections ADD COLUMN query_spec_hash TEXT;
+        ALTER TABLE selections ADD COLUMN refreshed_from_selection_id TEXT REFERENCES selections(selection_id);
+        CREATE INDEX IF NOT EXISTS idx_selections_query_snapshot
+            ON selections(query_spec_hash, snapshot_hash);
+
+        CREATE TABLE IF NOT EXISTS saved_rules (
+            rule_id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            version TEXT NOT NULL,
+            query_spec_json TEXT NOT NULL,
+            organization_spec_json TEXT NOT NULL,
+            spec_hash TEXT NOT NULL,
+            state TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE(name, version)
+        );
+
+        CREATE TABLE IF NOT EXISTS rule_runs (
+            run_id TEXT PRIMARY KEY,
+            rule_id TEXT NOT NULL REFERENCES saved_rules(rule_id),
+            mode TEXT NOT NULL,
+            selection_id TEXT NOT NULL REFERENCES selections(selection_id),
+            proposal_id TEXT REFERENCES proposals(proposal_id),
+            snapshot_hash TEXT NOT NULL,
+            plan_hash TEXT,
+            result_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_rule_runs_rule ON rule_runs(rule_id, created_at);
+
+        CREATE TABLE IF NOT EXISTS selection_refreshes (
+            refresh_id TEXT PRIMARY KEY,
+            previous_selection_id TEXT REFERENCES selections(selection_id),
+            new_selection_id TEXT NOT NULL REFERENCES selections(selection_id),
+            query_spec_hash TEXT NOT NULL,
+            added_json TEXT NOT NULL,
+            removed_json TEXT NOT NULL,
+            unchanged_count INTEGER NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        """,
+    ),
 )
 
 
