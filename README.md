@@ -1,0 +1,86 @@
+# Personal File Intelligence Kit
+
+A rapid, headless personal file-intelligence engine for Codex, Claude, scripts, and a future RoteOrganizerMac adapter.
+
+The kit maintains one SQLite ledger containing file identity, content hashes, extracted text, model evidence, embeddings, jobs, immutable selections, proposals, transaction journals, and undo state. Agents call the JSON-first `pfi` CLI through workflow skills. They do not move files directly.
+
+## What works now
+
+- Incremental directory inventory with best-effort rename continuity
+- Optional SHA-256 content identity and exact-duplicate foundations
+- Text extraction for plain text, PDF, and DOCX
+- SQLite FTS5 lexical/path search
+- Exact-duplicate reports after hashing
+- Versioned JSONL evidence import from any agent, VLM, or script
+- Optional Sentence Transformers embeddings on MPS with brute-force semantic search
+- Configurable multi-tier Hugging Face image-safety escalation on MPS
+- Immutable saved selections
+- Hashed organization proposals
+- Preflight, no-overwrite same-root moves, operation journal, and verified undo
+- Four related Codex/Claude skills sharing the same engine and ledger
+
+There is deliberately no raw delete command, overwrite mode, autonomous purge, cross-volume move, whole-Mac scan, or UI.
+
+## Start using it
+
+```sh
+cd ~/personal-file-intelligence
+bin/pfi init
+bin/pfi scan "$HOME/Desktop" --hash
+bin/pfi extract-text --root "$HOME/Desktop"
+bin/pfi search "receipt" --root "$HOME/Desktop" --save-selection
+```
+
+Use the returned selection ID to inspect evidence or prepare a proposal. See the installed `pfi-*` skills for the complete agent workflows.
+
+Install or refresh the repository-backed skills without duplicating them:
+
+```sh
+python3 scripts/install_skills.py
+```
+
+For a disposable first trial:
+
+```sh
+mkdir -p /tmp/pfi-demo
+printf 'Example receipt' > /tmp/pfi-demo/receipt.txt
+PFI_STATE_DIR=/tmp/pfi-state bin/pfi scan /tmp/pfi-demo --hash
+PFI_STATE_DIR=/tmp/pfi-state bin/pfi extract-text --root /tmp/pfi-demo
+PFI_STATE_DIR=/tmp/pfi-state bin/pfi search receipt --root /tmp/pfi-demo --save-selection
+```
+
+## Optional local ML
+
+Create a virtual environment before installing the larger ML stack:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -e '.[ml,dev]'
+.venv/bin/pfi embed-text --root "$HOME/Desktop" --model MODEL_ID --device mps
+```
+
+The sensitive-media configuration intentionally contains placeholders. Model choice, labels, calibration, and false-negative tolerance must be benchmarked rather than hidden in the architecture.
+
+## Agent boundary
+
+```text
+Codex / Claude / another agent
+            │
+       workflow skill
+            │
+       JSON-first CLI
+            │
+  SQLite ledger + policies
+      │          │
+ evidence      proposals
+ workers       transactions
+```
+
+The future Rote integration should call the same domain contracts or import the ledger data. It should not copy these skills' business logic into another manifest.
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [What MediaVault added](docs/MEDIAVAULT-DELTA.md)
+- [Evidence contract](docs/EVIDENCE-CONTRACT.md)
+- [Roadmap and current limits](docs/ROADMAP.md)

@@ -1,0 +1,4 @@
+interface:
+  display_name: "PFI Enrich Files"
+  short_description: "Add text, vectors, and model evidence"
+  default_prompt: "Use $pfi-enrich-files to add the missing evidence needed for this file task."

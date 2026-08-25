@@ -1,0 +1,12 @@
+{
+  "selection_id": "REPLACE_WITH_SELECTION_ID",
+  "summary": "Move reviewed receipts into Finance/Receipts",
+  "operations": [
+    {
+      "file_id": "REPLACE_WITH_FILE_ID",
+      "destination_relative_path": "Finance/Receipts/example.pdf",
+      "reason": "OCR and agent review identified a receipt"
+    }
+  ]
+}
+

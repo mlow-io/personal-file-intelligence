@@ -1,0 +1,4 @@
+interface:
+  display_name: "PFI Organize Files"
+  short_description: "Plan and apply reviewed reversible file moves"
+  default_prompt: "Use $pfi-organize-files to create a safe reviewed organization proposal for this directory."

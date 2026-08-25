@@ -1,0 +1,9 @@
+name = "sensitive-media-agent-review"
+version = 1
+
+# Immediately usable without local model dependencies. Every image remains
+# ambiguous and is emitted as a saved selection for Codex, Claude, or a human.
+[[tiers]]
+id = "agent-or-human-review"
+adapter = "agent-review"
+

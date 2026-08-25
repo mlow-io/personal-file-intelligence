@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+REPO_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+PYTHON_BIN=python3
+if [ -x "$REPO_DIR/.venv/bin/python" ]; then
+  PYTHON_BIN="$REPO_DIR/.venv/bin/python"
+fi
+PYTHONPATH="$REPO_DIR/src${PYTHONPATH:+:$PYTHONPATH}" exec "$PYTHON_BIN" -m pfi "$@"

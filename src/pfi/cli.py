@@ -1,0 +1,300 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from .config import load_settings
+from .db import Ledger
+from .evidence import enrich_text, import_artifacts, list_artifacts, query_artifacts, records_for_agent_review
+from .ml import embed_text, run_sensitive_media_pipeline, semantic_search
+from .plans import apply_proposal, create_proposal, preflight, proposal_details, undo_transaction
+from .scanner import exact_duplicate_groups, hash_files, register_root, scan_root
+from .search import create_selection, resolve_root_id, search_files, selection_details
+from .util import canonical_json
+
+
+def _emit(value: Any) -> None:
+    print(json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False))
+
+
+def _ledger(args: argparse.Namespace) -> Ledger:
+    settings = load_settings(args.state_dir)
+    return Ledger(settings.database_path)
+
+
+def _add_global(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--state-dir",
+        help="Ledger directory (default: PFI_STATE_DIR or ~/Library/Application Support/PersonalFileIntelligenceKit)",
+    )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="pfi", description="Persistent local file evidence and organization CLI")
+    _add_global(parser)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    commands.add_parser("init", help="Create or migrate the ledger")
+
+    commands.add_parser("status", help="Summarize ledger contents and recent state")
+
+    roots = commands.add_parser("roots", help="List registered roots")
+    roots.set_defaults(action="list")
+
+    add_root = commands.add_parser("root-add", help="Register a selected directory")
+    add_root.add_argument("path")
+
+    scan = commands.add_parser("scan", help="Incrementally inventory a selected directory")
+    scan.add_argument("path")
+    scan.add_argument("--hash", action="store_true", dest="hash_all")
+    scan.add_argument("--include-hidden", action="store_true")
+
+    hash_command = commands.add_parser("hash", help="Hash active files that lack content identity")
+    hash_command.add_argument("--root")
+    hash_command.add_argument("--limit", type=int)
+
+    duplicates = commands.add_parser("duplicates", help="Report exact duplicate groups from SHA-256 identity")
+    duplicates.add_argument("--root")
+    duplicates.add_argument("--limit", type=int, default=100)
+
+    extract = commands.add_parser("extract-text", help="Persist text evidence and update full-text search")
+    extract.add_argument("--selection")
+    extract.add_argument("--root")
+    extract.add_argument("--limit", type=int)
+
+    search = commands.add_parser("search", help="Lexical/path search over the maintained ledger")
+    search.add_argument("query", nargs="?", default="")
+    search.add_argument("--root")
+    search.add_argument("--ext", action="append", default=[])
+    search.add_argument("--limit", type=int, default=100)
+    search.add_argument("--save-selection", action="store_true")
+
+    semantic = commands.add_parser("semantic-search", help="Brute-force semantic search over stored text vectors")
+    semantic.add_argument("query")
+    semantic.add_argument("--model", required=True)
+    semantic.add_argument("--device", default="mps")
+    semantic.add_argument("--root")
+    semantic.add_argument("--limit", type=int, default=25)
+    semantic.add_argument("--save-selection", action="store_true")
+
+    select = commands.add_parser("selection-create", help="Save an immutable selection from explicit file IDs")
+    select.add_argument("file_ids", nargs="+")
+    select.add_argument("--root")
+    select.add_argument("--reason", default="explicit agent selection")
+
+    selection_show = commands.add_parser("selection-show", help="Inspect a saved selection")
+    selection_show.add_argument("selection_id")
+
+    evidence_import = commands.add_parser("evidence-import", help="Import versioned external-agent/model JSONL evidence")
+    evidence_import.add_argument("jsonl")
+
+    evidence_list = commands.add_parser("evidence-list", help="Inspect persisted evidence for one file")
+    evidence_list.add_argument("file_id")
+
+    evidence_query = commands.add_parser("evidence-query", help="Query the latest evidence of one kind per file")
+    evidence_query.add_argument("--kind", required=True)
+    evidence_query.add_argument("--root")
+    evidence_query.add_argument("--decision")
+    evidence_query.add_argument("--provider")
+    evidence_query.add_argument("--minimum-confidence", type=float)
+    evidence_query.add_argument("--limit", type=int, default=200)
+    evidence_query.add_argument("--save-selection", action="store_true")
+
+    review = commands.add_parser("review-export", help="Export bounded JSONL records for an external agent or VLM")
+    review.add_argument("selection_id")
+    review.add_argument("--kind", required=True)
+    review.add_argument("--limit", type=int, default=50)
+
+    embeddings = commands.add_parser("embed-text", help="Create optional local text embeddings")
+    embeddings.add_argument("--model", required=True)
+    embeddings.add_argument("--device", default="mps")
+    embeddings.add_argument("--selection")
+    embeddings.add_argument("--root")
+    embeddings.add_argument("--limit", type=int)
+
+    sensitive = commands.add_parser("classify-sensitive", help="Run a configured multi-tier image-safety pipeline")
+    sensitive.add_argument("selection_id")
+    sensitive.add_argument("--config", required=True)
+
+    proposal_create = commands.add_parser("proposal-create", help="Create a plan from a JSON specification")
+    proposal_create.add_argument("spec")
+
+    proposal_show = commands.add_parser("proposal-show", help="Inspect a proposal and its exact plan")
+    proposal_show.add_argument("proposal_id")
+
+    proposal_preflight = commands.add_parser("proposal-preflight", help="Revalidate a proposal without mutation")
+    proposal_preflight.add_argument("proposal_id")
+
+    proposal_apply = commands.add_parser("proposal-apply", help="Apply a preflighted proposal with exact hash approval")
+    proposal_apply.add_argument("proposal_id")
+    proposal_apply.add_argument("--approve", required=True, dest="approval_hash")
+    proposal_apply.add_argument("--actor", default="human")
+
+    undo = commands.add_parser("transaction-undo", help="Undo an unchanged completed transaction")
+    undo.add_argument("transaction_id")
+    undo.add_argument("--approve", required=True)
+    undo.add_argument("--actor", default="human")
+
+    jobs = commands.add_parser("jobs", help="List recent persisted jobs")
+    jobs.add_argument("--limit", type=int, default=25)
+
+    transactions = commands.add_parser("transactions", help="List recent transactions")
+    transactions.add_argument("--limit", type=int, default=25)
+    return parser
+
+
+def dispatch(args: argparse.Namespace) -> Any:
+    settings = load_settings(args.state_dir)
+    with Ledger(settings.database_path) as ledger:
+        if args.command == "init":
+            settings.quarantine_dir.mkdir(parents=True, exist_ok=True)
+            return {"schema_version": 1, "state_dir": str(settings.state_dir), "database": str(settings.database_path)}
+        if args.command == "status":
+            counts = {
+                table: ledger.connection.execute(f"SELECT COUNT(*) AS count FROM {table}").fetchone()["count"]
+                for table in ("roots", "files", "content_objects", "artifacts", "vectors", "jobs", "selections", "proposals", "transactions")
+            }
+            active_files = ledger.connection.execute("SELECT COUNT(*) AS count FROM files WHERE status='active'").fetchone()["count"]
+            return {"schema_version": 1, "database": str(settings.database_path), "counts": counts, "active_files": active_files}
+        if args.command == "roots":
+            return {"roots": [dict(row) for row in ledger.connection.execute("SELECT * FROM roots ORDER BY path")]}
+        if args.command == "root-add":
+            return register_root(ledger, args.path)
+        if args.command == "scan":
+            return scan_root(ledger, args.path, hash_all=args.hash_all, include_hidden=args.include_hidden)
+        if args.command == "hash":
+            return hash_files(ledger, root_id=resolve_root_id(ledger, args.root), limit=args.limit)
+        if args.command == "duplicates":
+            return exact_duplicate_groups(
+                ledger, root_id=resolve_root_id(ledger, args.root), limit=args.limit
+            )
+        if args.command == "extract-text":
+            return enrich_text(
+                ledger,
+                selection_id=args.selection,
+                root_id=resolve_root_id(ledger, args.root),
+                limit=args.limit,
+            )
+        if args.command == "search":
+            root_id = resolve_root_id(ledger, args.root)
+            result = search_files(
+                ledger, query=args.query, root_id=root_id, extensions=args.ext, limit=args.limit
+            )
+            if args.save_selection and result["items"]:
+                result["selection"] = create_selection(
+                    ledger,
+                    file_ids=[item["file_id"] for item in result["items"]],
+                    query={"type": "lexical", "query": args.query, "extensions": args.ext},
+                    root_id=root_id,
+                )
+            return result
+        if args.command == "semantic-search":
+            root_id = resolve_root_id(ledger, args.root)
+            result = semantic_search(
+                ledger,
+                query=args.query,
+                model_name=args.model,
+                device=args.device,
+                root_id=root_id,
+                limit=args.limit,
+            )
+            if args.save_selection and result["items"]:
+                result["selection"] = create_selection(
+                    ledger,
+                    file_ids=[item["file_id"] for item in result["items"]],
+                    query={"type": "semantic", "query": args.query, "model": args.model},
+                    root_id=root_id,
+                )
+            return result
+        if args.command == "selection-create":
+            return create_selection(
+                ledger,
+                file_ids=args.file_ids,
+                query={"type": "explicit", "reason": args.reason},
+                root_id=resolve_root_id(ledger, args.root),
+            )
+        if args.command == "selection-show":
+            return selection_details(ledger, args.selection_id)
+        if args.command == "evidence-import":
+            return import_artifacts(ledger, args.jsonl)
+        if args.command == "evidence-list":
+            return {"file_id": args.file_id, "artifacts": list_artifacts(ledger, args.file_id)}
+        if args.command == "evidence-query":
+            root_id = resolve_root_id(ledger, args.root)
+            result = query_artifacts(
+                ledger,
+                kind=args.kind,
+                root_id=root_id,
+                decision=args.decision,
+                provider=args.provider,
+                minimum_confidence=args.minimum_confidence,
+                limit=args.limit,
+            )
+            if args.save_selection and result["items"]:
+                result["selection"] = create_selection(
+                    ledger,
+                    file_ids=[item["file_id"] for item in result["items"]],
+                    query={
+                        "type": "evidence",
+                        "kind": args.kind,
+                        "decision": args.decision,
+                        "provider": args.provider,
+                        "minimum_confidence": args.minimum_confidence,
+                    },
+                    root_id=root_id,
+                )
+            return result
+        if args.command == "review-export":
+            return {
+                "selection_id": args.selection_id,
+                "kind": args.kind,
+                "records": list(records_for_agent_review(ledger, args.selection_id, kind=args.kind, limit=args.limit)),
+            }
+        if args.command == "embed-text":
+            return embed_text(
+                ledger,
+                model_name=args.model,
+                device=args.device,
+                selection_id=args.selection,
+                root_id=resolve_root_id(ledger, args.root),
+                limit=args.limit,
+            )
+        if args.command == "classify-sensitive":
+            return run_sensitive_media_pipeline(
+                ledger, selection_id=args.selection_id, config_path=args.config
+            )
+        if args.command == "proposal-create":
+            spec = json.loads(Path(args.spec).expanduser().read_text(encoding="utf-8"))
+            return create_proposal(ledger, spec)
+        if args.command == "proposal-show":
+            return proposal_details(ledger, args.proposal_id)
+        if args.command == "proposal-preflight":
+            return preflight(ledger, args.proposal_id)
+        if args.command == "proposal-apply":
+            return apply_proposal(ledger, args.proposal_id, args.approval_hash, actor=args.actor)
+        if args.command == "transaction-undo":
+            return undo_transaction(ledger, args.transaction_id, args.approve, actor=args.actor)
+        if args.command == "jobs":
+            rows = ledger.connection.execute(
+                "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (max(1, min(args.limit, 200)),)
+            ).fetchall()
+            return {"jobs": [dict(row) for row in rows]}
+        if args.command == "transactions":
+            rows = ledger.connection.execute(
+                "SELECT * FROM transactions ORDER BY created_at DESC LIMIT ?", (max(1, min(args.limit, 200)),)
+            ).fetchall()
+            return {"transactions": [dict(row) for row in rows]}
+    raise RuntimeError(f"unhandled command: {args.command}")
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        _emit(dispatch(args))
+    except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as exc:
+        print(canonical_json({"ok": False, "error": str(exc), "command": args.command}), file=sys.stderr)
+        raise SystemExit(2) from exc

@@ -1,0 +1,4 @@
+interface:
+  display_name: "PFI Index Files"
+  short_description: "Build and refresh the persistent file ledger"
+  default_prompt: "Use $pfi-index-files to index a selected directory into my local file-intelligence ledger."

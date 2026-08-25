@@ -1,0 +1,2 @@
+{"file_id":"REPLACE_WITH_FILE_ID","kind":"classification.sensitive","provider":"external-agent","model":"agent-vision","version":"1","confidence":0.98,"payload":{"decision":"safe","labels":["document"],"reason":"Reviewed image contents"}}
+

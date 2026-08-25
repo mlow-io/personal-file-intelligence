@@ -1,0 +1,55 @@
+# Architecture
+
+## Purpose
+
+This repository is the smallest useful implementation of the shared RoteOrganizerMac and MediaVault architecture. It optimizes for personal use through agents before investing in a native UI.
+
+## Authority order
+
+1. SQLite ledger and transaction state
+2. Immutable selection and proposal contracts
+3. Versioned evidence artifacts
+4. Model or agent explanations
+
+The filesystem remains the byte source. A model result never silently becomes file state.
+
+## Layers
+
+```text
+Skills: index | enrich | search | organize
+                    ↓
+JSON CLI and stable IDs
+                    ↓
+Search | evidence | selection | plan | transaction services
+                    ↓
+SQLite: roots, files, content, artifacts, vectors, jobs,
+        selections, proposals, operations, audit events
+                    ↓
+Selected filesystem roots
+```
+
+## Identity
+
+- `file_id` is the durable application identity.
+- `(device, inode)` provides best-effort rename continuity on the same volume.
+- `relative_path` is a location, not identity.
+- SHA-256 is byte-content identity.
+- Evidence keys include provider, model, version, configuration hash, and input hash.
+
+This v0.1 does not yet provide the full media `asset → resources → objects → source occurrences` graph. That belongs in the managed-vault extension.
+
+## Agent tools
+
+The CLI follows the useful parts of Rote's tool contract:
+
+- compact JSON
+- stable handles
+- read-heavy inspection
+- `NeedMoreContext` represented operationally as missing evidence or an ambiguous selection
+- model-generated proposals rather than model-executed mutations
+- exact plan-hash approval
+
+## Safety
+
+Search, hashing, extraction, embeddings, and classification are non-mutating. Organization is limited to same-root moves, refuses overwrite, journals intent before mutation, revalidates file identity, and supports undo only when the moved destination remains unchanged.
+

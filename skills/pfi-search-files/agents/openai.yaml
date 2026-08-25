@@ -1,0 +1,4 @@
+interface:
+  display_name: "PFI Search Files"
+  short_description: "Search persistent local file evidence safely"
+  default_prompt: "Use $pfi-search-files to find files from my maintained local evidence ledger."

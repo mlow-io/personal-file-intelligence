@@ -1,0 +1,29 @@
+name = "sensitive-media"
+version = 1
+
+# Replace model IDs and labels with models you have benchmarked on a private corpus.
+# The first two tiers use the optional Transformers/PyTorch provider on Apple MPS.
+# The final tier deliberately exports unresolved files for agent or human review.
+
+[[tiers]]
+id = "fast-local"
+adapter = "hf-image-classification"
+model = "REPLACE_WITH_FAST_IMAGE_SAFETY_MODEL"
+device = "mps"
+unsafe_labels = ["nsfw"]
+safe_threshold = 0.10
+unsafe_threshold = 0.90
+
+[[tiers]]
+id = "strong-local"
+adapter = "hf-image-classification"
+model = "REPLACE_WITH_STRONG_IMAGE_SAFETY_MODEL"
+device = "mps"
+unsafe_labels = ["nsfw"]
+safe_threshold = 0.20
+unsafe_threshold = 0.80
+
+[[tiers]]
+id = "agent-or-human-review"
+adapter = "agent-review"
+
