@@ -54,6 +54,19 @@ bin/pfi job-run JOB_ID --worker-id codex
 
 Do not use the cloud VLM as the final sensitive-media tier. Review the bounded file list first; the ledger records uploaded bytes and service usage, but an audit label does not configure the provider account.
 
+## Evaluate before selecting
+
+Copy a template from `examples/evaluation`, replace the handles with already indexed/hash-pinned files, and run:
+
+```sh
+bin/pfi eval-create /absolute/private-eval.json
+bin/pfi provider-benchmark EVAL_SET \
+  --release LOCAL_RELEASE --release CHALLENGER_RELEASE \
+  --markdown /absolute/benchmark.md
+```
+
+The command reports per-run task quality, latency, memory, tokens, API cost, and uploaded bytes but deliberately does not name a winner. Complete `docs/templates/MODEL_DECISION.md` after reviewing weaknesses and thresholds.
+
 ## Simple search
 
 ```sh

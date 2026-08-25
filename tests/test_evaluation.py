@@ -10,6 +10,7 @@ from pfi.evaluation import (
     eval_set_details,
     evaluation_report,
     import_eval_results,
+    provider_benchmark,
     register_model_release,
     run_evaluation,
 )
@@ -82,6 +83,11 @@ def test_pinned_release_eval_run_metrics_and_report(tmp_path: Path) -> None:
         report = evaluation_report(ledger, run["eval_run_id"])
         assert "# Evaluation: documents@1" in report["markdown"]
         assert "release_hash" in release
+        benchmark = provider_benchmark(
+            ledger, "documents@1", [release["release_id"]], repeat=2
+        )
+        assert benchmark["run_count"] == 2
+        assert "without automatically selecting a winner" in benchmark["markdown"]
 
 
 def test_external_results_and_correction_history_are_separate(tmp_path: Path) -> None:

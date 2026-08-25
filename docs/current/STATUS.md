@@ -68,6 +68,7 @@ The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now bu
 - 2026-08-25: Nomic 768d and SigLIP2 Base 224 local runners, provider manifests, workflows, policies, model releases, and exact Hugging Face commit locks were added without downloading weights.
 - 2026-08-25: Twenty-one automated tests passed, including dependency release, vector persistence, upstream provenance, and pinned-release vector search. Disposable schema-v8 bootstrap and diagnostics passed with zero issues.
 - 2026-08-25: Optional Gemini Embedding 2 and Gemini 3.7 Flash providers were added behind explicit environment credentials and cloud policy. No cloud request was made; credentialed evaluation remains pending.
+- 2026-08-25: Multi-release/repeated provider benchmarking, document/OCR/retrieval corpus templates, and a model-decision record template completed the first evaluation control plane. The updated enrichment skill passed validation and remains shared by Codex and Claude.
 
 ## Known risks
 

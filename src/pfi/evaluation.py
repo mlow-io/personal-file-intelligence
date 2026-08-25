@@ -171,6 +171,22 @@ def create_eval_set(ledger: Ledger, source: str | Path | dict[str, Any]) -> dict
         annotation = raw.get("annotation")
         if not isinstance(annotation, dict):
             raise ValueError(f"evaluation item {ordinal} requires an annotation object")
+        relevance_snapshot: dict[str, str] = {}
+        if task == "retrieval":
+            relevant = annotation.get("relevant_file_ids", {})
+            relevant_ids = relevant if isinstance(relevant, list) else list(relevant)
+            if not relevant_ids:
+                raise ValueError(f"retrieval item {ordinal} requires relevant_file_ids")
+            for relevant_id in relevant_ids:
+                relevant_row = ledger.connection.execute(
+                    "SELECT content_sha256 FROM files WHERE file_id=? AND status='active'",
+                    (str(relevant_id),),
+                ).fetchone()
+                if relevant_row is None or not relevant_row["content_sha256"]:
+                    raise ValueError(
+                        f"retrieval relevance file must be active and SHA-256 pinned: {relevant_id}"
+                    )
+                relevance_snapshot[str(relevant_id)] = relevant_row["content_sha256"]
         items.append(
             {
                 "ordinal": ordinal,
@@ -179,6 +195,7 @@ def create_eval_set(ledger: Ledger, source: str | Path | dict[str, Any]) -> dict
                 "input": raw.get("input", {}),
                 "annotation": annotation,
                 "annotation_kind": str(raw.get("annotation_kind", "ground-truth")),
+                "relevance_snapshot": relevance_snapshot,
             }
         )
     definition_hash = stable_hash(definition)
@@ -730,3 +747,56 @@ def evaluation_report(ledger: Ledger, eval_run_id: str) -> dict[str, Any]:
     )
     ledger.connection.commit()
     return {"eval_report_id": report_id, "eval_run_id": eval_run_id, "content_hash": content_hash, "metrics": metrics, "markdown": content}
+
+
+def provider_benchmark(
+    ledger: Ledger, eval_set_value: str, release_values: list[str], *,
+    split: str | None = None, repeat: int = 1,
+) -> dict[str, Any]:
+    if len(release_values) < 1:
+        raise ValueError("provider benchmark requires at least one --release")
+    if repeat < 1 or repeat > 20:
+        raise ValueError("provider benchmark repeat must be between 1 and 20")
+    runs = []
+    for release_value in release_values:
+        for iteration in range(1, repeat + 1):
+            result = run_evaluation(ledger, eval_set_value, release_value, split=split)
+            run = ledger.connection.execute(
+                """
+                SELECT r.eval_run_id, r.state, m.name, m.version, m.release_hash,
+                    m.provider_id FROM eval_runs r JOIN model_releases m ON m.release_id=r.release_id
+                WHERE r.eval_run_id=?
+                """,
+                (result["eval_run_id"],),
+            ).fetchone()
+            runs.append(
+                {
+                    **dict(run), "iteration": iteration, "metrics": result["metrics"],
+                    "external_requests": result["external_requests"],
+                }
+            )
+    lines = [
+        f"# Provider Benchmark: {eval_set_value}", "",
+        "This report records measurements without automatically selecting a winner.", "",
+        "| Release | Iteration | State | Coverage | Mean latency (ms) | p95 latency (ms) | Peak memory | Input tokens | Output tokens | API cost (USD) | Uploaded bytes |",
+        "|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for run in runs:
+        metrics = run["metrics"]
+        latency = metrics["latency_ms"]
+        lines.append(
+            "| {name}@{version} | {iteration} | {state} | {coverage} | {mean} | {p95} | {memory} | {input} | {output} | {cost} | {uploaded} |".format(
+                name=run["name"], version=run["version"], iteration=run["iteration"],
+                state=run["state"], coverage=metrics["coverage"], mean=latency["mean"],
+                p95=latency["p95"], memory=metrics["peak_memory_bytes"],
+                input=metrics["input_tokens"], output=metrics["output_tokens"],
+                cost=metrics["api_cost_usd"], uploaded=metrics["bytes_uploaded"],
+            )
+        )
+    lines.extend(
+        ["", "Use each run's task metrics and the model decision template before selecting a release.", ""]
+    )
+    return {
+        "eval_set": eval_set_value, "split": split, "repeat": repeat,
+        "run_count": len(runs), "runs": runs, "markdown": "\n".join(lines),
+    }

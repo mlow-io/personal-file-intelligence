@@ -1,0 +1,17 @@
+{
+  "name": "private-cross-modal-retrieval",
+  "version": "1",
+  "task": "retrieval",
+  "evidence_kind": "embedding.visual",
+  "description": "Each item is a query with graded relevant file IDs. File-less query items are allowed.",
+  "metrics": {"k": [1, 5, 10]},
+  "actor": "human",
+  "reason": "owner-created private retrieval judgments",
+  "items": [
+    {
+      "split": "test",
+      "input": {"text": "photo of the orange notebook on my desk"},
+      "annotation": {"relevant_file_ids": {"REPLACE_RELEVANT_FILE_ID": 2}}
+    }
+  ]
+}

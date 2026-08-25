@@ -128,7 +128,7 @@ bin/pfi eval-report EVAL_RUN
 bin/pfi vector-search "QUERY" --kind embedding.text --release RELEASE
 ```
 
-- [ ] Codex skill instructions cover evaluation and provider comparison
+- [x] Codex/Claude enrichment skill covers dependency-aware pipelines, evaluation, provider comparison, lazy downloads, and explicit cloud accounting
 - [ ] A bounded real pilot runs without MCP or UI
 - [ ] Proposal/capability/transaction boundaries remain unchanged
 
@@ -151,3 +151,4 @@ Record unavailable downloads, missing credentials, framework incompatibilities, 
 | 2026-08-25 | Apple Vision OCR | Implemented and locally exercised | Swift 6.3 release build succeeded against macOS 26.5 SDK; `RecognizeDocumentsRequest` returned text, paragraphs, title, tables/lists arrays, and line-derived confidence from a generated document image. Legacy `VNRecognizeTextRequest` remains the pre-macOS-26 fallback. |
 | 2026-08-25 | Local embedding candidates | Scaffolded, not downloaded | Nomic and SigLIP2 runners use MPS and exact Hugging Face commits; bootstrap registers releases without downloading weights. First real invocation requires the optional ML environment and network/cache access. |
 | 2026-08-25 | Gemini cloud challengers | Scaffolded, not invoked | Official stable IDs verified as `gemini-embedding-2` and `gemini-3.7-flash`. Providers require environment-only `GEMINI_API_KEY`, explicit cloud policy, and report tokens, estimated API cost, and uploaded bytes. Stable service aliases cannot expose a public weight hash; the lock records model ID/config/date observed. |
+| 2026-08-25 | Benchmark control plane | Implemented | `provider-benchmark` compares one immutable corpus across one or more releases/repeats without auto-selecting a winner; document/OCR/retrieval templates and model-decision template added; enrichment skill validated. |

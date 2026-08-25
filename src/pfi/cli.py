@@ -48,6 +48,7 @@ from .evaluation import (
     list_model_releases,
     register_model_release,
     run_evaluation,
+    provider_benchmark,
 )
 from .specs import compile_organization_spec, list_rules, run_query_spec, save_rule, shadow_rule
 from .plans import (
@@ -252,6 +253,12 @@ def build_parser() -> argparse.ArgumentParser:
     eval_report = commands.add_parser("eval-report", help="Persist and emit an evaluation report")
     eval_report.add_argument("eval_run_id")
     eval_report.add_argument("--markdown")
+    benchmark = commands.add_parser("provider-benchmark", help="Run one evaluation set across pinned releases without auto-selecting a winner")
+    benchmark.add_argument("eval_set")
+    benchmark.add_argument("--release", action="append", required=True)
+    benchmark.add_argument("--split")
+    benchmark.add_argument("--repeat", type=int, default=1)
+    benchmark.add_argument("--markdown")
 
     job_create = commands.add_parser("job-create", help="Create resumable work for unmet workflow evidence")
     job_create.add_argument("workflow")
@@ -582,6 +589,16 @@ def dispatch(args: argparse.Namespace) -> Any:
                 destination.write_text(report["markdown"], encoding="utf-8")
                 report["markdown_path"] = str(destination)
             return report
+        if args.command == "provider-benchmark":
+            result = provider_benchmark(
+                ledger, args.eval_set, args.release, split=args.split, repeat=args.repeat
+            )
+            if args.markdown:
+                destination = Path(args.markdown).expanduser().resolve()
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_text(result["markdown"], encoding="utf-8")
+                result["markdown_path"] = str(destination)
+            return result
         if args.command == "job-create":
             return create_evidence_job(
                 ledger,

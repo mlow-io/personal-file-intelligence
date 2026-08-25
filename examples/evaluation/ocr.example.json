@@ -1,0 +1,16 @@
+{
+  "name": "private-document-ocr",
+  "version": "1",
+  "task": "ocr",
+  "evidence_kind": "document.ocr",
+  "description": "Use exact human transcription and owner-checked structured fields.",
+  "actor": "human",
+  "reason": "owner-created private OCR corpus",
+  "items": [
+    {
+      "file_id": "REPLACE_FILE_ID",
+      "split": "test",
+      "annotation": {"text": "REPLACE EXACT TRANSCRIPTION", "fields": {"total": "42.00"}}
+    }
+  ]
+}

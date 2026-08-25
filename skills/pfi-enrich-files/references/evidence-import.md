@@ -21,9 +21,12 @@ The run returns bounded `external_requests` only when a tier requires agent/VLM 
 
 Each result includes `job_item_id`, `payload`, `model`, `version`, and confidence when meaningful. The durable job supplies file, kind, provider, and attempt provenance. Direct `evidence-import` remains available for existing independent evidence that was not created by a PFI job.
 
-Optional text embeddings:
+Pinned dependency-aware text embeddings and search:
 
 ```sh
-~/personal-file-intelligence/bin/pfi embed-text \
-  --selection SELECTION_ID --model MODEL_ID --device mps
+"$PFI" job-create text-retrieval-index --selection SELECTION_ID --policy local-text-retrieval
+"$PFI" job-run JOB_ID --worker-id codex
+"$PFI" vector-search "QUERY" --kind embedding.text --release nomic-text-768@1
 ```
+
+The older direct `embed-text` command remains available for experiments, but it does not provide the artifact-bound release/provenance guarantees of the workflow above.

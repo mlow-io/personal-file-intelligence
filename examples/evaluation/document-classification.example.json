@@ -1,0 +1,13 @@
+{
+  "name": "private-document-classification",
+  "version": "1",
+  "task": "classification",
+  "evidence_kind": "classification.document",
+  "description": "Replace handles with SHA-256-pinned private files and owner-reviewed labels.",
+  "metrics": {"positive_label": "receipt"},
+  "actor": "human",
+  "reason": "owner-created private evaluation corpus",
+  "items": [
+    {"file_id": "REPLACE_FILE_ID", "split": "test", "annotation": {"label": "receipt", "should_escalate": false}}
+  ]
+}
