@@ -12,6 +12,8 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Verified SQLite backups, portable JSON exports, and deterministic FTS rebuilds.
 - Versioned evidence workflows and readiness evaluation across missing, stale, failed, low-confidence, corrected, and inapplicable states.
 - Artifact provenance edges, superseding user corrections, immutable versioned taxonomies, and typed exact/inferred/user relationships.
+- Provider registry with built-in text, trusted JSON-command, and explicit external-agent adapters.
+- Durable job items and attempts with expiring leases, retry, resume, cancellation, external result import, and confidence/ambiguity escalation.
 
 ## 0.1.0 - 2026-08-25
 

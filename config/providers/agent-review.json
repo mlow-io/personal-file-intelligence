@@ -1,0 +1,9 @@
+{
+  "provider_id": "agent-review",
+  "display_name": "Codex, Claude, or another external reviewer",
+  "adapter": "external-agent",
+  "capabilities": [
+    {"kind": "*", "local": false, "cost": "variable", "privacy": "explicit-export"}
+  ],
+  "config": {}
+}

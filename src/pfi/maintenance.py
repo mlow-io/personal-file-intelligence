@@ -26,6 +26,10 @@ EXPORT_TABLES = (
     "taxonomies",
     "relationships",
     "jobs",
+    "providers",
+    "escalation_policies",
+    "job_items",
+    "job_attempts",
     "selections",
     "selection_items",
     "proposals",
@@ -157,6 +161,25 @@ def doctor(ledger: Ledger, *, verify_paths: bool = True) -> dict[str, Any]:
                 "warning",
                 "Jobs were left running and may require resume or cancellation",
                 jobs=[dict(row) for row in active_jobs],
+            )
+        )
+
+    expired_leases = ledger.connection.execute(
+        """
+        SELECT item_id, job_id, file_id, provider_id, lease_owner, lease_expires_at
+        FROM job_items
+        WHERE state='running' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?
+        """,
+        (utc_now(),),
+    ).fetchall()
+    if expired_leases:
+        issues.append(
+            _issue(
+                "expiredJobLease",
+                "warning",
+                "Job items have expired worker leases and can be returned to the queue",
+                items=[dict(row) for row in expired_leases[:100]],
+                repair="pfi job-recover-leases",
             )
         )
 

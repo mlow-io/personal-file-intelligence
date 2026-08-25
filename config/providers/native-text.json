@@ -1,0 +1,9 @@
+{
+  "provider_id": "native-text",
+  "display_name": "Built-in text extraction",
+  "adapter": "builtin-text",
+  "capabilities": [
+    {"kind": "text.extract", "local": true, "cost": "negligible"}
+  ],
+  "config": {}
+}

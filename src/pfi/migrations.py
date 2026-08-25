@@ -111,6 +111,77 @@ MIGRATIONS: tuple[Migration, ...] = (
         CREATE INDEX IF NOT EXISTS idx_relationships_target ON relationships(target_file_id, relation_type);
         """,
     ),
+    Migration(
+        version=4,
+        name="providers resumable job items and escalation policies",
+        sql=r"""
+        ALTER TABLE jobs ADD COLUMN workflow TEXT;
+        ALTER TABLE jobs ADD COLUMN workflow_version TEXT;
+        ALTER TABLE jobs ADD COLUMN policy_id TEXT;
+        ALTER TABLE jobs ADD COLUMN cancelled_at TEXT;
+
+        CREATE TABLE IF NOT EXISTS providers (
+            provider_id TEXT PRIMARY KEY,
+            display_name TEXT NOT NULL,
+            adapter TEXT NOT NULL,
+            capabilities_json TEXT NOT NULL,
+            config_json TEXT NOT NULL,
+            config_hash TEXT NOT NULL,
+            enabled INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS escalation_policies (
+            policy_id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            version TEXT NOT NULL,
+            definition_json TEXT NOT NULL,
+            definition_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(name, version)
+        );
+
+        CREATE TABLE IF NOT EXISTS job_items (
+            item_id TEXT PRIMARY KEY,
+            job_id TEXT NOT NULL REFERENCES jobs(job_id),
+            file_id TEXT NOT NULL REFERENCES files(file_id),
+            kind TEXT NOT NULL,
+            state TEXT NOT NULL,
+            tier_index INTEGER NOT NULL DEFAULT 0,
+            provider_id TEXT REFERENCES providers(provider_id),
+            attempt_count INTEGER NOT NULL DEFAULT 0,
+            max_attempts INTEGER NOT NULL DEFAULT 1,
+            lease_owner TEXT,
+            lease_expires_at TEXT,
+            artifact_id TEXT REFERENCES artifacts(artifact_id),
+            requirement_json TEXT NOT NULL,
+            last_error TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            completed_at TEXT,
+            UNIQUE(job_id, file_id, kind)
+        );
+        CREATE INDEX IF NOT EXISTS idx_job_items_claim
+            ON job_items(job_id, state, tier_index, created_at);
+
+        CREATE TABLE IF NOT EXISTS job_attempts (
+            attempt_id TEXT PRIMARY KEY,
+            item_id TEXT NOT NULL REFERENCES job_items(item_id),
+            attempt_number INTEGER NOT NULL,
+            tier_index INTEGER NOT NULL,
+            provider_id TEXT NOT NULL REFERENCES providers(provider_id),
+            worker_id TEXT NOT NULL,
+            state TEXT NOT NULL,
+            request_json TEXT NOT NULL,
+            result_json TEXT,
+            error TEXT,
+            started_at TEXT NOT NULL,
+            completed_at TEXT,
+            UNIQUE(item_id, attempt_number)
+        );
+        """,
+    ),
 )
 
 

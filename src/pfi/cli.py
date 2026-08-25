@@ -25,6 +25,18 @@ from .knowledge import (
     register_taxonomy,
     register_workflow,
 )
+from .jobs import (
+    cancel_job,
+    create_evidence_job,
+    import_external_results,
+    job_details,
+    list_policies,
+    list_providers,
+    recover_expired_leases,
+    register_policy,
+    register_provider,
+    run_job,
+)
 from .plans import apply_proposal, create_proposal, preflight, proposal_details, undo_transaction
 from .scanner import exact_duplicate_groups, hash_files, register_root, scan_root
 from .search import create_selection, resolve_root_id, search_files, selection_details
@@ -173,6 +185,33 @@ def build_parser() -> argparse.ArgumentParser:
     provenance_link.add_argument("--input-hash")
     provenance_show = commands.add_parser("provenance-show", help="Inspect direct inputs for an artifact")
     provenance_show.add_argument("artifact_id")
+
+    provider_load = commands.add_parser("provider-load", help="Register or update a local evidence provider")
+    provider_load.add_argument("spec")
+    commands.add_parser("providers", help="List evidence providers and capabilities")
+    policy_load = commands.add_parser("policy-load", help="Register an immutable escalation policy")
+    policy_load.add_argument("spec")
+    commands.add_parser("policies", help="List escalation policies")
+
+    job_create = commands.add_parser("job-create", help="Create resumable work for unmet workflow evidence")
+    job_create.add_argument("workflow")
+    job_create.add_argument("--policy", required=True)
+    job_create.add_argument("--version")
+    job_create.add_argument("--selection")
+    job_create.add_argument("--root")
+    job_run = commands.add_parser("job-run", help="Run or resume pending job items")
+    job_run.add_argument("job_id")
+    job_run.add_argument("--worker-id", default="pfi-cli")
+    job_run.add_argument("--limit", type=int)
+    job_run.add_argument("--lease-seconds", type=int, default=300)
+    job_show = commands.add_parser("job-show", help="Inspect a job and all item states")
+    job_show.add_argument("job_id")
+    job_cancel = commands.add_parser("job-cancel", help="Cancel unfinished items in a job")
+    job_cancel.add_argument("job_id")
+    job_recover = commands.add_parser("job-recover-leases", help="Return expired running leases to the queue")
+    job_recover.add_argument("--job")
+    job_import = commands.add_parser("job-result-import", help="Import JSONL results for awaiting external-agent items")
+    job_import.add_argument("jsonl")
 
     review = commands.add_parser("review-export", help="Export bounded JSONL records for an external agent or VLM")
     review.add_argument("selection_id")
@@ -383,6 +422,36 @@ def dispatch(args: argparse.Namespace) -> Any:
             )
         if args.command == "provenance-show":
             return artifact_provenance(ledger, args.artifact_id)
+        if args.command == "provider-load":
+            return register_provider(ledger, args.spec)
+        if args.command == "providers":
+            return list_providers(ledger)
+        if args.command == "policy-load":
+            return register_policy(ledger, args.spec)
+        if args.command == "policies":
+            return list_policies(ledger)
+        if args.command == "job-create":
+            return create_evidence_job(
+                ledger,
+                workflow=args.workflow,
+                policy=args.policy,
+                workflow_version=args.version,
+                selection_id=args.selection,
+                root_id=resolve_root_id(ledger, args.root),
+            )
+        if args.command == "job-run":
+            return run_job(
+                ledger, args.job_id, worker_id=args.worker_id,
+                limit=args.limit, lease_seconds=args.lease_seconds,
+            )
+        if args.command == "job-show":
+            return job_details(ledger, args.job_id)
+        if args.command == "job-cancel":
+            return cancel_job(ledger, args.job_id)
+        if args.command == "job-recover-leases":
+            return {"recovered_count": recover_expired_leases(ledger, args.job)}
+        if args.command == "job-result-import":
+            return import_external_results(ledger, args.jsonl)
         if args.command == "review-export":
             return {
                 "selection_id": args.selection_id,

@@ -1,0 +1,21 @@
+{
+  "name": "personal-default",
+  "version": "1",
+  "description": "Use deterministic native extraction first and export unresolved semantic work for explicit agent review.",
+  "tiers": [
+    {
+      "provider": "native-text",
+      "kinds": ["text.extract"],
+      "minimum_confidence": 1.0,
+      "max_attempts": 2,
+      "privacy": "local"
+    },
+    {
+      "provider": "agent-review",
+      "kinds": ["*"],
+      "minimum_confidence": 0.7,
+      "max_attempts": 1,
+      "privacy": "explicit-export"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 # Active Build Plan
 
 **Horizon:** Foundation to usable extensible agent system  
-**Current milestone:** M4 - Jobs, providers, and escalation
+**Current milestone:** M5 - Query and organization compiler
 
 ## M1 - Durable project state
 

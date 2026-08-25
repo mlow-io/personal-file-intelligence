@@ -55,6 +55,18 @@ A workflow declares evidence requirements independently of a particular worker. 
 
 User corrections are a separate authority layer and preserve the model record they override. Taxonomies are immutable by name and version. Relationships retain type, authority, provider/model version, confidence, review status, payload, and optional supporting artifact. Exact and inferred claims therefore cannot be accidentally conflated.
 
+## Resumable execution and providers
+
+Coverage needs become durable `job_items`; each processing attempt records its provider, worker, tier, request, result or error, and time. A worker claims one item with an expiring lease. Completed items are never repeated when the job resumes, while an expired lease can be explicitly returned to the queue.
+
+Providers advertise capabilities and use one of three adapters:
+
+- `builtin-text` for the bundled deterministic extractors.
+- `command-json` for a trusted local executable receiving one JSON request on standard input and returning one evidence result.
+- `external-agent` for bounded work exported to Codex, Claude, a VLM, or another reviewer and later imported as JSONL.
+
+Versioned escalation policies choose eligible providers by evidence kind and advance on ambiguity, low confidence, or exhausted retries. Cost and privacy labels remain declared policy data; later schedulers can enforce budgets without changing evidence identity.
+
 ## Agent tools
 
 The CLI follows the useful parts of Rote's tool contract:

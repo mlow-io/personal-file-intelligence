@@ -1,7 +1,7 @@
 # Build Status Ledger
 
 **Updated:** August 25, 2026  
-**Current cursor:** M4 - Jobs, providers, and escalation
+**Current cursor:** M5 - Query and organization compiler
 
 ## Baseline already complete
 
@@ -24,10 +24,11 @@ Baseline commit: `f111c06 feat: add headless personal file intelligence kit`
 - M1 - Durable project state
 - M2 - Ledger lifecycle and diagnostics
 - M3 - Evidence graph, requirements, taxonomies, and relationships
+- M4 - Jobs, providers, and escalation
 
 ## Current milestone
 
-M4 turns typed evidence needs into resumable work through registered providers, per-item attempts, recovery leases, and configurable escalation.
+M5 adds typed query and organization specifications, deterministic compilation, saved rules, and shadow evaluation.
 
 ## Validation history
 
@@ -41,6 +42,9 @@ M4 turns typed evidence needs into resumable work through registered providers, 
 - 2026-08-25: Evidence coverage exercised missing, ready, stale, and corrected states.
 - 2026-08-25: Taxonomy immutability, artifact provenance, and exact duplicate relationships validated.
 - 2026-08-25: Nine automated tests passed after the evidence knowledge layer.
+- 2026-08-25: Built-in text jobs completed once and resumed without repeating successful items.
+- 2026-08-25: External-agent request/export/import and expired-lease recovery validated.
+- 2026-08-25: Eleven automated tests passed after provider and job orchestration.
 
 ## Known risks
 
@@ -53,4 +57,4 @@ M4 turns typed evidence needs into resumable work through registered providers, 
 
 ## Next action
 
-Implement M4: provider registry, resumable job items and attempts, leases, and escalation policies.
+Implement M5: typed query and organization specs, deterministic compilation, saved rules, and shadow evaluation.

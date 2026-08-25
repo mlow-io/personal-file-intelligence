@@ -61,3 +61,19 @@ Relationships are typed and distinguish their authority:
 - `user` for an explicit owner assertion.
 
 Confidence and review status are separate. Exact duplicate relationships are materialized with `relationships-build-exact`; inferred relationships should cite an evidence artifact when possible.
+
+## Provider result contract
+
+A `command-json` provider receives one request containing `job_item_id`, stable `file_id`, bounded path/metadata, requested evidence kind, and requirement configuration. It returns:
+
+```json
+{
+  "model": "model-or-script-id",
+  "version": "1",
+  "status": "completed",
+  "confidence": 0.93,
+  "payload": {"decision": "...", "labels": ["..."]}
+}
+```
+
+An external-agent JSONL result adds the exported `job_item_id`. The engine supplies file, kind, provider, input identity, and attempt provenance from the durable job record rather than trusting the worker to reconstruct them.

@@ -21,6 +21,7 @@ The kit maintains one SQLite ledger containing file identity, content hashes, ex
 - Ordered ledger migrations, integrity diagnostics, verified backups, portable exports, and FTS repair
 - Workflow evidence requirements with missing/stale/failed/low-confidence coverage reports
 - Provenance edges, non-destructive user corrections, versioned taxonomies, and typed relationships
+- Registered local/command/external providers with per-item attempts, expiring leases, resume, cancel, and confidence-based escalation
 
 There is deliberately no raw delete command, overwrite mode, autonomous purge, cross-volume move, whole-Mac scan, or UI.
 
@@ -37,6 +38,9 @@ bin/pfi ledger-backup
 bin/pfi workflow-load config/workflows/basic-document-organization.json
 bin/pfi taxonomy-load config/taxonomies/personal-documents.v1.json
 bin/pfi evidence-coverage basic-document-organization --root "$HOME/Desktop"
+bin/pfi provider-load config/providers/native-text.json
+bin/pfi provider-load config/providers/agent-review.json
+bin/pfi policy-load config/policies/personal-default.v1.json
 ```
 
 Use the returned selection ID to inspect evidence or prepare a proposal. See the installed `pfi-*` skills for the complete agent workflows.

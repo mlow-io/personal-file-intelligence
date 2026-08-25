@@ -61,3 +61,19 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 **Decision:** A user correction overrides the effective value without modifying model artifacts. Relationships label authority as exact, inferred, or user and keep confidence separate from review state.
 
 **Reason:** The system must learn from owner decisions without rewriting history or presenting model similarity as mathematical identity.
+
+## ADR-010 - Providers are replaceable evidence producers
+
+**Status:** Accepted
+
+**Decision:** Providers advertise evidence capabilities and emit the common artifact contract. Built-in, trusted local command, and external-agent adapters share durable job items and attempts.
+
+**Reason:** Swift/Core ML, Python/MPS, small local models, cloud APIs, Codex, and Claude must be interchangeable tiers rather than separate organizers.
+
+## ADR-011 - Resume at item boundaries with expiring leases
+
+**Status:** Accepted
+
+**Decision:** Workers claim one durable item with a time-bounded lease. Attempts are append-only, successful items are not repeated, and expired leases require a visible recovery transition.
+
+**Reason:** Long scans and model runs must survive process crashes and agent-session boundaries without ambiguous duplicate work.
