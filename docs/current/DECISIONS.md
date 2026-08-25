@@ -157,3 +157,11 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 **Decision:** Bundled cloud providers require environment-only credentials and a specifically named cloud policy. They report uploaded bytes, service usage, and estimated list-price cost. Bootstrap registers them but never invokes them. Stable opaque service aliases are pinned by model ID, provider configuration, and observation date because public weight hashes are unavailable.
 
 **Reason:** Cloud embeddings/VLMs can be excellent price-performance challengers, but silent uploads and false reproducibility would violate the product’s privacy and evaluation goals. Local/deterministic tiers remain the default path.
+
+## ADR-022 - Sensitive classification requires independent agreement
+
+**Status:** Accepted
+
+**Decision:** Sensitive-media triage keeps Apple system analysis and a pinned local ViT as separate evidence. A deterministic provider synthesizes a final result only when both return the same safe/unsafe decision. Disabled system policy, either model’s ambiguity, or disagreement escalates to non-cloud review. A third classifier is deferred until corpus error analysis demonstrates a distinct failure mode.
+
+**Reason:** Chaining similar classifiers by confidence can amplify correlated errors and present false certainty. Explicit agreement plus abstention is safer, inspectable, and gives the evaluation harness a concrete false-negative/calibration target.

@@ -47,10 +47,13 @@ Nonzero exit, timeout, invalid JSON, or invalid payload records a failed attempt
 
 - `builtin-text` invokes bundled plain/PDF/DOCX extraction.
 - `builtin-media` creates local normalized thumbnails and deterministic dHash/pHash evidence.
+- `builtin-sensitive-consensus` accepts a final sensitive classification only when two declared local inputs agree; otherwise it emits ambiguity for policy escalation.
 - `external-agent` emits bounded requests for Codex, Claude, a VLM, or human review and waits for `job-result-import` JSONL.
 
 The bundled `apple-vision-ocr` command provider is a Swift package. Its runner builds a cached release executable, uses structured `RecognizeDocumentsRequest` on macOS 26+, and falls back to `VNRecognizeTextRequest` on older supported systems.
 
 Optional cloud providers never read credentials from manifests or the ledger. `gemini-embedding-2` and `gemini-3.7-flash-vlm` require `GEMINI_API_KEY` in the worker environment. Their result contracts report uploaded bytes, token counts when supplied by the service, estimated list-price cost, and a caller-supplied data-tier label. Cloud VLM work is available only through an explicitly named cloud policy; it is not part of the default local pipeline.
+
+The sensitive-media workflow deliberately uses different model families: Apple’s system Sensitive Content Analysis and a pinned local ViT. Apple’s API is boolean-only and returns no calibrated score; it is unavailable when the OS analysis policy is disabled. Those limitations are persisted in its payload and are reasons to escalate, not to infer safety. The ViT thresholds are candidates until benchmarked on the owner’s corpus.
 
 Use `examples/providers/keyword-document.provider.json` as a runnable skeleton. It is deliberately a trivial rules example, not a production classifier.

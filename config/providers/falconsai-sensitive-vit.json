@@ -1,0 +1,12 @@
+{
+  "provider_id": "falconsai-sensitive-vit",
+  "display_name": "Falconsai NSFW ViT (local lazy download candidate)",
+  "adapter": "command-json",
+  "capabilities": [{"kind": "classification.sensitive.vit", "local": true, "cost": "device", "privacy": "local"}],
+  "config": {
+    "command": ["providers/hf-image-classifier.py", "--model", "Falconsai/nsfw_image_detection", "--revision", "04367978d3474804ab1a00a9bd6548b741764069", "--unsafe-label", "nsfw", "--safe-threshold", "0.15", "--unsafe-threshold", "0.85", "--device", "mps"],
+    "repository_relative": true,
+    "timeout_seconds": 600,
+    "download_policy": "lazy"
+  }
+}

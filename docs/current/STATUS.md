@@ -69,6 +69,8 @@ The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now bu
 - 2026-08-25: Twenty-one automated tests passed, including dependency release, vector persistence, upstream provenance, and pinned-release vector search. Disposable schema-v8 bootstrap and diagnostics passed with zero issues.
 - 2026-08-25: Optional Gemini Embedding 2 and Gemini 3.7 Flash providers were added behind explicit environment credentials and cloud policy. No cloud request was made; credentialed evaluation remains pending.
 - 2026-08-25: Multi-release/repeated provider benchmarking, document/OCR/retrieval corpus templates, and a model-decision record template completed the first evaluation control plane. The updated enrichment skill passed validation and remains shared by Codex and Claude.
+- 2026-08-25: Sensitive-media consensus now combines separate Apple system and pinned ViT evidence, accepts only agreement, and escalates ambiguity to non-cloud review. The Swift provider compiled; live probing showed Apple analysis disabled by the current macOS policy setting.
+- 2026-08-25: Twenty-two tests passed; schema-v8 bootstrap registered 11 providers, eight workflows, seven policies, and six model releases with zero diagnostic issues.
 
 ## Known risks
 
@@ -84,4 +86,4 @@ The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now bu
 
 ## Next action
 
-Create private evaluation-set templates and provider benchmark commands, then run bounded real corpora only when model downloads/cloud credentials are intentionally enabled.
+Create the first owner-labeled private corpus from a bounded folder, then intentionally download and benchmark only the relevant local candidates. Do not add a third sensitive model until the first two-candidate error analysis shows an independent failure mode worth covering.

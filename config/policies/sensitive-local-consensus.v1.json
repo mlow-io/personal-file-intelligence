@@ -1,0 +1,11 @@
+{
+  "name": "sensitive-local-consensus",
+  "version": "1",
+  "description": "Collect two independent local signals, accept only agreement, and export remaining ambiguity for non-cloud review.",
+  "tiers": [
+    {"provider": "apple-sensitive-content", "kinds": ["classification.sensitive.apple"], "accept_ambiguous": true, "max_attempts": 2, "privacy": "local"},
+    {"provider": "falconsai-sensitive-vit", "kinds": ["classification.sensitive.vit"], "accept_ambiguous": true, "max_attempts": 1, "privacy": "local"},
+    {"provider": "sensitive-local-consensus", "kinds": ["classification.sensitive"], "max_attempts": 1, "privacy": "local"},
+    {"provider": "agent-review", "kinds": ["classification.sensitive"], "max_attempts": 1, "privacy": "explicit-local-review"}
+  ]
+}

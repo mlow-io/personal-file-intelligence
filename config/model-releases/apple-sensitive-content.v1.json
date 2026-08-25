@@ -1,0 +1,10 @@
+{
+  "provider_id": "apple-sensitive-content",
+  "name": "apple-sensitive-content-system",
+  "version": "1",
+  "model_id": "SCSensitivityAnalyzer",
+  "revision": "macOS-system-model-observed-26.6.2",
+  "source_uri": "https://developer.apple.com/documentation/sensitivecontentanalysis/scsensitivityanalyzer",
+  "config": {"result": "boolean", "requires_enabled_analysis_policy": true},
+  "state": "candidate"
+}

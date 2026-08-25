@@ -6,6 +6,7 @@ from pathlib import Path
 from pfi.db import Ledger
 from pfi.jobs import (
     create_evidence_job,
+    execute_provider_request,
     import_external_results,
     job_details,
     recover_expired_leases,
@@ -218,3 +219,28 @@ def test_evidence_dependency_unblocks_and_records_vector_provenance(tmp_path: Pa
         )
         assert search["count"] == 1
         assert search["items"][0]["score"] == 1.0
+
+
+def test_sensitive_consensus_requires_two_independent_agreeing_inputs(tmp_path: Path) -> None:
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        register_provider(
+            ledger,
+            {
+                "provider_id": "consensus", "adapter": "builtin-sensitive-consensus",
+                "capabilities": [{"kind": "classification.sensitive"}],
+            },
+        )
+        base = {
+            "kind": "classification.sensitive",
+            "evidence_inputs": [
+                {"artifact_id": "apple", "kind": "classification.sensitive.apple", "payload": {"decision": "safe"}},
+                {"artifact_id": "vit", "kind": "classification.sensitive.vit", "payload": {"decision": "safe", "confidence": 0.94}},
+            ],
+        }
+        agreed = execute_provider_request(ledger, "consensus", base)
+        assert agreed["status"] == "completed"
+        assert agreed["payload"]["decision"] == "safe"
+        base["evidence_inputs"][1]["payload"]["decision"] = "unsafe"
+        disagreed = execute_provider_request(ledger, "consensus", base)
+        assert disagreed["status"] == "ambiguous"
+        assert disagreed["payload"]["decision"] == "ambiguous"

@@ -1,0 +1,7 @@
+{
+  "provider_id": "sensitive-local-consensus",
+  "display_name": "Deterministic independent local sensitive-media agreement",
+  "adapter": "builtin-sensitive-consensus",
+  "capabilities": [{"kind": "classification.sensitive", "local": true, "cost": "negligible", "privacy": "local"}],
+  "config": {"required_agreement": 2, "disagreement": "ambiguous"}
+}

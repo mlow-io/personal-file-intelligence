@@ -1,20 +1,21 @@
 # Sensitive-Media Escalation
 
-The configuration is `~/personal-file-intelligence/config/sensitive-media.example.toml`.
+The current workflow is `sensitive-media-local-consensus` with policy `sensitive-local-consensus`.
 
-It intentionally contains placeholder model IDs. Select and calibrate models against a private evaluation corpus before relying on them. A three-tier workflow is:
+Select and calibrate candidates against a private evaluation corpus before relying on them. The staged workflow is:
 
-1. Fast local image-safety classifier on MPS.
-2. Stronger local classifier only for the uncertain band.
-3. Local or human review for remaining ambiguity. Do not assume a cloud VLM will accept sensitive inputs.
+1. Apple’s on-device system analyzer and a pinned Apache-2.0 ViT produce independent evidence.
+2. Deterministic consensus accepts only two-way safe/unsafe agreement.
+3. Local owner/human review handles unavailable analysis, disagreement, or ambiguity. Do not assume a cloud VLM will accept sensitive inputs.
 
 Run:
 
 ```sh
-~/personal-file-intelligence/bin/pfi classify-sensitive SELECTION_ID \
-  --config /absolute/calibrated-sensitive-media.toml
+~/personal-file-intelligence/bin/pfi job-create \
+  sensitive-media-local-consensus --selection SELECTION_ID --policy sensitive-local-consensus
+~/personal-file-intelligence/bin/pfi job-run JOB_ID --worker-id codex
 ```
 
-The result stores each tier trace plus a synthesized `classification.sensitive` artifact. An ambiguous subset becomes a new selection. Never equate this classification with permission to delete or expose material.
+The result stores both input artifacts, their provenance, and a synthesized `classification.sensitive` artifact. Never equate this classification with permission to delete or expose material.
 
 Before selecting either local classifier, create an owner-labeled private evaluation set and compare pinned releases with `provider-benchmark`. Record false-negative rate, calibration, safe/unsafe thresholds, abstention accuracy, latency/memory, and the non-cloud fallback in a model decision record.

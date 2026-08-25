@@ -12,10 +12,14 @@ from .db import Ledger
 from .evidence import extract_text, put_artifact
 from .knowledge import evidence_coverage
 from .media import process_media
+from .sensitive import consensus_result
 from .util import canonical_json, stable_hash, utc_now
 
 
-VALID_ADAPTERS = {"builtin-text", "builtin-media", "command-json", "external-agent"}
+VALID_ADAPTERS = {
+    "builtin-text", "builtin-media", "builtin-sensitive-consensus",
+    "command-json", "external-agent",
+}
 TERMINAL_ITEM_STATES = {"completed", "failed", "cancelled"}
 
 
@@ -385,6 +389,8 @@ def execute_provider_request(
             Path(request["absolute_path"]), str(request["kind"]),
             ledger.path.parent / "derived", request.get("content_sha256"),
         )
+    if provider["adapter"] == "builtin-sensitive-consensus":
+        return consensus_result(request)
     command = list(config["command"])
     if config.get("repository_relative"):
         executable = Path(__file__).resolve().parents[2] / command[0]
@@ -411,7 +417,9 @@ def _finish_result(ledger: Ledger, item: dict[str, Any], result: dict[str, Any])
     confidence = result.get("confidence")
     minimum = tier.get("minimum_confidence")
     ambiguous = result.get("status") == "ambiguous" or result.get("payload", {}).get("decision") == "ambiguous"
-    accepted = not ambiguous and (minimum is None or (confidence is not None and float(confidence) >= float(minimum)))
+    accepted = (bool(tier.get("accept_ambiguous")) or not ambiguous) and (
+        minimum is None or (confidence is not None and float(confidence) >= float(minimum))
+    )
     provider_row = ledger.connection.execute(
         "SELECT config_json FROM providers WHERE provider_id=?", (item["provider_id"],)
     ).fetchone()

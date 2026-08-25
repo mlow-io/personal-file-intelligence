@@ -1,0 +1,24 @@
+{
+  "name": "sensitive-media-local-consensus",
+  "version": "1",
+  "requirements": [
+    {
+      "kind": "classification.sensitive.apple",
+      "provider": "apple-sensitive-content",
+      "required": true,
+      "applies_to": {"mime_prefixes": ["image/"]}
+    },
+    {
+      "kind": "classification.sensitive.vit",
+      "provider": "falconsai-sensitive-vit",
+      "required": true,
+      "applies_to": {"mime_prefixes": ["image/"]}
+    },
+    {
+      "kind": "classification.sensitive",
+      "required": true,
+      "applies_to": {"mime_prefixes": ["image/"]},
+      "config": {"input_evidence": ["classification.sensitive.apple", "classification.sensitive.vit"]}
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "provider_id": "apple-sensitive-content",
+  "display_name": "Apple on-device Sensitive Content Analysis",
+  "adapter": "command-json",
+  "capabilities": [{"kind": "classification.sensitive.apple", "local": true, "cost": "device", "privacy": "local"}],
+  "config": {
+    "command": ["providers/apple-sensitive-content/run.sh"],
+    "repository_relative": true,
+    "timeout_seconds": 180,
+    "limitations": ["boolean-only", "requires-enabled-system-analysis-policy"]
+  }
+}

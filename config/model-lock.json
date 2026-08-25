@@ -26,6 +26,17 @@
       "revision": "stable-observed-2026-08-25",
       "thinking_level": "low",
       "execution_policy": "optional-cloud-explicit"
+    },
+    "falconsai-sensitive-vit": {
+      "model_id": "Falconsai/nsfw_image_detection",
+      "revision": "04367978d3474804ab1a00a9bd6548b741764069",
+      "license": "Apache-2.0",
+      "download_policy": "lazy"
+    },
+    "apple-sensitive-content-system": {
+      "model_id": "SCSensitivityAnalyzer",
+      "revision": "macOS-system-model-observed-26.6.2",
+      "execution_policy": "local-system-policy-dependent"
     }
   }
 }

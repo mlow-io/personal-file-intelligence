@@ -67,6 +67,18 @@ bin/pfi provider-benchmark EVAL_SET \
 
 The command reports per-run task quality, latency, memory, tokens, API cost, and uploaded bytes but deliberately does not name a winner. Complete `docs/templates/MODEL_DECISION.md` after reviewing weaknesses and thresholds.
 
+## Sensitive-media local consensus
+
+After creating and reviewing a private evaluation corpus, the candidate pipeline is:
+
+```sh
+bin/pfi job-create sensitive-media-local-consensus \
+  --selection BOUNDED_IMAGE_SELECTION --policy sensitive-local-consensus
+bin/pfi job-run JOB_ID --worker-id codex
+```
+
+It runs Apple’s system analyzer and a pinned local ViT as independent inputs. Only two-way agreement becomes a final safe/unsafe result; disagreement, either model’s ambiguity, or disabled Apple analysis becomes an external request for non-cloud owner review. The ViT downloads lazily. Do not expose the ambiguous subset to a cloud VLM by default.
+
 ## Simple search
 
 ```sh

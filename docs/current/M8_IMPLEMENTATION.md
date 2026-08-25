@@ -72,9 +72,9 @@ Codex / Claude
 ### B4. Sensitive-media review
 
 - [ ] Private, hash-pinned evaluation set with owner-defined labels
-- [ ] Two genuinely independent local classifier candidates
+- [x] Two independent local candidate families: Apple system Sensitive Content Analysis and Apache-2.0 ViT
 - [ ] Calibrated safe/unsafe/ambiguous bands
-- [ ] Non-cloud human fallback for material cloud services may refuse
+- [x] Non-cloud agent/human fallback for material cloud services may refuse
 - [ ] False-negative and privacy gates recorded in the policy
 
 ### B5. Complex PDFs and visual documents
@@ -99,7 +99,7 @@ Candidates remain unselected until evaluated.
 | Local image-text embedding | SigLIP2 Base | Larger SigLIP2/NaFlex | Base-224 lazy runner pinned; download/benchmark pending |
 | Unified cloud embedding | Gemini Embedding 2 | Separate local text and visual models | Optional 768d provider scaffolded; credentialed benchmark pending |
 | Routine cloud VLM | Gemini 3.7 Flash at low/medium reasoning | Current high-resolution Claude model | Optional low-thinking provider scaffolded; credentialed benchmark pending |
-| Sensitive classification | Two calibrated local classifiers | Human-reviewed ambiguity tier | Candidate selection pending corpus |
+| Sensitive classification | Apple system analyzer + pinned Falconsai ViT | Human-reviewed ambiguity tier | Runners ready; owner corpus/calibration pending |
 
 Jina Embeddings v4 is not the first local baseline because its approximately 4B-parameter footprint and Qwen Research License introduce performance and product-license complexity before demonstrated need.
 
@@ -152,3 +152,4 @@ Record unavailable downloads, missing credentials, framework incompatibilities, 
 | 2026-08-25 | Local embedding candidates | Scaffolded, not downloaded | Nomic and SigLIP2 runners use MPS and exact Hugging Face commits; bootstrap registers releases without downloading weights. First real invocation requires the optional ML environment and network/cache access. |
 | 2026-08-25 | Gemini cloud challengers | Scaffolded, not invoked | Official stable IDs verified as `gemini-embedding-2` and `gemini-3.7-flash`. Providers require environment-only `GEMINI_API_KEY`, explicit cloud policy, and report tokens, estimated API cost, and uploaded bytes. Stable service aliases cannot expose a public weight hash; the lock records model ID/config/date observed. |
 | 2026-08-25 | Benchmark control plane | Implemented | `provider-benchmark` compares one immutable corpus across one or more releases/repeats without auto-selecting a winner; document/OCR/retrieval templates and model-decision template added; enrichment skill validated. |
+| 2026-08-25 | Sensitive local consensus | Scaffolded and engine-tested | Apple system analyzer and pinned Falconsai ViT produce separate evidence; deterministic consensus accepts only two-way safe/unsafe agreement and escalates disagreement/unavailable Apple policy to non-cloud review. Apple analyzer compiled but reported `analysis_policy=disabled` on this Mac, so it is not currently an available signal until the owner enables the OS feature. ViT download/calibration remains pending. |
