@@ -282,6 +282,116 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
+    Migration(
+        version=7,
+        name="evaluation sets model releases runs results and reports",
+        sql=r"""
+        CREATE TABLE IF NOT EXISTS model_releases (
+            release_id TEXT PRIMARY KEY,
+            provider_id TEXT NOT NULL REFERENCES providers(provider_id),
+            name TEXT NOT NULL,
+            version TEXT NOT NULL,
+            model_id TEXT NOT NULL,
+            revision TEXT NOT NULL,
+            artifact_sha256 TEXT,
+            license TEXT,
+            source_uri TEXT,
+            config_json TEXT NOT NULL,
+            release_hash TEXT NOT NULL UNIQUE,
+            state TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(provider_id, name, version)
+        );
+
+        CREATE TABLE IF NOT EXISTS eval_sets (
+            eval_set_id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            version TEXT NOT NULL,
+            task TEXT NOT NULL,
+            evidence_kind TEXT NOT NULL,
+            definition_json TEXT NOT NULL,
+            definition_hash TEXT NOT NULL,
+            snapshot_hash TEXT NOT NULL,
+            item_count INTEGER NOT NULL,
+            state TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(name, version)
+        );
+
+        CREATE TABLE IF NOT EXISTS eval_items (
+            eval_item_id TEXT PRIMARY KEY,
+            eval_set_id TEXT NOT NULL REFERENCES eval_sets(eval_set_id),
+            ordinal INTEGER NOT NULL,
+            file_id TEXT REFERENCES files(file_id),
+            content_sha256 TEXT,
+            split TEXT NOT NULL,
+            input_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(eval_set_id, ordinal)
+        );
+        CREATE INDEX IF NOT EXISTS idx_eval_items_set_split ON eval_items(eval_set_id, split, ordinal);
+
+        CREATE TABLE IF NOT EXISTS eval_annotations (
+            annotation_id TEXT PRIMARY KEY,
+            eval_item_id TEXT NOT NULL REFERENCES eval_items(eval_item_id),
+            kind TEXT NOT NULL,
+            value_json TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            state TEXT NOT NULL,
+            supersedes_annotation_id TEXT REFERENCES eval_annotations(annotation_id),
+            created_at TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_active_eval_annotation
+            ON eval_annotations(eval_item_id, kind) WHERE state='active';
+
+        CREATE TABLE IF NOT EXISTS eval_runs (
+            eval_run_id TEXT PRIMARY KEY,
+            eval_set_id TEXT NOT NULL REFERENCES eval_sets(eval_set_id),
+            release_id TEXT NOT NULL REFERENCES model_releases(release_id),
+            state TEXT NOT NULL,
+            request_json TEXT NOT NULL,
+            hardware_json TEXT NOT NULL,
+            total_items INTEGER NOT NULL,
+            completed_items INTEGER NOT NULL DEFAULT 0,
+            failed_items INTEGER NOT NULL DEFAULT 0,
+            aggregate_metrics_json TEXT,
+            started_at TEXT NOT NULL,
+            completed_at TEXT,
+            error TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_eval_runs_set_release ON eval_runs(eval_set_id, release_id, started_at);
+
+        CREATE TABLE IF NOT EXISTS eval_results (
+            eval_result_id TEXT PRIMARY KEY,
+            eval_run_id TEXT NOT NULL REFERENCES eval_runs(eval_run_id),
+            eval_item_id TEXT NOT NULL REFERENCES eval_items(eval_item_id),
+            state TEXT NOT NULL,
+            prediction_json TEXT,
+            confidence REAL,
+            latency_ms REAL,
+            peak_memory_bytes INTEGER,
+            input_tokens INTEGER,
+            output_tokens INTEGER,
+            api_cost_usd REAL,
+            bytes_uploaded INTEGER NOT NULL DEFAULT 0,
+            privacy_json TEXT NOT NULL,
+            error TEXT,
+            started_at TEXT NOT NULL,
+            completed_at TEXT,
+            UNIQUE(eval_run_id, eval_item_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS eval_reports (
+            eval_report_id TEXT PRIMARY KEY,
+            eval_run_id TEXT NOT NULL REFERENCES eval_runs(eval_run_id),
+            format TEXT NOT NULL,
+            content TEXT NOT NULL,
+            content_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        """,
+    ),
 )
 
 

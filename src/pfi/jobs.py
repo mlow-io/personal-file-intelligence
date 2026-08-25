@@ -293,12 +293,23 @@ def _file_request(ledger: Ledger, item: dict[str, Any]) -> dict[str, Any]:
 
 
 def _execute_provider(ledger: Ledger, item: dict[str, Any]) -> dict[str, Any]:
+    request = _file_request(ledger, item)
+    return execute_provider_request(ledger, item["provider_id"], request)
+
+
+def execute_provider_request(
+    ledger: Ledger, provider_id: str, request: dict[str, Any]
+) -> dict[str, Any]:
+    """Execute one provider without granting it access to the ledger.
+
+    Evaluation and enrichment share this adapter boundary. Providers receive only
+    the explicit JSON request assembled by their caller.
+    """
     provider = ledger.connection.execute(
-        "SELECT * FROM providers WHERE provider_id=? AND enabled=1", (item["provider_id"],)
+        "SELECT * FROM providers WHERE provider_id=? AND enabled=1", (provider_id,)
     ).fetchone()
     if provider is None:
-        raise ValueError(f"provider unavailable: {item['provider_id']}")
-    request = _file_request(ledger, item)
+        raise ValueError(f"provider unavailable: {provider_id}")
     config = json.loads(provider["config_json"])
     if provider["adapter"] == "external-agent":
         return {"awaiting_external": True, "request": request}

@@ -32,16 +32,16 @@ Codex / Claude
 
 ## A. Evaluation substrate
 
-- [ ] Hash-pinned evaluation sets and immutable membership snapshots
-- [ ] Ground-truth annotations distinct from model artifacts
-- [ ] Provider/model release records with exact revision and configuration identity
-- [ ] Evaluation runs and per-item predictions/errors
-- [ ] Latency, memory, token, API-cost, and privacy measurements
-- [ ] Classification precision, recall, specificity, F1, false-positive/negative rates, and calibration
-- [ ] Retrieval Recall@k, MRR, and nDCG
-- [ ] OCR character error rate and structured-field accuracy
-- [ ] Abstention and escalation accuracy
-- [ ] JSON and Markdown evaluation reports
+- [x] Hash-pinned evaluation sets and immutable membership snapshots
+- [x] Ground-truth annotations distinct from model artifacts
+- [x] Provider/model release records with exact revision and configuration identity
+- [x] Evaluation runs and per-item predictions/errors
+- [x] Latency, memory, token, API-cost, bytes-uploaded, and privacy measurements
+- [x] Classification precision, recall, specificity, F1, false-positive/negative rates, and calibration
+- [x] Retrieval Recall@k, MRR, and nDCG
+- [x] OCR character error rate and structured-field accuracy
+- [x] Abstention and escalation accuracy when the corpus supplies escalation truth
+- [x] JSON CLI output and durable Markdown evaluation reports
 - [ ] Model decision scorecard template covering selected/rejected candidates, dataset, hardware, costs, weaknesses, thresholds, and reevaluation date
 
 ## B. Pipeline order
@@ -123,7 +123,7 @@ bin/pfi scan ROOT --hash
 bin/pfi evidence-coverage WORKFLOW --selection SELECTION
 bin/pfi job-create WORKFLOW --selection SELECTION --policy POLICY
 bin/pfi job-run JOB_ID --worker-id codex
-bin/pfi eval-run EVAL_SET --provider PROVIDER
+bin/pfi eval-run EVAL_SET --release RELEASE
 bin/pfi eval-report EVAL_RUN
 ```
 
@@ -145,3 +145,4 @@ Record unavailable downloads, missing credentials, framework incompatibilities, 
 | Date | Component | Result | Evidence / next action |
 |---|---|---|---|
 | 2026-08-25 | M8 phase | Started | Foundation preserved on `main`; headless branch and phase ADR committed. |
+| 2026-08-25 | Evaluation substrate | Implemented | Schema v7, pinned releases/corpora, correction history, command/external evaluation, metrics, reports, and 19 passing tests. |

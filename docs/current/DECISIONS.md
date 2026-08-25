@@ -125,3 +125,11 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 **Decision:** The next phase is operated directly by Codex through repository skills, `bin/pfi`, and terminal-visible JSON artifacts. Work focuses on evaluation infrastructure and interchangeable deterministic, local-model, cloud-model, and review providers. MCP, SwiftUI, and the consumer product shell are explicitly deferred.
 
 **Reason:** The v0.2 engine is already usable from an agent. Proving pipelines and selecting models with real measurements creates immediate personal value and stabilizes the contracts that later interfaces should expose, without spending time on a premature control surface.
+
+## ADR-018 - Evaluation truth and predictions are a separate authority domain
+
+**Status:** Accepted
+
+**Decision:** Evaluation membership is immutable and hash-pinned. Ground truth has append-only correction history. Model predictions and benchmark reports live in evaluation tables and never become production artifacts merely because a benchmark ran. Every run names an immutable model release containing the provider configuration hash, model revision, and release configuration.
+
+**Reason:** Mixing gold labels, experimental predictions, and operational evidence would contaminate both retrieval and model selection. A provider name alone is not sufficient experimental identity.

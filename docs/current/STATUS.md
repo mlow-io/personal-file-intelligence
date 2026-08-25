@@ -59,6 +59,8 @@ The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now bu
 - 2026-08-25: Seventeen automated tests passed, including the trusted JSON-command provider skeleton; source compilation and diff checks passed.
 - 2026-08-25: Default ledger migrated to schema v6, bundled stack bootstrapped, and `doctor --no-paths` reported zero issues.
 - 2026-08-25: Post-bootstrap verified backup created at `ledger-20260825T093826_014695_0000.sqlite3` with SHA-256 `a5bd334a1b008f04997b36a883e3187c879ebd0c6312d123743bf84b9d35c2f5`.
+- 2026-08-25: Schema v7 added immutable model releases, hash-pinned evaluation sets, append-only annotation corrections, isolated predictions, resource/cost/privacy measurements, task metrics, and durable reports.
+- 2026-08-25: Nineteen automated tests passed, including command-provider evaluation, external-agent result import, calibration/cost accounting, correction history, and proof that benchmark predictions do not become production evidence.
 
 ## Known risks
 
@@ -74,4 +76,4 @@ The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now bu
 
 ## Next action
 
-Implement the M8 evaluation ledger and CLI contracts, then benchmark the first bounded duplicate, document/OCR, text-retrieval, visual-retrieval, and sensitive-media provider candidates.
+Implement normalized thumbnails, perceptual hashes, and typed near-duplicate relationships, then add the Apple Vision OCR baseline and lazy model challengers.

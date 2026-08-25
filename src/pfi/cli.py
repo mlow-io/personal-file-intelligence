@@ -37,6 +37,17 @@ from .jobs import (
     register_provider,
     run_job,
 )
+from .evaluation import (
+    add_eval_annotation,
+    create_eval_set,
+    eval_set_details,
+    evaluation_report,
+    import_eval_results,
+    list_eval_sets,
+    list_model_releases,
+    register_model_release,
+    run_evaluation,
+)
 from .specs import compile_organization_spec, list_rules, run_query_spec, save_rule, shadow_rule
 from .plans import (
     apply_proposal,
@@ -202,6 +213,30 @@ def build_parser() -> argparse.ArgumentParser:
     policy_load = commands.add_parser("policy-load", help="Register an immutable escalation policy")
     policy_load.add_argument("spec")
     commands.add_parser("policies", help="List escalation policies")
+
+    release_load = commands.add_parser("release-register", help="Register an immutable provider/model release")
+    release_load.add_argument("spec")
+    commands.add_parser("releases", help="List pinned model releases")
+    eval_create = commands.add_parser("eval-create", help="Create an immutable hash-pinned evaluation set")
+    eval_create.add_argument("spec")
+    commands.add_parser("eval-sets", help="List evaluation sets")
+    eval_show = commands.add_parser("eval-show", help="Inspect an evaluation set and ground truth")
+    eval_show.add_argument("eval_set")
+    eval_annotate = commands.add_parser("eval-annotate", help="Supersede one evaluation ground-truth annotation")
+    eval_annotate.add_argument("eval_item_id")
+    eval_annotate.add_argument("--value-json", required=True)
+    eval_annotate.add_argument("--kind", default="ground-truth")
+    eval_annotate.add_argument("--actor", default="human")
+    eval_annotate.add_argument("--reason", required=True)
+    eval_run = commands.add_parser("eval-run", help="Benchmark a pinned model release on an evaluation set")
+    eval_run.add_argument("eval_set")
+    eval_run.add_argument("--release", required=True)
+    eval_run.add_argument("--split")
+    eval_import = commands.add_parser("eval-result-import", help="Import external-agent evaluation JSONL")
+    eval_import.add_argument("jsonl")
+    eval_report = commands.add_parser("eval-report", help="Persist and emit an evaluation report")
+    eval_report.add_argument("eval_run_id")
+    eval_report.add_argument("--markdown")
 
     job_create = commands.add_parser("job-create", help="Create resumable work for unmet workflow evidence")
     job_create.add_argument("workflow")
@@ -490,6 +525,33 @@ def dispatch(args: argparse.Namespace) -> Any:
             return register_policy(ledger, args.spec)
         if args.command == "policies":
             return list_policies(ledger)
+        if args.command == "release-register":
+            return register_model_release(ledger, args.spec)
+        if args.command == "releases":
+            return list_model_releases(ledger)
+        if args.command == "eval-create":
+            return create_eval_set(ledger, args.spec)
+        if args.command == "eval-sets":
+            return list_eval_sets(ledger)
+        if args.command == "eval-show":
+            return eval_set_details(ledger, args.eval_set)
+        if args.command == "eval-annotate":
+            return add_eval_annotation(
+                ledger, eval_item_id=args.eval_item_id, value=json.loads(args.value_json),
+                kind=args.kind, actor=args.actor, reason=args.reason,
+            )
+        if args.command == "eval-run":
+            return run_evaluation(ledger, args.eval_set, args.release, split=args.split)
+        if args.command == "eval-result-import":
+            return import_eval_results(ledger, args.jsonl)
+        if args.command == "eval-report":
+            report = evaluation_report(ledger, args.eval_run_id)
+            if args.markdown:
+                destination = Path(args.markdown).expanduser().resolve()
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_text(report["markdown"], encoding="utf-8")
+                report["markdown_path"] = str(destination)
+            return report
         if args.command == "job-create":
             return create_evidence_job(
                 ledger,
