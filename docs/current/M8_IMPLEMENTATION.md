@@ -1,0 +1,147 @@
+# M8 Pipeline Lab Implementation Ledger
+
+**Status:** Active
+
+**Operating mode:** Headless and directly Codex-operated
+
+**Branch:** `m8-headless-codex-pipeline-lab`
+
+This checklist is the implementation authority for M8. Update it when work lands, a candidate is rejected, or an external dependency prevents validation. Do not silently substitute a different model or product surface.
+
+## Outcome
+
+Codex can operate PFI from the terminal to determine missing evidence, run the cheapest sufficient deterministic/local/cloud/review tiers, compare provider performance, persist attributable results, and compile reviewed organization proposals. PFI continues to stop at the human capability boundary.
+
+The immediate objective is not to declare one universally best model. It is to build the reproducible harness that selects the right model and threshold for each pipeline.
+
+## Architecture
+
+```text
+Codex / Claude
+  └─ PFI skills and terminal commands
+       └─ Workflow + escalation engine
+            ├─ deterministic processors
+            ├─ local model providers
+            ├─ cloud model providers
+            └─ bounded agent/human review
+                 ↓
+          versioned evidence ledger
+                 ↓
+       QuerySpec → OrganizationSpec → reviewed transaction
+```
+
+## A. Evaluation substrate
+
+- [ ] Hash-pinned evaluation sets and immutable membership snapshots
+- [ ] Ground-truth annotations distinct from model artifacts
+- [ ] Provider/model release records with exact revision and configuration identity
+- [ ] Evaluation runs and per-item predictions/errors
+- [ ] Latency, memory, token, API-cost, and privacy measurements
+- [ ] Classification precision, recall, specificity, F1, false-positive/negative rates, and calibration
+- [ ] Retrieval Recall@k, MRR, and nDCG
+- [ ] OCR character error rate and structured-field accuracy
+- [ ] Abstention and escalation accuracy
+- [ ] JSON and Markdown evaluation reports
+- [ ] Model decision scorecard template covering selected/rejected candidates, dataset, hardware, costs, weaknesses, thresholds, and reevaluation date
+
+## B. Pipeline order
+
+### B1. Exact and near-duplicate media
+
+- [ ] SHA-256 baseline reuse
+- [ ] Normalized thumbnail provider
+- [ ] dHash and perceptual-hash evidence
+- [ ] Typed near-duplicate relationship materialization
+- [ ] Optional visual-embedding challenger
+
+### B2. Document understanding
+
+- [ ] Existing text extraction baseline
+- [ ] Apple Vision OCR/document-structure provider
+- [ ] Local text-embedding provider
+- [ ] Document classification provider and taxonomy evaluation
+- [ ] VLM escalation only for ambiguous layouts/fields
+
+### B3. Image retrieval
+
+- [ ] Metadata and normalized-thumbnail baseline
+- [ ] Local image/text embedding provider
+- [ ] Query-to-image and image-to-image evaluation
+- [ ] VLM descriptions only when retrieval or organization requires them
+
+### B4. Sensitive-media review
+
+- [ ] Private, hash-pinned evaluation set with owner-defined labels
+- [ ] Two genuinely independent local classifier candidates
+- [ ] Calibrated safe/unsafe/ambiguous bands
+- [ ] Non-cloud human fallback for material cloud services may refuse
+- [ ] False-negative and privacy gates recorded in the policy
+
+### B5. Complex PDFs and visual documents
+
+- [ ] Native extraction/OCR first
+- [ ] Page-level visual embedding challenger
+- [ ] Cloud VLM only for unresolved charts, tables, layouts, or fields
+
+### B6. Video
+
+- [ ] Deferred until image pipelines are measured and stable
+- [ ] Future sequence: container metadata → exact hash → keyframes → transcript → frame embeddings → bounded summary
+
+## C. Initial candidate slate
+
+Candidates remain unselected until evaluated.
+
+| Purpose | First baseline | Challenger | State |
+|---|---|---|---|
+| Local OCR | Apple Vision `RecognizeDocumentsRequest`, with text-recognition fallback | Cloud VLM on failed pages | Planned |
+| Local text embedding | `nomic-embed-text-v2-moe`, 256 and 768 dimensions | `gemini-embedding-001` | Planned |
+| Local image-text embedding | SigLIP2 Base | Larger SigLIP2/NaFlex | Planned |
+| Unified cloud embedding | Gemini Embedding 2 | Separate local text and visual models | Planned |
+| Routine cloud VLM | Gemini 3.7 Flash at low/medium reasoning | Current high-resolution Claude model | Planned |
+| Sensitive classification | Two calibrated local classifiers | Human-reviewed ambiguity tier | Candidate selection pending corpus |
+
+Jina Embeddings v4 is not the first local baseline because its approximately 4B-parameter footprint and Qwen Research License introduce performance and product-license complexity before demonstrated need.
+
+## D. Provider implementation
+
+- [ ] Image normalization and thumbnail command provider
+- [ ] Perceptual-hash command provider
+- [ ] Swift Apple Vision OCR provider
+- [ ] Lazy local Nomic text-embedding provider
+- [ ] Lazy local SigLIP2 visual-embedding provider
+- [ ] Optional Gemini Embedding 2 provider
+- [ ] Optional Gemini 3.7 Flash provider
+- [ ] Provider lockfile with immutable model revisions and configuration hashes
+- [ ] No API secrets in repository files or ledger payloads
+- [ ] Convert only measured winners to Core ML
+
+## E. Direct Codex workflow
+
+```sh
+bin/pfi scan ROOT --hash
+bin/pfi evidence-coverage WORKFLOW --selection SELECTION
+bin/pfi job-create WORKFLOW --selection SELECTION --policy POLICY
+bin/pfi job-run JOB_ID --worker-id codex
+bin/pfi eval-run EVAL_SET --provider PROVIDER
+bin/pfi eval-report EVAL_RUN
+```
+
+- [ ] Codex skill instructions cover evaluation and provider comparison
+- [ ] A bounded real pilot runs without MCP or UI
+- [ ] Proposal/capability/transaction boundaries remain unchanged
+
+## F. Deferred surfaces
+
+- [ ] MCP remains deferred until CLI/evaluation contracts survive real use
+- [ ] SwiftUI and menu-bar product work remain deferred
+- [ ] Managed-vault expansion remains deferred
+- [ ] Background daemon remains deferred until synchronous-job friction is measured
+
+## Validation and blocked-work log
+
+Record unavailable downloads, missing credentials, framework incompatibilities, model-license concerns, and hardware limits here rather than hiding them.
+
+| Date | Component | Result | Evidence / next action |
+|---|---|---|---|
+| 2026-08-25 | M8 phase | Started | Foundation preserved on `main`; headless branch and phase ADR committed. |

@@ -8,6 +8,8 @@
 
 **Foundation commit:** `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
+**Implementation ledger:** `docs/current/M8_IMPLEMENTATION.md`
+
 ## Demarcation
 
 This branch is the deliberate break from the completed v0.2 foundation. `main` remains the clean point from which a different worktree or product direction can begin.

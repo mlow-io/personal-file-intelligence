@@ -4,6 +4,8 @@ A rapid, headless personal file-intelligence engine for Codex, Claude, scripts, 
 
 Current development is on the headless, Codex-operated M8 Pipeline Lab branch. The completed v0.2 foundation remains on `main` at `35f7bc5`; see the [current phase declaration](docs/current/PHASE.md).
 
+M8 progress and blocked dependencies are tracked in the [implementation ledger](docs/current/M8_IMPLEMENTATION.md).
+
 The kit maintains one SQLite ledger containing file identity, content hashes, extracted text, model evidence, embeddings, jobs, immutable selections, proposals, transaction journals, and undo state. Agents call the JSON-first `pfi` CLI through workflow skills. They do not move files directly.
 
 ## What works now

@@ -8,6 +8,7 @@ Read these before substantial work:
 
 - `docs/current/NORTH_STAR.md` - product purpose, boundaries, and end state
 - `docs/current/PHASE.md` - current branch demarcation and operating scope
+- `docs/current/M8_IMPLEMENTATION.md` - active checked implementation and blocked-work ledger
 - `docs/current/PLAN.md` - active milestones and acceptance criteria
 - `docs/current/STATUS.md` - current cursor, completed work, validation, and known risks
 - `docs/current/DECISIONS.md` - append-only architecture decision ledger
