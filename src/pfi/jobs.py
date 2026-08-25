@@ -164,10 +164,14 @@ def create_evidence_job(
             raise ValueError(f"policy has no tier for evidence kind {need['kind']}")
         for tier in tiers:
             provider = ledger.connection.execute(
-                "SELECT enabled FROM providers WHERE provider_id=?", (tier["provider"],)
+                "SELECT enabled, capabilities_json FROM providers WHERE provider_id=?", (tier["provider"],)
             ).fetchone()
             if provider is None or not provider["enabled"]:
                 raise ValueError(f"policy references missing or disabled provider: {tier['provider']}")
+            capabilities = json.loads(provider["capabilities_json"])
+            supported = {capability.get("kind") for capability in capabilities}
+            if need["kind"] not in supported and "*" not in supported:
+                raise ValueError(f"provider {tier['provider']} does not advertise {need['kind']}")
         prepared.append((need, tiers))
     job_id = str(uuid.uuid4())
     now = utc_now()

@@ -1,7 +1,7 @@
 # Build Status Ledger
 
 **Updated:** August 25, 2026  
-**Current cursor:** M7 - Agent surface and end-to-end acceptance
+**Current cursor:** v0.2 personal pilot on one bounded real directory
 
 ## Baseline already complete
 
@@ -27,10 +27,11 @@ Baseline commit: `f111c06 feat: add headless personal file intelligence kit`
 - M4 - Jobs, providers, and escalation
 - M5 - Query and organization compiler
 - M6 - Transaction expansion and capabilities
+- M7 - Agent surface and end-to-end acceptance
 
 ## Current milestone
 
-M7 updates the Codex/Claude skills and validates the entire immediate-use workflow on disposable data.
+The full foundation horizon is complete. The next work should be driven by a bounded personal pilot, model evaluation, and observed workflow friction rather than adding speculative subsystems.
 
 ## Validation history
 
@@ -53,16 +54,24 @@ M7 updates the Codex/Claude skills and validates the entire immediate-use workfl
 - 2026-08-25: Plan-bound capabilities rejected effect mismatch and protected move/copy/quarantine execution.
 - 2026-08-25: Verified copy and private quarantine both completed and undid without altering the original bytes.
 - 2026-08-25: Fifteen automated tests passed after transaction expansion.
+- 2026-08-25: Four updated skills passed `quick_validate.py` and remained linked into both Codex and Claude.
+- 2026-08-25: Complete disposable index → needs → providers → external result → query → organization → capability → move → undo acceptance test passed.
+- 2026-08-25: Seventeen automated tests passed, including the trusted JSON-command provider skeleton; source compilation and diff checks passed.
+- 2026-08-25: Default ledger migrated to schema v6, bundled stack bootstrapped, and `doctor --no-paths` reported zero issues.
+- 2026-08-25: Post-bootstrap verified backup created at `ledger-20260825T093826_014695_0000.sqlite3` with SHA-256 `a5bd334a1b008f04997b36a883e3187c879ebd0c6312d123743bf84b9d35c2f5`.
 
 ## Known risks
 
 - Rename continuity is best effort.
-- Jobs are mostly synchronous records without item attempts or recovery leases.
 - Model IDs and sensitive-media thresholds are intentionally unselected.
-- External review exports need stronger privacy policy.
-- Transaction recovery records partial state but does not yet resume it.
-- No quarantine action exists yet.
+- External review exposes explicit local paths and needs redaction/contact-sheet privacy modes before broader distribution.
+- The bundled runner is synchronous; there is no launchd worker or background scheduling UI.
+- Partial transactions support inspection and safe undo/replan, not forward resume.
+- QuerySpec evaluation is optimized for personal corpora, not millions of files or server concurrency.
+- Registered `command-json` providers are trusted local executables and are not sandboxed by PFI.
+- Perceptual hashes, calibrated image embeddings, Vision OCR, and production sensitive-media models remain provider work.
+- MCP and the native SwiftUI control plane are not implemented yet.
 
 ## Next action
 
-Implement M7: update agent skills, install/validate them, and run the complete disposable acceptance workflow.
+Run `bin/pfi scan` on one deliberately bounded personal folder, use the system for real search/enrichment, and record false positives, missing predicates, provider cost/latency, and transaction friction before M8 design.

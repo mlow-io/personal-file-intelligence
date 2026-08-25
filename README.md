@@ -32,6 +32,7 @@ There is deliberately no raw delete command, overwrite mode, autonomous purge, c
 ```sh
 cd ~/personal-file-intelligence
 bin/pfi init
+bin/pfi bootstrap
 bin/pfi scan "$HOME/Desktop" --hash
 bin/pfi extract-text --root "$HOME/Desktop"
 bin/pfi search "receipt" --root "$HOME/Desktop" --save-selection
@@ -106,6 +107,7 @@ The future Rote integration should call the same domain contracts or import the 
 ## Documentation
 
 - [North Star](docs/current/NORTH_STAR.md)
+- [Immediate quick start](docs/QUICKSTART.md)
 - [Active build plan](docs/current/PLAN.md)
 - [Build status ledger](docs/current/STATUS.md)
 - [Architecture decisions](docs/current/DECISIONS.md)
@@ -115,4 +117,5 @@ The future Rote integration should call the same domain contracts or import the 
 - [Evidence contract](docs/EVIDENCE-CONTRACT.md)
 - [Typed spec contracts](docs/SPEC-CONTRACTS.md)
 - [Transaction and capability contract](docs/TRANSACTIONS.md)
+- [Provider add-ins](docs/PROVIDERS.md)
 - [Roadmap and current limits](docs/ROADMAP.md)

@@ -1,7 +1,7 @@
 # Active Build Plan
 
 **Horizon:** Foundation to usable extensible agent system  
-**Current milestone:** M7 - Agent surface and end-to-end acceptance
+**Current milestone:** Post-M7 personal pilot
 
 ## M1 - Durable project state
 
@@ -124,3 +124,19 @@ for skill in skills/*; do
 done
 git status --short
 ```
+
+## Post-M7 - Personal pilot and evidence-driven productization
+
+Deliver next only after real use:
+
+- One bounded Desktop/Downloads/archive pilot with backup and no automatic mutation
+- Provider evaluation corpus and measured accuracy/latency/cost/privacy
+- Perceptual-hash and image-text provider choices based on duplicate/search workflows
+- Small MCP adapter over stable read/propose/apply contracts
+- SwiftUI control-plane design using this ledger/domain behavior, not duplicated business logic
+
+Acceptance:
+
+- Real workflow notes identify the top repeated pain points and missing contracts.
+- Any selected model has a recorded evaluation and escalation threshold.
+- MCP/native surfaces cannot bypass capability approvals or transaction recovery.

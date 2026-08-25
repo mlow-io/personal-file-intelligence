@@ -21,7 +21,7 @@ Update `STATUS.md` and `CHANGELOG.md` with every completed implementation milest
 - Search and enrichment are read-only.
 - Organization begins from an immutable selection snapshot.
 - No raw delete or overwrite command exists.
-- A proposal must pass preflight and its exact plan hash must be supplied to apply it.
+- A proposal must pass preflight and execution requires a persisted single-use capability bound to its exact plan, effects, actor, root, limits, and expiration.
 - Execution is journaled before mutation and can be undone when destinations remain unchanged.
 - Provider-specific model objects never enter proposal or transaction schemas.
 
@@ -33,4 +33,3 @@ python3 -m pytest
 ```
 
 Use a disposable directory for mutation tests. Do not test organization commands against Desktop or another valuable directory.
-

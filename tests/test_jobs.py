@@ -106,3 +106,39 @@ def test_external_agent_result_and_expired_lease_recovery(tmp_path: Path) -> Non
         assert recover_expired_leases(ledger, job["job_id"]) == 1
         recovered = ledger.connection.execute("SELECT state FROM job_items WHERE item_id=?", (item_id,)).fetchone()
         assert recovered["state"] == "pending"
+
+
+def test_command_json_provider_add_in_contract(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "receipt.txt").write_text("Receipt from local store", encoding="utf-8")
+    worker = Path(__file__).parents[1] / "examples" / "providers" / "keyword_document_classifier.py"
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        _, selection_id = _fixture(ledger, root)
+        register_workflow(
+            ledger,
+            {"name": "command-classify", "version": "1", "requirements": [
+                {"kind": "classification.document", "minimum_confidence": 0.8}
+            ]},
+        )
+        register_provider(
+            ledger,
+            {"provider_id": "keyword", "adapter": "command-json",
+             "capabilities": [{"kind": "classification.document"}],
+             "config": {"command": ["/usr/bin/python3", str(worker)], "timeout_seconds": 10}},
+        )
+        register_policy(
+            ledger,
+            {"name": "command", "version": "1", "tiers": [
+                {"provider": "keyword", "kinds": ["classification.document"], "minimum_confidence": 0.8}
+            ]},
+        )
+        job = create_evidence_job(
+            ledger, workflow="command-classify", policy="command", selection_id=selection_id
+        )
+        result = run_job(ledger, job["job_id"], worker_id="pytest")
+        assert result["state"] == "completed"
+        artifact = ledger.connection.execute(
+            "SELECT payload_json FROM artifacts WHERE kind='classification.document'"
+        ).fetchone()
+        assert json.loads(artifact["payload_json"])["label"] == "receipt"

@@ -75,6 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("init", help="Create or migrate the ledger")
+    commands.add_parser("bootstrap", help="Load the bundled workflows, taxonomy, providers, and default policy")
 
     commands.add_parser("status", help="Summarize ledger contents and recent state")
 
@@ -299,6 +300,28 @@ def dispatch(args: argparse.Namespace) -> Any:
         if args.command == "init":
             settings.quarantine_dir.mkdir(parents=True, exist_ok=True)
             return {"schema_version": ledger.schema_version, "state_dir": str(settings.state_dir), "database": str(settings.database_path)}
+        if args.command == "bootstrap":
+            repository = Path(__file__).resolve().parents[2]
+            loaded = {
+                "workflows": [
+                    register_workflow(ledger, path)
+                    for path in sorted((repository / "config" / "workflows").glob("*.json"))
+                ],
+                "taxonomies": [
+                    register_taxonomy(ledger, path)
+                    for path in sorted((repository / "config" / "taxonomies").glob("*.json"))
+                ],
+                "providers": [
+                    register_provider(ledger, path)
+                    for path in sorted((repository / "config" / "providers").glob("*.json"))
+                ],
+                "policies": [
+                    register_policy(ledger, path)
+                    for path in sorted((repository / "config" / "policies").glob("*.json"))
+                ],
+            }
+            settings.quarantine_dir.mkdir(parents=True, exist_ok=True)
+            return {"schema_version": ledger.schema_version, "state_dir": str(settings.state_dir), "loaded": loaded}
         if args.command == "status":
             counts = {
                 table: ledger.connection.execute(f"SELECT COUNT(*) AS count FROM {table}").fetchone()["count"]

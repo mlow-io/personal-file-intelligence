@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "personal-file-intelligence-kit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Agent-operable local file evidence ledger and safe organization CLI"
 requires-python = ">=3.11"
 dependencies = []
@@ -30,4 +30,3 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-

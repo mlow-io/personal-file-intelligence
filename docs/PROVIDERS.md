@@ -1,0 +1,49 @@
+# Provider Add-ins
+
+Providers are evidence-producing add-ins, not filesystem plugins. They cannot receive mutation authority through the provider interface.
+
+## Provider manifest
+
+Register JSON with `provider-load`:
+
+```json
+{
+  "provider_id": "my-document-model",
+  "display_name": "My local document model",
+  "adapter": "command-json",
+  "capabilities": [{"kind": "classification.document", "local": true}],
+  "config": {
+    "command": ["/absolute/venv/bin/python", "/absolute/worker.py"],
+    "timeout_seconds": 120
+  }
+}
+```
+
+The command is an argument array executed without a shell. Treat registering it as trusting local code. Provider capabilities are checked against every job item before job creation.
+
+## Standard input
+
+One JSON object supplies `job_item_id`, stable `file_id`, absolute and relative paths, MIME type, byte size, optional content hash, requested evidence `kind`, and workflow requirement/configuration. Paths belong only to the explicitly selected root.
+
+## Standard output
+
+Return one JSON object with object `payload`, plus model/version, status, and confidence when meaningful:
+
+```json
+{
+  "model": "my-model-id",
+  "version": "weights-or-prompt-version",
+  "status": "completed",
+  "confidence": 0.92,
+  "payload": {"label": "receipt", "labels": ["finance"]}
+}
+```
+
+Nonzero exit, timeout, invalid JSON, or invalid payload records a failed attempt and follows the escalation policy. An ambiguous status or `payload.decision` of `ambiguous` advances tiers. Low confidence advances when the tier defines a higher minimum.
+
+## Other adapters
+
+- `builtin-text` invokes bundled plain/PDF/DOCX extraction.
+- `external-agent` emits bounded requests for Codex, Claude, a VLM, or human review and waits for `job-result-import` JSONL.
+
+Use `examples/providers/keyword-document.provider.json` as a runnable skeleton. It is deliberately a trivial rules example, not a production classifier.

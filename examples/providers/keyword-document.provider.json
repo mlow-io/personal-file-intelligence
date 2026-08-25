@@ -1,0 +1,15 @@
+{
+  "provider_id": "example-keyword-document",
+  "display_name": "Example keyword document classifier",
+  "adapter": "command-json",
+  "capabilities": [
+    {"kind": "classification.document", "local": true, "cost": "negligible"}
+  ],
+  "config": {
+    "command": [
+      "/usr/bin/python3",
+      "~/personal-file-intelligence/examples/providers/keyword_document_classifier.py"
+    ],
+    "timeout_seconds": 30
+  }
+}

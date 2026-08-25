@@ -2,7 +2,7 @@
 
 All notable implementation changes are recorded here. Architecture reasoning belongs in `docs/current/DECISIONS.md`; active progress belongs in `docs/current/STATUS.md`.
 
-## Unreleased
+## 0.2.0 - 2026-08-25
 
 ### Added
 
@@ -20,6 +20,9 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Single-use capability approvals bound to exact proposal/hash, actor, effects, root, item/byte ceilings, and expiration.
 - Root mutation locks and journal-first move, SHA-256-verified copy, and engine-controlled quarantine execution.
 - Action-aware undo, quarantine records, copy cataloging, and partial transaction recovery inspection.
+- Idempotent bootstrap for bundled workflows, taxonomy, providers, and escalation policy.
+- Provider add-in guide and runnable JSON-command classifier skeleton.
+- Updated repository-backed Codex/Claude skills and a complete index-to-undo acceptance test.
 
 ## 0.1.0 - 2026-08-25
 

@@ -1,19 +1,25 @@
 # External Evidence
 
-Export bounded records for agent or VLM inspection:
+Preferred resumable workflow:
 
 ```sh
-~/personal-file-intelligence/bin/pfi review-export SELECTION_ID \
-  --kind classification.sensitive --limit 25
+PFI=~/personal-file-intelligence/bin/pfi
+"$PFI" workflow-load /absolute/workflow.json
+"$PFI" provider-load /absolute/provider.json
+"$PFI" policy-load /absolute/policy.json
+"$PFI" evidence-coverage WORKFLOW --selection SELECTION_ID
+"$PFI" job-create WORKFLOW --selection SELECTION_ID --policy POLICY
+"$PFI" job-run JOB_ID --worker-id codex
 ```
 
-Import JSONL results:
+The run returns bounded `external_requests` only when a tier requires agent/VLM review. Each result line uses the exported `job_item_id`:
 
 ```sh
-~/personal-file-intelligence/bin/pfi evidence-import /absolute/results.jsonl
+"$PFI" job-result-import /absolute/results.jsonl
+"$PFI" evidence-coverage WORKFLOW --selection SELECTION_ID
 ```
 
-Each JSON line requires `file_id`, `kind`, `provider`, and `payload`. Include `model`, `version`, `confidence`, and a bounded reason whenever available. See `~/personal-file-intelligence/docs/EVIDENCE-CONTRACT.md`.
+Each result includes `job_item_id`, `payload`, `model`, `version`, and confidence when meaningful. The durable job supplies file, kind, provider, and attempt provenance. Direct `evidence-import` remains available for existing independent evidence that was not created by a PFI job.
 
 Optional text embeddings:
 
@@ -21,4 +27,3 @@ Optional text embeddings:
 ~/personal-file-intelligence/bin/pfi embed-text \
   --selection SELECTION_ID --model MODEL_ID --device mps
 ```
-
