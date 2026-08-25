@@ -14,6 +14,18 @@
       "revision": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
       "license": "Apache-2.0",
       "download_policy": "lazy"
+    },
+    "gemini-embedding-2-768": {
+      "model_id": "gemini-embedding-2",
+      "revision": "stable-observed-2026-08-25",
+      "dimensions": 768,
+      "execution_policy": "optional-cloud-explicit"
+    },
+    "gemini-3.7-flash-vlm-low": {
+      "model_id": "gemini-3.7-flash",
+      "revision": "stable-observed-2026-08-25",
+      "thinking_level": "low",
+      "execution_policy": "optional-cloud-explicit"
     }
   }
 }

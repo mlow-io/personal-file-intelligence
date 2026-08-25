@@ -1,0 +1,13 @@
+{
+  "name": "explicit-gemini-vlm",
+  "version": "1",
+  "description": "Cloud upload occurs only when this policy is named explicitly; use for bounded non-sensitive ambiguity review.",
+  "tiers": [
+    {
+      "provider": "gemini-3.7-flash-vlm",
+      "kinds": ["description.image", "description.document", "classification.document"],
+      "max_attempts": 2,
+      "privacy": "cloud-upload"
+    }
+  ]
+}

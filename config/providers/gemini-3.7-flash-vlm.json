@@ -1,0 +1,16 @@
+{
+  "provider_id": "gemini-3.7-flash-vlm",
+  "display_name": "Gemini 3.7 Flash VLM (optional cloud ambiguity tier)",
+  "adapter": "command-json",
+  "capabilities": [
+    {"kind": "description.image", "local": false, "cost": "metered", "privacy": "cloud-upload"},
+    {"kind": "description.document", "local": false, "cost": "metered", "privacy": "cloud-upload"},
+    {"kind": "classification.document", "local": false, "cost": "metered", "privacy": "cloud-upload"}
+  ],
+  "config": {
+    "command": ["providers/cloud/gemini_flash_vlm.py", "--model", "gemini-3.7-flash", "--thinking-level", "low"],
+    "repository_relative": true,
+    "timeout_seconds": 300,
+    "credential_environment": "GEMINI_API_KEY"
+  }
+}

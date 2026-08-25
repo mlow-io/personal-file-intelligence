@@ -1,0 +1,10 @@
+{
+  "provider_id": "gemini-embedding-2",
+  "name": "gemini-embedding-2-768",
+  "version": "1",
+  "model_id": "gemini-embedding-2",
+  "revision": "stable-observed-2026-08-25",
+  "source_uri": "https://ai.google.dev/gemini-api/docs/models/gemini-embedding-2",
+  "config": {"dimensions": 768, "transport": "google-genai", "modality": "text-or-image"},
+  "state": "candidate"
+}

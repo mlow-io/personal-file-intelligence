@@ -1,0 +1,15 @@
+{
+  "provider_id": "gemini-embedding-2",
+  "display_name": "Gemini Embedding 2 (optional cloud challenger, 768d)",
+  "adapter": "command-json",
+  "capabilities": [
+    {"kind": "embedding.text", "local": false, "cost": "metered", "privacy": "cloud-upload"},
+    {"kind": "embedding.visual", "local": false, "cost": "metered", "privacy": "cloud-upload"}
+  ],
+  "config": {
+    "command": ["providers/cloud/gemini_embedding.py", "--model", "gemini-embedding-2", "--dimensions", "768"],
+    "repository_relative": true,
+    "timeout_seconds": 300,
+    "credential_environment": "GEMINI_API_KEY"
+  }
+}

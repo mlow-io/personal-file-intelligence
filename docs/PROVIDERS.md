@@ -51,4 +51,6 @@ Nonzero exit, timeout, invalid JSON, or invalid payload records a failed attempt
 
 The bundled `apple-vision-ocr` command provider is a Swift package. Its runner builds a cached release executable, uses structured `RecognizeDocumentsRequest` on macOS 26+, and falls back to `VNRecognizeTextRequest` on older supported systems.
 
+Optional cloud providers never read credentials from manifests or the ledger. `gemini-embedding-2` and `gemini-3.7-flash-vlm` require `GEMINI_API_KEY` in the worker environment. Their result contracts report uploaded bytes, token counts when supplied by the service, estimated list-price cost, and a caller-supplied data-tier label. Cloud VLM work is available only through an explicitly named cloud policy; it is not part of the default local pipeline.
+
 Use `examples/providers/keyword-document.provider.json` as a runnable skeleton. It is deliberately a trivial rules example, not a production classifier.

@@ -149,3 +149,11 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 **Decision:** A workflow requirement may name `config.input_evidence`. Its job item remains blocked until current upstream artifacts exist. When it runs, the provider receives only those explicit inputs and the output artifact records provenance edges to them. Embedding bytes live in `vector_artifacts` bound to the full artifact identity rather than only a model/file tuple.
 
 **Reason:** OCR → embedding → classification/retrieval is a pipeline, not an unordered bag of jobs. Explicit dependencies prevent races and duplicate preprocessing; artifact-bound vectors retain input, provider configuration, and version identity needed for reproducibility.
+
+## ADR-021 - Cloud execution is an explicit measured challenger
+
+**Status:** Accepted
+
+**Decision:** Bundled cloud providers require environment-only credentials and a specifically named cloud policy. They report uploaded bytes, service usage, and estimated list-price cost. Bootstrap registers them but never invokes them. Stable opaque service aliases are pinned by model ID, provider configuration, and observation date because public weight hashes are unavailable.
+
+**Reason:** Cloud embeddings/VLMs can be excellent price-performance challengers, but silent uploads and false reproducibility would violate the product’s privacy and evaluation goals. Local/deterministic tiers remain the default path.
