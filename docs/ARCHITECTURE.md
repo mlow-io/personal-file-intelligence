@@ -38,6 +38,17 @@ Selected filesystem roots
 
 This v0.1 does not yet provide the full media `asset → resources → objects → source occurrences` graph. That belongs in the managed-vault extension.
 
+## Ledger lifecycle
+
+The database advances through contiguous, forward-only migrations recorded in `schema_migrations`. Opening a newer ledger with older code is refused. Maintenance is part of the product contract:
+
+- `doctor` checks canonical tables, derived FTS state, interrupted work, referenced paths, and lightweight file drift.
+- `ledger-backup` uses SQLite's online backup API, verifies integrity, hashes the result, and records it.
+- `ledger-export` emits portable JSON while deliberately omitting binary vector payloads.
+- `rebuild-fts` reconstructs the derived text index from canonical file and artifact records.
+
+Backups and exports are recovery tools, not alternate authorities.
+
 ## Agent tools
 
 The CLI follows the useful parts of Rote's tool contract:
@@ -52,4 +63,3 @@ The CLI follows the useful parts of Rote's tool contract:
 ## Safety
 
 Search, hashing, extraction, embeddings, and classification are non-mutating. Organization is limited to same-root moves, refuses overwrite, journals intent before mutation, revalidates file identity, and supports undo only when the moved destination remains unchanged.
-

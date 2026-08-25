@@ -18,6 +18,7 @@ The kit maintains one SQLite ledger containing file identity, content hashes, ex
 - Hashed organization proposals
 - Preflight, no-overwrite same-root moves, operation journal, and verified undo
 - Four related Codex/Claude skills sharing the same engine and ledger
+- Ordered ledger migrations, integrity diagnostics, verified backups, portable exports, and FTS repair
 
 There is deliberately no raw delete command, overwrite mode, autonomous purge, cross-volume move, whole-Mac scan, or UI.
 
@@ -29,6 +30,8 @@ bin/pfi init
 bin/pfi scan "$HOME/Desktop" --hash
 bin/pfi extract-text --root "$HOME/Desktop"
 bin/pfi search "receipt" --root "$HOME/Desktop" --save-selection
+bin/pfi doctor
+bin/pfi ledger-backup
 ```
 
 Use the returned selection ID to inspect evidence or prepare a proposal. See the installed `pfi-*` skills for the complete agent workflows.

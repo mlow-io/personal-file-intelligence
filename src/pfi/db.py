@@ -5,10 +5,14 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
+from .migrations import LATEST_SCHEMA_VERSION, MIGRATIONS
+from .util import utc_now
 
-SCHEMA_VERSION = 1
 
-SCHEMA = r"""
+BASE_SCHEMA_VERSION = 1
+SCHEMA_VERSION = LATEST_SCHEMA_VERSION
+
+BASE_SCHEMA = r"""
 CREATE TABLE IF NOT EXISTS meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -184,6 +188,9 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(
 );
 """
 
+# Kept as a compatibility alias for tests and external development scripts.
+SCHEMA = BASE_SCHEMA
+
 
 class Ledger:
     def __init__(self, path: Path):
@@ -194,13 +201,72 @@ class Ledger:
         self.connection.execute("PRAGMA foreign_keys = ON")
         self.connection.execute("PRAGMA journal_mode = WAL")
         self.connection.execute("PRAGMA synchronous = FULL")
-        self.connection.executescript(SCHEMA)
+        self._initialize_and_migrate()
+
+    def _initialize_and_migrate(self) -> None:
+        meta_exists = self.connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'"
+        ).fetchone()
+        self.connection.executescript(BASE_SCHEMA)
         self.connection.execute(
-            "INSERT INTO meta(key, value) VALUES('schema_version', ?) "
-            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-            (str(SCHEMA_VERSION),),
+            """
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                applied_at TEXT NOT NULL
+            )
+            """
         )
-        self.connection.commit()
+        if not meta_exists:
+            self.connection.execute(
+                "INSERT OR REPLACE INTO meta(key, value) VALUES('schema_version', ?)",
+                (str(BASE_SCHEMA_VERSION),),
+            )
+            self.connection.execute(
+                "INSERT OR IGNORE INTO schema_migrations(version, name, applied_at) VALUES(?, ?, ?)",
+                (BASE_SCHEMA_VERSION, "baseline schema", utc_now()),
+            )
+            self.connection.commit()
+
+        row = self.connection.execute(
+            "SELECT value FROM meta WHERE key='schema_version'"
+        ).fetchone()
+        current = int(row["value"]) if row else BASE_SCHEMA_VERSION
+        if current >= BASE_SCHEMA_VERSION:
+            self.connection.execute(
+                "INSERT OR IGNORE INTO schema_migrations(version, name, applied_at) VALUES(?, ?, ?)",
+                (BASE_SCHEMA_VERSION, "baseline schema (observed)", utc_now()),
+            )
+            self.connection.commit()
+        if current > SCHEMA_VERSION:
+            raise RuntimeError(
+                f"ledger schema {current} is newer than this pfi build supports ({SCHEMA_VERSION})"
+            )
+        for migration in MIGRATIONS:
+            if migration.version <= current:
+                continue
+            if migration.version != current + 1:
+                raise RuntimeError(
+                    f"non-contiguous migration: current={current}, next={migration.version}"
+                )
+            self.connection.executescript(migration.sql)
+            self.connection.execute(
+                "INSERT INTO schema_migrations(version, name, applied_at) VALUES(?, ?, ?)",
+                (migration.version, migration.name, utc_now()),
+            )
+            self.connection.execute(
+                "INSERT OR REPLACE INTO meta(key, value) VALUES('schema_version', ?)",
+                (str(migration.version),),
+            )
+            self.connection.commit()
+            current = migration.version
+
+    @property
+    def schema_version(self) -> int:
+        row = self.connection.execute(
+            "SELECT value FROM meta WHERE key='schema_version'"
+        ).fetchone()
+        return int(row["value"])
 
     def close(self) -> None:
         self.connection.close()
@@ -231,4 +297,3 @@ class Ledger:
             "INSERT INTO search_fts(file_id, name, path, text) VALUES(?, ?, ?, ?)",
             (file_id, name, path, preserved_text or ""),
         )
-

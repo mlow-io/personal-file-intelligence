@@ -1,7 +1,7 @@
 # Build Status Ledger
 
 **Updated:** August 25, 2026  
-**Current cursor:** M2 - Ledger lifecycle and diagnostics
+**Current cursor:** M3 - Evidence graph, requirements, taxonomies, and relationships
 
 ## Baseline already complete
 
@@ -22,20 +22,24 @@ Baseline commit: `f111c06 feat: add headless personal file intelligence kit`
 ## Completed milestones
 
 - M1 - Durable project state
+- M2 - Ledger lifecycle and diagnostics
 
 ## Current milestone
 
-M2 adds ordered schema evolution, integrity diagnostics, and verified backup before the ledger accumulates more valuable evidence.
+M3 adds explicit evidence requirements, provenance, corrections, taxonomies, and typed relationships so workflows can determine what they know, what is missing, and why.
 
 ## Validation history
 
 - 2026-08-25: Four baseline tests passed.
 - 2026-08-25: Disposable scan, hash, text extraction, FTS search, saved selection, exact duplicate report, proposal, preflight, move, and undo passed.
 - 2026-08-25: Four skills validated and were linked into both `~/.codex/skills` and `~/.claude/skills`.
+- 2026-08-25: Existing default ledger migrated from schema v1 to v2 without data loss.
+- 2026-08-25: `doctor --no-paths` reported SQLite integrity OK and zero consistency issues.
+- 2026-08-25: Verified SQLite backup created and recorded with SHA-256.
+- 2026-08-25: Seven automated tests passed after migration and maintenance work.
 
 ## Known risks
 
-- Schema v1 has no ordered migration mechanism yet.
 - Rename continuity is best effort.
 - Jobs are mostly synchronous records without item attempts or recovery leases.
 - Model IDs and sensitive-media thresholds are intentionally unselected.
@@ -45,4 +49,4 @@ M2 adds ordered schema evolution, integrity diagnostics, and verified backup bef
 
 ## Next action
 
-Implement M2: migrations, `doctor`, and verified ledger backup.
+Implement M3: evidence requirements, provenance edges, corrections, taxonomies, and typed relationships.

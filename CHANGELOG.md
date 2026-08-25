@@ -7,6 +7,9 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 ### Added
 
 - Durable North Star, active plan, status ledger, architecture decision ledger, and changelog.
+- Ordered, recorded SQLite schema migrations with newer-ledger protection.
+- Ledger diagnostics for database integrity, foreign keys, derived-index drift, missing paths, interrupted work, and file fingerprint drift.
+- Verified SQLite backups, portable JSON exports, and deterministic FTS rebuilds.
 
 ## 0.1.0 - 2026-08-25
 
@@ -17,4 +20,3 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Versioned external evidence import and sensitive-media escalation scaffold.
 - Immutable selections, plan-hash proposals, preflight, same-root move execution, transaction journal, and undo.
 - Shared Codex and Claude skills for indexing, enrichment, search, and organization.
-

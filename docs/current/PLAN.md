@@ -1,7 +1,7 @@
 # Active Build Plan
 
 **Horizon:** Foundation to usable extensible agent system  
-**Current milestone:** M2 - Ledger lifecycle and diagnostics
+**Current milestone:** M3 - Evidence graph, requirements, taxonomies, and relationships
 
 ## M1 - Durable project state
 

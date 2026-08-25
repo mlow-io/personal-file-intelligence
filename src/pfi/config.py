@@ -17,6 +17,10 @@ class Settings:
     def quarantine_dir(self) -> Path:
         return self.state_dir / "quarantine"
 
+    @property
+    def backups_dir(self) -> Path:
+        return self.state_dir / "backups"
+
 
 def load_settings(state_dir: str | None = None) -> Settings:
     configured = state_dir or os.environ.get("PFI_STATE_DIR")
@@ -25,4 +29,3 @@ def load_settings(state_dir: str | None = None) -> Settings:
     else:
         resolved = Path.home() / "Library" / "Application Support" / "PersonalFileIntelligenceKit"
     return Settings(state_dir=resolved)
-

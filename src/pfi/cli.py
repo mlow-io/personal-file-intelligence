@@ -10,10 +10,12 @@ from .config import load_settings
 from .db import Ledger
 from .evidence import enrich_text, import_artifacts, list_artifacts, query_artifacts, records_for_agent_review
 from .ml import embed_text, run_sensitive_media_pipeline, semantic_search
+from .maintenance import backup_ledger, doctor, export_ledger, rebuild_fts
 from .plans import apply_proposal, create_proposal, preflight, proposal_details, undo_transaction
 from .scanner import exact_duplicate_groups, hash_files, register_root, scan_root
 from .search import create_selection, resolve_root_id, search_files, selection_details
 from .util import canonical_json
+from .util import utc_now
 
 
 def _emit(value: Any) -> None:
@@ -40,6 +42,20 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("init", help="Create or migrate the ledger")
 
     commands.add_parser("status", help="Summarize ledger contents and recent state")
+
+    schema = commands.add_parser("schema", help="Show schema version and migration history")
+    schema.set_defaults(action="show")
+
+    doctor_command = commands.add_parser("doctor", help="Run ledger and filesystem consistency diagnostics")
+    doctor_command.add_argument("--no-paths", action="store_true", help="Skip live filesystem path verification")
+
+    backup = commands.add_parser("ledger-backup", help="Create a non-overwriting verified SQLite backup")
+    backup.add_argument("destination", nargs="?")
+
+    export = commands.add_parser("ledger-export", help="Export portable non-vector ledger JSON")
+    export.add_argument("destination")
+
+    commands.add_parser("rebuild-fts", help="Rebuild the derived FTS index from catalog and text evidence")
 
     roots = commands.add_parser("roots", help="List registered roots")
     roots.set_defaults(action="list")
@@ -151,14 +167,34 @@ def dispatch(args: argparse.Namespace) -> Any:
     with Ledger(settings.database_path) as ledger:
         if args.command == "init":
             settings.quarantine_dir.mkdir(parents=True, exist_ok=True)
-            return {"schema_version": 1, "state_dir": str(settings.state_dir), "database": str(settings.database_path)}
+            return {"schema_version": ledger.schema_version, "state_dir": str(settings.state_dir), "database": str(settings.database_path)}
         if args.command == "status":
             counts = {
                 table: ledger.connection.execute(f"SELECT COUNT(*) AS count FROM {table}").fetchone()["count"]
                 for table in ("roots", "files", "content_objects", "artifacts", "vectors", "jobs", "selections", "proposals", "transactions")
             }
             active_files = ledger.connection.execute("SELECT COUNT(*) AS count FROM files WHERE status='active'").fetchone()["count"]
-            return {"schema_version": 1, "database": str(settings.database_path), "counts": counts, "active_files": active_files}
+            return {"schema_version": ledger.schema_version, "database": str(settings.database_path), "counts": counts, "active_files": active_files}
+        if args.command == "schema":
+            rows = ledger.connection.execute(
+                "SELECT * FROM schema_migrations ORDER BY version"
+            ).fetchall()
+            return {
+                "schema_version": ledger.schema_version,
+                "migrations": [dict(row) for row in rows],
+            }
+        if args.command == "doctor":
+            return doctor(ledger, verify_paths=not args.no_paths)
+        if args.command == "ledger-backup":
+            destination = args.destination
+            if destination is None:
+                stamp = utc_now().replace(":", "").replace("-", "").replace("+", "_").replace(".", "_")
+                destination = str(settings.backups_dir / f"ledger-{stamp}.sqlite3")
+            return backup_ledger(ledger, destination)
+        if args.command == "ledger-export":
+            return export_ledger(ledger, args.destination)
+        if args.command == "rebuild-fts":
+            return rebuild_fts(ledger)
         if args.command == "roots":
             return {"roots": [dict(row) for row in ledger.connection.execute("SELECT * FROM roots ORDER BY path")]}
         if args.command == "root-add":
