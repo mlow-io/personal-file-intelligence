@@ -2,6 +2,13 @@
 
 All notable implementation changes are recorded here. Architecture reasoning belongs in `docs/current/DECISIONS.md`; active progress belongs in `docs/current/STATUS.md`.
 
+## Unreleased - M8 Headless Pipeline Lab
+
+### Changed
+
+- Established `main` at v0.2 commit `35f7bc5` as the reusable foundation and began `m8-headless-codex-pipeline-lab` as the explicit next-phase branch.
+- Clarified that M8 remains headless and directly Codex-operated while evaluation, provider pipelines, and model selection are built; MCP and SwiftUI are deferred.
+
 ## 0.2.0 - 2026-08-25
 
 ### Added

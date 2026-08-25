@@ -7,6 +7,7 @@ This repository is the rapid headless companion to RoteOrganizerMac. It is a per
 Read these before substantial work:
 
 - `docs/current/NORTH_STAR.md` - product purpose, boundaries, and end state
+- `docs/current/PHASE.md` - current branch demarcation and operating scope
 - `docs/current/PLAN.md` - active milestones and acceptance criteria
 - `docs/current/STATUS.md` - current cursor, completed work, validation, and known risks
 - `docs/current/DECISIONS.md` - append-only architecture decision ledger
@@ -16,6 +17,7 @@ Update `STATUS.md` and `CHANGELOG.md` with every completed implementation milest
 
 ## Invariants
 
+- On `m8-headless-codex-pipeline-lab`, remain headless and Codex-operated; do not introduce MCP or SwiftUI as a prerequisite for pipeline work.
 - SQLite is the canonical ledger. Model outputs are versioned evidence, never filesystem truth.
 - Skills and agents call `bin/pfi`; they do not maintain private manifests.
 - Search and enrichment are read-only.

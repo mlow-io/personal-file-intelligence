@@ -4,6 +4,10 @@
 **Started:** August 25, 2026  
 **Primary user:** A single Mac owner using Codex, Claude, scripts, and eventually RoteOrganizerMac
 
+## Current operating strategy
+
+M8 remains headless and Codex-operated. Codex directly drives the JSON CLI and workflow skills from the terminal while model and deterministic components plug in through provider contracts. Evaluation and real pipeline use come before MCP, SwiftUI, or consumer product-shell work. See `docs/current/PHASE.md` for the branch demarcation and current scope.
+
 ## Objective
 
 Build a local, persistent intelligence and transaction layer for selected personal files. It should let an agent understand what the system already knows, request only missing evidence, find files through several evidence types, convert intent into inspectable rules, and perform only approved, recoverable operations.
@@ -92,4 +96,3 @@ By the end of the current build horizon, a user or agent can:
 - Provider-specific agent frameworks as canonical state
 - One skill or database per model
 - Perfect understanding of every format
-

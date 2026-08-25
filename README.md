@@ -2,6 +2,8 @@
 
 A rapid, headless personal file-intelligence engine for Codex, Claude, scripts, and a future RoteOrganizerMac adapter.
 
+Current development is on the headless, Codex-operated M8 Pipeline Lab branch. The completed v0.2 foundation remains on `main` at `35f7bc5`; see the [current phase declaration](docs/current/PHASE.md).
+
 The kit maintains one SQLite ledger containing file identity, content hashes, extracted text, model evidence, embeddings, jobs, immutable selections, proposals, transaction journals, and undo state. Agents call the JSON-first `pfi` CLI through workflow skills. They do not move files directly.
 
 ## What works now
@@ -107,6 +109,7 @@ The future Rote integration should call the same domain contracts or import the 
 ## Documentation
 
 - [North Star](docs/current/NORTH_STAR.md)
+- [Current phase and branch demarcation](docs/current/PHASE.md)
 - [Immediate quick start](docs/QUICKSTART.md)
 - [Active build plan](docs/current/PLAN.md)
 - [Build status ledger](docs/current/STATUS.md)

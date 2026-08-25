@@ -1,7 +1,7 @@
 # Build Status Ledger
 
 **Updated:** August 25, 2026  
-**Current cursor:** v0.2 personal pilot on one bounded real directory
+**Current cursor:** M8 - Headless Codex-Operated Pipeline Lab
 
 ## Baseline already complete
 
@@ -31,7 +31,7 @@ Baseline commit: `f111c06 feat: add headless personal file intelligence kit`
 
 ## Current milestone
 
-The full foundation horizon is complete. The next work should be driven by a bounded personal pilot, model evaluation, and observed workflow friction rather than adding speculative subsystems.
+The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now builds evaluation infrastructure and interchangeable perceptual/model pipelines while Codex directly operates the system through terminal skills and CLI contracts.
 
 ## Validation history
 
@@ -74,4 +74,4 @@ The full foundation horizon is complete. The next work should be driven by a bou
 
 ## Next action
 
-Run `bin/pfi scan` on one deliberately bounded personal folder, use the system for real search/enrichment, and record false positives, missing predicates, provider cost/latency, and transaction friction before M8 design.
+Implement the M8 evaluation ledger and CLI contracts, then benchmark the first bounded duplicate, document/OCR, text-retrieval, visual-retrieval, and sensitive-media provider candidates.

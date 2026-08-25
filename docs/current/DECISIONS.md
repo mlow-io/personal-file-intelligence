@@ -117,3 +117,11 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 **Decision:** A cross-volume quarantine copies bytes, verifies SHA-256, and only then removes the source. Ordinary move remains same-root. Copy never removes its source.
 
 **Reason:** Filesystem rename guarantees do not cross volumes; verification must precede any irreversible source removal.
+
+## ADR-017 - M8 remains headless and Codex-operated
+
+**Status:** Accepted
+
+**Decision:** The next phase is operated directly by Codex through repository skills, `bin/pfi`, and terminal-visible JSON artifacts. Work focuses on evaluation infrastructure and interchangeable deterministic, local-model, cloud-model, and review providers. MCP, SwiftUI, and the consumer product shell are explicitly deferred.
+
+**Reason:** The v0.2 engine is already usable from an agent. Proving pipelines and selecting models with real measurements creates immediate personal value and stabilizes the contracts that later interfaces should expose, without spending time on a premature control surface.

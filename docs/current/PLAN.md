@@ -1,7 +1,8 @@
 # Active Build Plan
 
-**Horizon:** Foundation to usable extensible agent system  
-**Current milestone:** Post-M7 personal pilot
+**Horizon:** Headless pipeline proving and model selection
+
+**Current milestone:** M8 - Headless Codex-Operated Pipeline Lab
 
 ## M1 - Durable project state
 
@@ -125,18 +126,30 @@ done
 git status --short
 ```
 
-## Post-M7 - Personal pilot and evidence-driven productization
+## M8 - Headless Codex-operated pipeline lab
 
-Deliver next only after real use:
+Operating boundary:
 
-- One bounded Desktop/Downloads/archive pilot with backup and no automatic mutation
-- Provider evaluation corpus and measured accuracy/latency/cost/privacy
-- Perceptual-hash and image-text provider choices based on duplicate/search workflows
-- Small MCP adapter over stable read/propose/apply contracts
-- SwiftUI control-plane design using this ledger/domain behavior, not duplicated business logic
+- Codex directly drives `bin/pfi`, repository skills, provider jobs, and JSON artifacts.
+- PFI owns deterministic state, evidence, evaluation, specifications, approvals, and transactions.
+- MCP, SwiftUI, background product surfaces, and managed-vault expansion are deferred.
+
+Deliver:
+
+- Hash-pinned private evaluation sets and owner-authored ground truth
+- Evaluation runs, per-item outputs, aggregate metrics, and model-release records
+- Reproducible scorecards for quality, calibration, latency, memory, cost, and privacy
+- Perceptual-hash and thumbnail providers
+- Apple Vision OCR/document provider
+- Local text-embedding and image-text-embedding provider baselines
+- Optional cloud embedding and VLM challengers
+- Calibrated sensitive-media cascade with a non-cloud fallback
+- Bounded personal pilot notes and model-selection ADRs
 
 Acceptance:
 
-- Real workflow notes identify the top repeated pain points and missing contracts.
-- Any selected model has a recorded evaluation and escalation threshold.
-- MCP/native surfaces cannot bypass capability approvals or transaction recovery.
+- A provider cannot be selected without a reproducible evaluation run and exact revision/configuration identity.
+- Codex can run the complete pipeline from evidence coverage through benchmark/report without a UI or MCP dependency.
+- Duplicate, document, visual retrieval, and sensitive-media workflows each have measured tier policies.
+- Real pilots record failures and corrections without automatic mutation.
+- Existing proposal, capability, transaction, and undo invariants remain unchanged.
