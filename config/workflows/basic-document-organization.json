@@ -1,0 +1,28 @@
+{
+  "name": "basic-document-organization",
+  "version": "1",
+  "requirements": [
+    {
+      "kind": "text.extract",
+      "required": true,
+      "applies_to": {
+        "extensions": [".txt", ".md", ".csv", ".json", ".pdf", ".docx"]
+      },
+      "config": {
+        "preferred_provider": "native-text-extraction"
+      }
+    },
+    {
+      "kind": "classification.document",
+      "required": true,
+      "minimum_confidence": 0.7,
+      "applies_to": {
+        "extensions": [".txt", ".md", ".csv", ".json", ".pdf", ".docx"]
+      },
+      "config": {
+        "taxonomy": "personal-documents@1",
+        "escalate_below": 0.7
+      }
+    }
+  ]
+}

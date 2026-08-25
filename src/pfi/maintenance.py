@@ -20,6 +20,11 @@ EXPORT_TABLES = (
     "content_objects",
     "files",
     "artifacts",
+    "artifact_inputs",
+    "evidence_requirements",
+    "user_corrections",
+    "taxonomies",
+    "relationships",
     "jobs",
     "selections",
     "selection_items",
@@ -315,4 +320,3 @@ def rebuild_fts(ledger: Ledger) -> dict[str, Any]:
     )
     ledger.connection.commit()
     return {"maintenance_id": maintenance_id, **details}
-

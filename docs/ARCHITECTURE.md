@@ -49,6 +49,12 @@ The database advances through contiguous, forward-only migrations recorded in `s
 
 Backups and exports are recovery tools, not alternate authorities.
 
+## Evidence knowledge layer
+
+A workflow declares evidence requirements independently of a particular worker. Coverage compares each active file with those requirements using applicability, input identity, artifact status, age, confidence, and optional provider constraints. This produces an explicit work queue precursor rather than treating “some metadata exists” as readiness.
+
+User corrections are a separate authority layer and preserve the model record they override. Taxonomies are immutable by name and version. Relationships retain type, authority, provider/model version, confidence, review status, payload, and optional supporting artifact. Exact and inferred claims therefore cannot be accidentally conflated.
+
 ## Agent tools
 
 The CLI follows the useful parts of Rote's tool contract:

@@ -1,0 +1,467 @@
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from .db import Ledger
+from .util import canonical_json, stable_hash, utc_now
+
+
+VALID_AUTHORITIES = {"exact", "inferred", "user"}
+VALID_REVIEW_STATES = {"unreviewed", "accepted", "rejected"}
+
+
+def _load_json(source: str | Path | dict[str, Any]) -> dict[str, Any]:
+    if isinstance(source, dict):
+        return source
+    return json.loads(Path(source).expanduser().read_text(encoding="utf-8"))
+
+
+def register_workflow(ledger: Ledger, source: str | Path | dict[str, Any]) -> dict[str, Any]:
+    spec = _load_json(source)
+    name = str(spec["name"]).strip()
+    version = str(spec.get("version", "1")).strip()
+    requirements = spec.get("requirements")
+    if not name or not isinstance(requirements, list) or not requirements:
+        raise ValueError("workflow requires a name and non-empty requirements list")
+    seen: set[tuple[str, str | None]] = set()
+    now = utc_now()
+    with ledger.transaction() as connection:
+        connection.execute(
+            "DELETE FROM evidence_requirements WHERE workflow=? AND workflow_version=?",
+            (name, version),
+        )
+        for item in requirements:
+            kind = str(item["kind"]).strip()
+            provider = item.get("provider")
+            key = (kind, provider)
+            if not kind or key in seen:
+                raise ValueError(f"duplicate or empty requirement: {key}")
+            seen.add(key)
+            minimum = item.get("minimum_confidence")
+            if minimum is not None and not 0 <= float(minimum) <= 1:
+                raise ValueError("minimum_confidence must be between 0 and 1")
+            max_age = item.get("max_age_seconds")
+            if max_age is not None and int(max_age) <= 0:
+                raise ValueError("max_age_seconds must be positive")
+            requirement_id = str(uuid.uuid4())
+            applies_to = item.get("applies_to", {})
+            config = item.get("config", {})
+            connection.execute(
+                """
+                INSERT INTO evidence_requirements(
+                    requirement_id, workflow, workflow_version, kind, required,
+                    max_age_seconds, minimum_confidence, provider, applies_to_json,
+                    config_json, created_at
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    requirement_id, name, version, kind, int(item.get("required", True)),
+                    int(max_age) if max_age is not None else None,
+                    float(minimum) if minimum is not None else None,
+                    provider, canonical_json(applies_to), canonical_json(config), now,
+                ),
+            )
+    return {"workflow": name, "version": version, "requirement_count": len(requirements)}
+
+
+def list_workflows(ledger: Ledger) -> dict[str, Any]:
+    rows = ledger.connection.execute(
+        """
+        SELECT workflow, workflow_version, COUNT(*) AS requirement_count,
+               MAX(created_at) AS registered_at
+        FROM evidence_requirements
+        GROUP BY workflow, workflow_version
+        ORDER BY workflow, workflow_version
+        """
+    ).fetchall()
+    return {"workflows": [dict(row) for row in rows]}
+
+
+def _applies(file_row: Any, specification: dict[str, Any]) -> bool:
+    extensions = {str(value).lower() for value in specification.get("extensions", [])}
+    if extensions and file_row["extension"].lower() not in extensions:
+        return False
+    mime_prefixes = tuple(str(value) for value in specification.get("mime_prefixes", []))
+    if mime_prefixes and not file_row["mime_type"].startswith(mime_prefixes):
+        return False
+    maximum = specification.get("maximum_bytes")
+    if maximum is not None and file_row["byte_size"] > int(maximum):
+        return False
+    return True
+
+
+def _current_input_hash(file_row: Any) -> str:
+    return file_row["content_sha256"] or stable_hash(
+        {"size": file_row["byte_size"], "mtime_ns": file_row["mtime_ns"]}
+    )
+
+
+def _age_seconds(timestamp: str) -> float:
+    created = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - created).total_seconds()
+
+
+def evidence_coverage(
+    ledger: Ledger,
+    *,
+    workflow: str,
+    workflow_version: str | None = None,
+    selection_id: str | None = None,
+    root_id: str | None = None,
+) -> dict[str, Any]:
+    if workflow_version is None:
+        row = ledger.connection.execute(
+            "SELECT workflow_version FROM evidence_requirements WHERE workflow=? ORDER BY created_at DESC LIMIT 1",
+            (workflow,),
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"unknown workflow: {workflow}")
+        workflow_version = row["workflow_version"]
+    requirements = ledger.connection.execute(
+        "SELECT * FROM evidence_requirements WHERE workflow=? AND workflow_version=? ORDER BY kind, provider",
+        (workflow, workflow_version),
+    ).fetchall()
+    if not requirements:
+        raise ValueError(f"unknown workflow version: {workflow}@{workflow_version}")
+
+    params: list[Any] = []
+    if selection_id:
+        sql = """
+            SELECT f.* FROM files f JOIN selection_items si ON si.file_id=f.file_id
+            WHERE si.selection_id=? AND f.status='active' ORDER BY si.ordinal
+        """
+        params.append(selection_id)
+    else:
+        sql = "SELECT * FROM files WHERE status='active'"
+        if root_id:
+            sql += " AND root_id=?"
+            params.append(root_id)
+        sql += " ORDER BY relative_path"
+    files = ledger.connection.execute(sql, params).fetchall()
+
+    needs: list[dict[str, Any]] = []
+    ready_files = 0
+    state_counts: dict[str, int] = {}
+    file_results: list[dict[str, Any]] = []
+    for file_row in files:
+        checks: list[dict[str, Any]] = []
+        file_ready = True
+        for requirement in requirements:
+            applies_to = json.loads(requirement["applies_to_json"])
+            if not _applies(file_row, applies_to):
+                state = "inapplicable"
+                detail: dict[str, Any] = {}
+            else:
+                correction = ledger.connection.execute(
+                    """
+                    SELECT * FROM user_corrections
+                    WHERE file_id=? AND kind=? AND state='active'
+                    ORDER BY created_at DESC LIMIT 1
+                    """,
+                    (file_row["file_id"], requirement["kind"]),
+                ).fetchone()
+                if correction:
+                    state = "corrected"
+                    detail = {
+                        "correction_id": correction["correction_id"],
+                        "value": json.loads(correction["value_json"]),
+                    }
+                else:
+                    artifact_params: list[Any] = [file_row["file_id"], requirement["kind"]]
+                    artifact_sql = "SELECT * FROM artifacts WHERE file_id=? AND kind=?"
+                    if requirement["provider"]:
+                        artifact_sql += " AND provider=?"
+                        artifact_params.append(requirement["provider"])
+                    artifact_sql += " ORDER BY created_at DESC LIMIT 1"
+                    artifact = ledger.connection.execute(artifact_sql, artifact_params).fetchone()
+                    if artifact is None:
+                        state, detail = "missing", {}
+                    elif artifact["status"] != "completed":
+                        state, detail = "failed", {"artifact_id": artifact["artifact_id"], "status": artifact["status"]}
+                    elif artifact["input_hash"] != _current_input_hash(file_row):
+                        state, detail = "stale", {"artifact_id": artifact["artifact_id"], "reason": "input_changed"}
+                    elif requirement["max_age_seconds"] is not None and _age_seconds(artifact["created_at"]) > requirement["max_age_seconds"]:
+                        state, detail = "stale", {"artifact_id": artifact["artifact_id"], "reason": "age"}
+                    elif requirement["minimum_confidence"] is not None and (
+                        artifact["confidence"] is None or artifact["confidence"] < requirement["minimum_confidence"]
+                    ):
+                        state, detail = "low_confidence", {
+                            "artifact_id": artifact["artifact_id"],
+                            "confidence": artifact["confidence"],
+                            "minimum_confidence": requirement["minimum_confidence"],
+                        }
+                    else:
+                        state, detail = "ready", {"artifact_id": artifact["artifact_id"]}
+            check = {"kind": requirement["kind"], "provider": requirement["provider"], "state": state, **detail}
+            checks.append(check)
+            state_counts[state] = state_counts.get(state, 0) + 1
+            if requirement["required"] and state not in {"ready", "corrected", "inapplicable"}:
+                file_ready = False
+                needs.append({
+                    "file_id": file_row["file_id"],
+                    "relative_path": file_row["relative_path"],
+                    **check,
+                    "config": json.loads(requirement["config_json"]),
+                })
+        if file_ready:
+            ready_files += 1
+        file_results.append({
+            "file_id": file_row["file_id"],
+            "relative_path": file_row["relative_path"],
+            "ready": file_ready,
+            "requirements": checks,
+        })
+    return {
+        "workflow": workflow,
+        "version": workflow_version,
+        "selection_id": selection_id,
+        "file_count": len(files),
+        "ready_file_count": ready_files,
+        "ready": ready_files == len(files),
+        "state_counts": state_counts,
+        "needs": needs,
+        "files": file_results,
+    }
+
+
+def add_correction(
+    ledger: Ledger,
+    *,
+    file_id: str,
+    kind: str,
+    value: Any,
+    reason: str,
+    actor: str,
+) -> dict[str, Any]:
+    if ledger.connection.execute("SELECT 1 FROM files WHERE file_id=?", (file_id,)).fetchone() is None:
+        raise ValueError(f"unknown file_id: {file_id}")
+    previous = ledger.connection.execute(
+        "SELECT correction_id FROM user_corrections WHERE file_id=? AND kind=? AND state='active'",
+        (file_id, kind),
+    ).fetchone()
+    correction_id = str(uuid.uuid4())
+    with ledger.transaction() as connection:
+        if previous:
+            connection.execute(
+                "UPDATE user_corrections SET state='superseded' WHERE correction_id=?",
+                (previous["correction_id"],),
+            )
+        connection.execute(
+            """
+            INSERT INTO user_corrections(
+                correction_id, file_id, kind, value_json, reason, actor, state,
+                supersedes_correction_id, created_at
+            ) VALUES(?, ?, ?, ?, ?, ?, 'active', ?, ?)
+            """,
+            (correction_id, file_id, kind, canonical_json(value), reason, actor,
+             previous["correction_id"] if previous else None, utc_now()),
+        )
+    return {"correction_id": correction_id, "file_id": file_id, "kind": kind, "state": "active"}
+
+
+def list_corrections(ledger: Ledger, file_id: str) -> dict[str, Any]:
+    rows = ledger.connection.execute(
+        "SELECT * FROM user_corrections WHERE file_id=? ORDER BY created_at DESC", (file_id,)
+    ).fetchall()
+    items = []
+    for row in rows:
+        item = dict(row)
+        item["value"] = json.loads(item.pop("value_json"))
+        items.append(item)
+    return {"file_id": file_id, "corrections": items}
+
+
+def register_taxonomy(ledger: Ledger, source: str | Path | dict[str, Any]) -> dict[str, Any]:
+    spec = _load_json(source)
+    name = str(spec["name"]).strip()
+    version = str(spec.get("version", "1")).strip()
+    definition = spec.get("definition")
+    if not name or not isinstance(definition, dict):
+        raise ValueError("taxonomy requires name and object definition")
+    definition_hash = stable_hash(definition)
+    existing = ledger.connection.execute(
+        "SELECT * FROM taxonomies WHERE name=? AND version=?", (name, version)
+    ).fetchone()
+    if existing and existing["definition_hash"] != definition_hash:
+        raise ValueError(f"taxonomy {name}@{version} already exists with different content")
+    taxonomy_id = existing["taxonomy_id"] if existing else str(uuid.uuid4())
+    ledger.connection.execute(
+        """
+        INSERT OR IGNORE INTO taxonomies(taxonomy_id, name, version, definition_json, definition_hash, created_at)
+        VALUES(?, ?, ?, ?, ?, ?)
+        """,
+        (taxonomy_id, name, version, canonical_json(definition), definition_hash, utc_now()),
+    )
+    ledger.connection.commit()
+    return {"taxonomy_id": taxonomy_id, "name": name, "version": version, "definition_hash": definition_hash}
+
+
+def list_taxonomies(ledger: Ledger) -> dict[str, Any]:
+    rows = ledger.connection.execute("SELECT * FROM taxonomies ORDER BY name, version").fetchall()
+    items = []
+    for row in rows:
+        item = dict(row)
+        item["definition"] = json.loads(item.pop("definition_json"))
+        items.append(item)
+    return {"taxonomies": items}
+
+
+def add_relationship(
+    ledger: Ledger,
+    *,
+    source_file_id: str,
+    target_file_id: str,
+    relation_type: str,
+    authority: str,
+    provider: str,
+    model: str = "rules",
+    version: str = "1",
+    confidence: float | None = None,
+    evidence_artifact_id: str | None = None,
+    review_status: str = "unreviewed",
+    payload: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    if source_file_id == target_file_id:
+        raise ValueError("relationship endpoints must differ")
+    if authority not in VALID_AUTHORITIES:
+        raise ValueError(f"authority must be one of {sorted(VALID_AUTHORITIES)}")
+    if review_status not in VALID_REVIEW_STATES:
+        raise ValueError(f"review_status must be one of {sorted(VALID_REVIEW_STATES)}")
+    for file_id in (source_file_id, target_file_id):
+        if ledger.connection.execute("SELECT 1 FROM files WHERE file_id=?", (file_id,)).fetchone() is None:
+            raise ValueError(f"unknown file_id: {file_id}")
+    relationship_id = str(uuid.uuid4())
+    ledger.connection.execute(
+        """
+        INSERT INTO relationships(
+            relationship_id, source_file_id, target_file_id, relation_type, authority,
+            provider, model, version, confidence, evidence_artifact_id, review_status,
+            payload_json, created_at
+        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(source_file_id, target_file_id, relation_type, provider, model, version)
+        DO UPDATE SET authority=excluded.authority, confidence=excluded.confidence,
+                      evidence_artifact_id=excluded.evidence_artifact_id,
+                      review_status=excluded.review_status, payload_json=excluded.payload_json,
+                      created_at=excluded.created_at
+        """,
+        (relationship_id, source_file_id, target_file_id, relation_type, authority, provider,
+         model, version, confidence, evidence_artifact_id, review_status,
+         canonical_json(payload or {}), utc_now()),
+    )
+    ledger.connection.commit()
+    row = ledger.connection.execute(
+        """
+        SELECT relationship_id FROM relationships
+        WHERE source_file_id=? AND target_file_id=? AND relation_type=? AND provider=? AND model=? AND version=?
+        """,
+        (source_file_id, target_file_id, relation_type, provider, model, version),
+    ).fetchone()
+    return {"relationship_id": row["relationship_id"], "relation_type": relation_type, "authority": authority}
+
+
+def list_relationships(ledger: Ledger, file_id: str) -> dict[str, Any]:
+    rows = ledger.connection.execute(
+        """
+        SELECT * FROM relationships
+        WHERE source_file_id=? OR target_file_id=?
+        ORDER BY created_at DESC
+        """,
+        (file_id, file_id),
+    ).fetchall()
+    items = []
+    for row in rows:
+        item = dict(row)
+        item["payload"] = json.loads(item.pop("payload_json"))
+        items.append(item)
+    return {"file_id": file_id, "relationships": items}
+
+
+def build_exact_duplicate_relationships(ledger: Ledger, root_id: str | None = None) -> dict[str, Any]:
+    params: list[Any] = []
+    sql = """
+        SELECT content_sha256, GROUP_CONCAT(file_id) AS file_ids, COUNT(*) AS item_count
+        FROM files WHERE status='active' AND content_sha256 IS NOT NULL
+    """
+    if root_id:
+        sql += " AND root_id=?"
+        params.append(root_id)
+    sql += " GROUP BY content_sha256 HAVING COUNT(*) > 1 ORDER BY content_sha256"
+    groups = ledger.connection.execute(sql, params).fetchall()
+    created = 0
+    for group in groups:
+        file_ids = sorted(group["file_ids"].split(","))
+        canonical = file_ids[0]
+        for duplicate in file_ids[1:]:
+            add_relationship(
+                ledger,
+                source_file_id=duplicate,
+                target_file_id=canonical,
+                relation_type="exact-content-duplicate-of",
+                authority="exact",
+                provider="sha256",
+                model="sha256",
+                version="1",
+                confidence=1.0,
+                review_status="accepted",
+                payload={"content_sha256": group["content_sha256"]},
+            )
+            created += 1
+    return {"group_count": len(groups), "relationship_count": created}
+
+
+def link_artifact_input(
+    ledger: Ledger,
+    *,
+    artifact_id: str,
+    role: str,
+    input_artifact_id: str | None = None,
+    input_file_id: str | None = None,
+    input_hash: str | None = None,
+) -> dict[str, Any]:
+    if not input_artifact_id and not input_file_id:
+        raise ValueError("an input artifact or input file is required")
+    if input_hash is None:
+        if input_artifact_id:
+            row = ledger.connection.execute("SELECT input_hash FROM artifacts WHERE artifact_id=?", (input_artifact_id,)).fetchone()
+            if row is None:
+                raise ValueError(f"unknown input artifact: {input_artifact_id}")
+            input_hash = row["input_hash"]
+        else:
+            row = ledger.connection.execute("SELECT * FROM files WHERE file_id=?", (input_file_id,)).fetchone()
+            if row is None:
+                raise ValueError(f"unknown input file: {input_file_id}")
+            input_hash = _current_input_hash(row)
+    with ledger.transaction() as connection:
+        connection.execute(
+            """
+            DELETE FROM artifact_inputs
+            WHERE artifact_id=? AND role=?
+              AND input_artifact_id IS ? AND input_file_id IS ?
+            """,
+            (artifact_id, role, input_artifact_id, input_file_id),
+        )
+        connection.execute(
+            """
+            INSERT INTO artifact_inputs(
+                artifact_id, input_artifact_id, input_file_id, role, input_hash, created_at
+            ) VALUES(?, ?, ?, ?, ?, ?)
+            """,
+            (artifact_id, input_artifact_id, input_file_id, role, input_hash, utc_now()),
+        )
+    return {"artifact_id": artifact_id, "role": role, "input_hash": input_hash}
+
+
+def artifact_provenance(ledger: Ledger, artifact_id: str) -> dict[str, Any]:
+    artifact = ledger.connection.execute("SELECT * FROM artifacts WHERE artifact_id=?", (artifact_id,)).fetchone()
+    if artifact is None:
+        raise ValueError(f"unknown artifact: {artifact_id}")
+    inputs = ledger.connection.execute(
+        "SELECT * FROM artifact_inputs WHERE artifact_id=? ORDER BY role, created_at", (artifact_id,)
+    ).fetchall()
+    return {"artifact": dict(artifact), "inputs": [dict(row) for row in inputs]}

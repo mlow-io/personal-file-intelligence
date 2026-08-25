@@ -45,3 +45,19 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 **Decision:** The ledger records every schema migration and applies contiguous, transactional, forward-only migrations. A binary refuses to open a ledger created by a newer schema version.
 
 **Reason:** The ledger will become valuable personal infrastructure; silent schema guessing or destructive downgrade behavior is unacceptable.
+
+## ADR-008 - Evidence readiness is workflow-specific
+
+**Status:** Accepted
+
+**Decision:** Evidence coverage is evaluated against versioned workflow requirements rather than a universal “enriched” flag. Applicability, provider constraints, input identity, age, status, and confidence remain explicit.
+
+**Reason:** Search, sensitive-media review, document organization, and future managed-vault ingestion need different evidence and risk thresholds.
+
+## ADR-009 - Corrections and relationship authority remain separate
+
+**Status:** Accepted
+
+**Decision:** A user correction overrides the effective value without modifying model artifacts. Relationships label authority as exact, inferred, or user and keep confidence separate from review state.
+
+**Reason:** The system must learn from owner decisions without rewriting history or presenting model similarity as mathematical identity.

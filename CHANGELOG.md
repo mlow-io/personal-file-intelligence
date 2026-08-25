@@ -10,6 +10,8 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Ordered, recorded SQLite schema migrations with newer-ledger protection.
 - Ledger diagnostics for database integrity, foreign keys, derived-index drift, missing paths, interrupted work, and file fingerprint drift.
 - Verified SQLite backups, portable JSON exports, and deterministic FTS rebuilds.
+- Versioned evidence workflows and readiness evaluation across missing, stale, failed, low-confidence, corrected, and inapplicable states.
+- Artifact provenance edges, superseding user corrections, immutable versioned taxonomies, and typed exact/inferred/user relationships.
 
 ## 0.1.0 - 2026-08-25
 

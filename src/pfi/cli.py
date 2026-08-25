@@ -11,6 +11,20 @@ from .db import Ledger
 from .evidence import enrich_text, import_artifacts, list_artifacts, query_artifacts, records_for_agent_review
 from .ml import embed_text, run_sensitive_media_pipeline, semantic_search
 from .maintenance import backup_ledger, doctor, export_ledger, rebuild_fts
+from .knowledge import (
+    add_correction,
+    add_relationship,
+    artifact_provenance,
+    build_exact_duplicate_relationships,
+    evidence_coverage,
+    link_artifact_input,
+    list_corrections,
+    list_relationships,
+    list_taxonomies,
+    list_workflows,
+    register_taxonomy,
+    register_workflow,
+)
 from .plans import apply_proposal, create_proposal, preflight, proposal_details, undo_transaction
 from .scanner import exact_duplicate_groups, hash_files, register_root, scan_root
 from .search import create_selection, resolve_root_id, search_files, selection_details
@@ -118,6 +132,47 @@ def build_parser() -> argparse.ArgumentParser:
     evidence_query.add_argument("--minimum-confidence", type=float)
     evidence_query.add_argument("--limit", type=int, default=200)
     evidence_query.add_argument("--save-selection", action="store_true")
+
+    workflow_load = commands.add_parser("workflow-load", help="Register versioned evidence requirements from JSON")
+    workflow_load.add_argument("spec")
+
+    commands.add_parser("workflows", help="List registered evidence workflows")
+
+    coverage = commands.add_parser("evidence-coverage", help="Evaluate evidence readiness and exact unmet needs")
+    coverage.add_argument("workflow")
+    coverage.add_argument("--version")
+    coverage.add_argument("--selection")
+    coverage.add_argument("--root")
+
+    correction_add = commands.add_parser("correction-add", help="Add an authoritative user correction without deleting evidence")
+    correction_add.add_argument("file_id")
+    correction_add.add_argument("--kind", required=True)
+    correction_add.add_argument("--value-json", required=True)
+    correction_add.add_argument("--reason", required=True)
+    correction_add.add_argument("--actor", default="human")
+
+    correction_list = commands.add_parser("corrections", help="List correction history for one file")
+    correction_list.add_argument("file_id")
+
+    taxonomy_load = commands.add_parser("taxonomy-load", help="Register an immutable versioned taxonomy from JSON")
+    taxonomy_load.add_argument("spec")
+    commands.add_parser("taxonomies", help="List registered taxonomies")
+
+    relationship_add = commands.add_parser("relationship-add", help="Add a typed evidence-backed file relationship from JSON")
+    relationship_add.add_argument("spec")
+    relationship_list = commands.add_parser("relationships", help="List relationships touching one file")
+    relationship_list.add_argument("file_id")
+    exact_relationships = commands.add_parser("relationships-build-exact", help="Materialize exact SHA-256 duplicate relationships")
+    exact_relationships.add_argument("--root")
+
+    provenance_link = commands.add_parser("provenance-link", help="Link an artifact to a file or artifact input")
+    provenance_link.add_argument("artifact_id")
+    provenance_link.add_argument("--role", required=True)
+    provenance_link.add_argument("--input-artifact")
+    provenance_link.add_argument("--input-file")
+    provenance_link.add_argument("--input-hash")
+    provenance_show = commands.add_parser("provenance-show", help="Inspect direct inputs for an artifact")
+    provenance_show.add_argument("artifact_id")
 
     review = commands.add_parser("review-export", help="Export bounded JSONL records for an external agent or VLM")
     review.add_argument("selection_id")
@@ -283,6 +338,51 @@ def dispatch(args: argparse.Namespace) -> Any:
                     root_id=root_id,
                 )
             return result
+        if args.command == "workflow-load":
+            return register_workflow(ledger, args.spec)
+        if args.command == "workflows":
+            return list_workflows(ledger)
+        if args.command == "evidence-coverage":
+            return evidence_coverage(
+                ledger,
+                workflow=args.workflow,
+                workflow_version=args.version,
+                selection_id=args.selection,
+                root_id=resolve_root_id(ledger, args.root),
+            )
+        if args.command == "correction-add":
+            return add_correction(
+                ledger,
+                file_id=args.file_id,
+                kind=args.kind,
+                value=json.loads(args.value_json),
+                reason=args.reason,
+                actor=args.actor,
+            )
+        if args.command == "corrections":
+            return list_corrections(ledger, args.file_id)
+        if args.command == "taxonomy-load":
+            return register_taxonomy(ledger, args.spec)
+        if args.command == "taxonomies":
+            return list_taxonomies(ledger)
+        if args.command == "relationship-add":
+            spec = json.loads(Path(args.spec).expanduser().read_text(encoding="utf-8"))
+            return add_relationship(ledger, **spec)
+        if args.command == "relationships":
+            return list_relationships(ledger, args.file_id)
+        if args.command == "relationships-build-exact":
+            return build_exact_duplicate_relationships(ledger, resolve_root_id(ledger, args.root))
+        if args.command == "provenance-link":
+            return link_artifact_input(
+                ledger,
+                artifact_id=args.artifact_id,
+                role=args.role,
+                input_artifact_id=args.input_artifact,
+                input_file_id=args.input_file,
+                input_hash=args.input_hash,
+            )
+        if args.command == "provenance-show":
+            return artifact_provenance(ledger, args.artifact_id)
         if args.command == "review-export":
             return {
                 "selection_id": args.selection_id,

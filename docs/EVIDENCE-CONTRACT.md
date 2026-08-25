@@ -34,3 +34,30 @@ Recommended kinds include:
 
 Classification values are evidence. They do not authorize a move, quarantine, or deletion.
 
+## Readiness, not just accumulation
+
+Versioned workflow requirements define which evidence kinds apply to which files, optional provider constraints, minimum confidence, maximum age, and worker configuration. `evidence-coverage` evaluates a selection or root and reports one state for each applicable requirement:
+
+- `ready`: a completed, current artifact meets the requirement.
+- `missing`: no matching artifact exists.
+- `stale`: the file input changed or the maximum age expired.
+- `failed`: the newest matching artifact did not complete.
+- `low_confidence`: evidence exists but is below the workflow threshold.
+- `corrected`: an active user correction supplies the authoritative value.
+- `inapplicable`: the requirement does not apply to this file type or size.
+
+This is the boundary between a search index and an operable agent system: an agent can request only the missing work instead of re-reading every file.
+
+## Corrections and provenance
+
+Corrections supersede earlier corrections but never delete model artifacts. Artifact inputs record direct file or artifact dependencies and their hashes, allowing derived descriptions, classifications, and relationships to explain what they were based on.
+
+## Relationships
+
+Relationships are typed and distinguish their authority:
+
+- `exact` for mathematical facts such as equal SHA-256 content.
+- `inferred` for perceptual, embedding, VLM, or language-model conclusions.
+- `user` for an explicit owner assertion.
+
+Confidence and review status are separate. Exact duplicate relationships are materialized with `relationships-build-exact`; inferred relationships should cite an evidence artifact when possible.

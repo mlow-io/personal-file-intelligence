@@ -1,7 +1,7 @@
 # Build Status Ledger
 
 **Updated:** August 25, 2026  
-**Current cursor:** M3 - Evidence graph, requirements, taxonomies, and relationships
+**Current cursor:** M4 - Jobs, providers, and escalation
 
 ## Baseline already complete
 
@@ -23,10 +23,11 @@ Baseline commit: `f111c06 feat: add headless personal file intelligence kit`
 
 - M1 - Durable project state
 - M2 - Ledger lifecycle and diagnostics
+- M3 - Evidence graph, requirements, taxonomies, and relationships
 
 ## Current milestone
 
-M3 adds explicit evidence requirements, provenance, corrections, taxonomies, and typed relationships so workflows can determine what they know, what is missing, and why.
+M4 turns typed evidence needs into resumable work through registered providers, per-item attempts, recovery leases, and configurable escalation.
 
 ## Validation history
 
@@ -37,6 +38,9 @@ M3 adds explicit evidence requirements, provenance, corrections, taxonomies, and
 - 2026-08-25: `doctor --no-paths` reported SQLite integrity OK and zero consistency issues.
 - 2026-08-25: Verified SQLite backup created and recorded with SHA-256.
 - 2026-08-25: Seven automated tests passed after migration and maintenance work.
+- 2026-08-25: Evidence coverage exercised missing, ready, stale, and corrected states.
+- 2026-08-25: Taxonomy immutability, artifact provenance, and exact duplicate relationships validated.
+- 2026-08-25: Nine automated tests passed after the evidence knowledge layer.
 
 ## Known risks
 
@@ -49,4 +53,4 @@ M3 adds explicit evidence requirements, provenance, corrections, taxonomies, and
 
 ## Next action
 
-Implement M3: evidence requirements, provenance edges, corrections, taxonomies, and typed relationships.
+Implement M4: provider registry, resumable job items and attempts, leases, and escalation policies.

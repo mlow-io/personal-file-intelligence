@@ -1,7 +1,7 @@
 # Active Build Plan
 
 **Horizon:** Foundation to usable extensible agent system  
-**Current milestone:** M3 - Evidence graph, requirements, taxonomies, and relationships
+**Current milestone:** M4 - Jobs, providers, and escalation
 
 ## M1 - Durable project state
 

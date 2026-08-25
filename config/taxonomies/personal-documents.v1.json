@@ -1,0 +1,19 @@
+{
+  "name": "personal-documents",
+  "version": "1",
+  "definition": {
+    "description": "Initial broad personal-document taxonomy; extend by creating a new version.",
+    "labels": [
+      "finance",
+      "health",
+      "identity-and-legal",
+      "home",
+      "work-and-career",
+      "education",
+      "creative",
+      "reference",
+      "temporary",
+      "unknown"
+    ]
+  }
+}
