@@ -386,7 +386,11 @@ def dispatch(args: argparse.Namespace) -> Any:
         if args.command == "status":
             counts = {
                 table: ledger.connection.execute(f"SELECT COUNT(*) AS count FROM {table}").fetchone()["count"]
-                for table in ("roots", "files", "content_objects", "artifacts", "vectors", "jobs", "selections", "proposals", "transactions")
+                for table in (
+                    "roots", "files", "content_objects", "artifacts", "vector_artifacts",
+                    "providers", "model_releases", "eval_sets", "eval_runs", "jobs",
+                    "selections", "proposals", "transactions",
+                )
             }
             active_files = ledger.connection.execute("SELECT COUNT(*) AS count FROM files WHERE status='active'").fetchone()["count"]
             return {"schema_version": ledger.schema_version, "database": str(settings.database_path), "counts": counts, "active_files": active_files}

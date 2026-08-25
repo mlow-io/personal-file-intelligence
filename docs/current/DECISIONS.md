@@ -165,3 +165,11 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 **Decision:** Sensitive-media triage keeps Apple system analysis and a pinned local ViT as separate evidence. A deterministic provider synthesizes a final result only when both return the same safe/unsafe decision. Disabled system policy, either model’s ambiguity, or disagreement escalates to non-cloud review. A third classifier is deferred until corpus error analysis demonstrates a distinct failure mode.
 
 **Reason:** Chaining similar classifiers by confidence can amplify correlated errors and present false certainty. Explicit agreement plus abstention is safer, inspectable, and gives the evaluation harness a concrete false-negative/calibration target.
+
+## ADR-023 - Provider updates create new releases without rewriting old ones
+
+**Status:** Accepted
+
+**Decision:** A model release pins the provider configuration hash present at its creation. Later provider-manifest changes require a new release version; reloading an old release manifest resolves against its stored provider hash rather than the provider’s current configuration.
+
+**Reason:** Bootstrap must remain idempotent while benchmark history remains reproducible. A runner/configuration improvement must not make an old release silently mean new code or prevent restoring the registry.

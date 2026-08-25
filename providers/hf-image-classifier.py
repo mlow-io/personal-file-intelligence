@@ -23,7 +23,8 @@ def main() -> None:
         raise RuntimeError("install PFI's optional ML dependencies before using this provider") from exc
     device = args.device
     classifier = pipeline(
-        "image-classification", model=args.model, revision=args.revision, device=device
+        "image-classification", model=args.model, revision=args.revision,
+        device=device, use_fast=False,
     )
     scores = classifier(request["absolute_path"], top_k=None)
     unsafe_labels = {label.casefold() for label in args.unsafe_label}

@@ -50,6 +50,23 @@ def test_pinned_release_eval_run_metrics_and_report(tmp_path: Path) -> None:
                 "config": {"threshold": 0.5},
             },
         )
+        register_provider(
+            ledger,
+            {
+                "provider_id": "keyword", "adapter": "command-json",
+                "capabilities": [{"kind": "classification.document"}],
+                "config": {"command": ["/usr/bin/python3", str(worker)], "timeout_seconds": 99},
+            },
+        )
+        original_release = register_model_release(
+            ledger,
+            {
+                "provider_id": "keyword", "name": "keyword-docs", "version": "1",
+                "model_id": "keyword-docs", "revision": "fixture-1", "license": "test",
+                "config": {"threshold": 0.5},
+            },
+        )
+        assert original_release["release_hash"] == release["release_hash"]
         eval_set = create_eval_set(
             ledger,
             {

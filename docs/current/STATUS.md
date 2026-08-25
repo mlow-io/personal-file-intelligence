@@ -70,7 +70,9 @@ The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now bu
 - 2026-08-25: Optional Gemini Embedding 2 and Gemini 3.7 Flash providers were added behind explicit environment credentials and cloud policy. No cloud request was made; credentialed evaluation remains pending.
 - 2026-08-25: Multi-release/repeated provider benchmarking, document/OCR/retrieval corpus templates, and a model-decision record template completed the first evaluation control plane. The updated enrichment skill passed validation and remains shared by Codex and Claude.
 - 2026-08-25: Sensitive-media consensus now combines separate Apple system and pinned ViT evidence, accepts only agreement, and escalates ambiguity to non-cloud review. The Swift provider compiled; live probing showed Apple analysis disabled by the current macOS policy setting.
-- 2026-08-25: Twenty-two tests passed; schema-v8 bootstrap registered 11 providers, eight workflows, seven policies, and six model releases with zero diagnostic issues.
+- 2026-08-25: Twenty-two tests passed; schema-v8 bootstrap registered 11 providers, eight workflows, seven policies, and seven model releases with zero diagnostic issues.
+- 2026-08-25: The default ledger was backed up to `ledger-20260825T101921_674480_0000.sqlite3` (SHA-256 `1f0997eff00fc9b71928422ec85bd817a52fb19a7042cf450f4343e81a964087`), bootstrapped with the complete M8 registry, and passed integrity/consistency diagnostics with zero issues.
+- 2026-08-25: The pinned Falconsai ViT loaded from the local cache on MPS and classified a synthetic safe landscape with unsafe score `0.00432`. Its slow image processor is now explicit to prevent a future Transformers default from silently changing benchmark output. Nomic and SigLIP2 weights remain intentionally undownloaded pending a bounded pilot corpus.
 
 ## Known risks
 

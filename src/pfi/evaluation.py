@@ -62,9 +62,17 @@ def register_model_release(
     ).fetchone()
     if provider is None:
         raise ValueError(f"unknown provider: {spec['provider_id']}")
+    existing = ledger.connection.execute(
+        "SELECT * FROM model_releases WHERE provider_id=? AND name=? AND version=?",
+        (spec["provider_id"], spec["name"], spec["version"]),
+    ).fetchone()
+    pinned_provider_config_hash = (
+        json.loads(existing["config_json"])["provider_config_hash"]
+        if existing else provider["config_hash"]
+    )
     immutable = {
         "provider_id": spec["provider_id"],
-        "provider_config_hash": provider["config_hash"],
+        "provider_config_hash": pinned_provider_config_hash,
         "name": spec["name"],
         "version": spec["version"],
         "model_id": spec["model_id"],
@@ -75,10 +83,6 @@ def register_model_release(
         "config": spec.get("config", {}),
     }
     release_hash = stable_hash(immutable)
-    existing = ledger.connection.execute(
-        "SELECT * FROM model_releases WHERE provider_id=? AND name=? AND version=?",
-        (spec["provider_id"], spec["name"], spec["version"]),
-    ).fetchone()
     if existing and existing["release_hash"] != release_hash:
         raise ValueError(
             f"model release {spec['name']}@{spec['version']} already exists with different content"
