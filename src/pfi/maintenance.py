@@ -38,6 +38,9 @@ EXPORT_TABLES = (
     "proposals",
     "transactions",
     "operations",
+    "capability_approvals",
+    "root_locks",
+    "quarantine_entries",
     "audit_events",
     "ledger_backups",
     "maintenance_runs",
@@ -183,6 +186,20 @@ def doctor(ledger: Ledger, *, verify_paths: bool = True) -> dict[str, Any]:
                 "Job items have expired worker leases and can be returned to the queue",
                 items=[dict(row) for row in expired_leases[:100]],
                 repair="pfi job-recover-leases",
+            )
+        )
+
+    expired_locks = ledger.connection.execute(
+        "SELECT * FROM root_locks WHERE expires_at < ?", (utc_now(),)
+    ).fetchall()
+    if expired_locks:
+        issues.append(
+            _issue(
+                "expiredRootLock",
+                "warning",
+                "Mutation locks expired and should be inspected with their transactions",
+                locks=[dict(row) for row in expired_locks],
+                repair="inspect with pfi transaction-recovery, then undo or resolve before removing stale state",
             )
         )
 

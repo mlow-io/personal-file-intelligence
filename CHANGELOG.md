@@ -17,6 +17,9 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Versioned QuerySpec predicates and deterministic immutable selection reuse/refresh diffs.
 - Versioned OrganizationSpec rules with explicit precedence, ambiguity, unmatched, naming, path, and collision policy.
 - Immutable saved rules and persisted shadow-run action diffs.
+- Single-use capability approvals bound to exact proposal/hash, actor, effects, root, item/byte ceilings, and expiration.
+- Root mutation locks and journal-first move, SHA-256-verified copy, and engine-controlled quarantine execution.
+- Action-aware undo, quarantine records, copy cataloging, and partial transaction recovery inspection.
 
 ## 0.1.0 - 2026-08-25
 

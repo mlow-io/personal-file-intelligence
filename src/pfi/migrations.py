@@ -229,6 +229,59 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
+    Migration(
+        version=6,
+        name="capability approvals root locks copy and quarantine",
+        sql=r"""
+        ALTER TABLE transactions ADD COLUMN approval_id TEXT;
+        ALTER TABLE transactions ADD COLUMN recovery_json TEXT;
+        ALTER TABLE operations ADD COLUMN destination_device INTEGER;
+        ALTER TABLE operations ADD COLUMN destination_inode INTEGER;
+        ALTER TABLE operations ADD COLUMN destination_size INTEGER;
+        ALTER TABLE operations ADD COLUMN destination_mtime_ns INTEGER;
+        ALTER TABLE operations ADD COLUMN destination_sha256 TEXT;
+        ALTER TABLE operations ADD COLUMN result_file_id TEXT;
+        ALTER TABLE operations ADD COLUMN expected_sha256 TEXT;
+
+        CREATE TABLE IF NOT EXISTS capability_approvals (
+            approval_id TEXT PRIMARY KEY,
+            proposal_id TEXT NOT NULL REFERENCES proposals(proposal_id),
+            plan_hash TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            effects_json TEXT NOT NULL,
+            root_ids_json TEXT NOT NULL,
+            max_items INTEGER NOT NULL,
+            max_bytes INTEGER NOT NULL,
+            expires_at TEXT NOT NULL,
+            state TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            consumed_at TEXT,
+            transaction_id TEXT REFERENCES transactions(transaction_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS root_locks (
+            root_id TEXT PRIMARY KEY REFERENCES roots(root_id),
+            owner_token TEXT NOT NULL,
+            transaction_id TEXT,
+            acquired_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS quarantine_entries (
+            entry_id TEXT PRIMARY KEY,
+            operation_id TEXT NOT NULL UNIQUE REFERENCES operations(operation_id),
+            file_id TEXT NOT NULL REFERENCES files(file_id),
+            root_id TEXT NOT NULL REFERENCES roots(root_id),
+            original_relative_path TEXT NOT NULL,
+            quarantine_path TEXT NOT NULL,
+            content_sha256 TEXT NOT NULL,
+            byte_size INTEGER NOT NULL,
+            state TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            restored_at TEXT
+        );
+        """,
+    ),
 )
 
 

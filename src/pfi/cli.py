@@ -38,7 +38,15 @@ from .jobs import (
     run_job,
 )
 from .specs import compile_organization_spec, list_rules, run_query_spec, save_rule, shadow_rule
-from .plans import apply_proposal, create_proposal, preflight, proposal_details, undo_transaction
+from .plans import (
+    apply_proposal,
+    create_approval,
+    create_proposal,
+    preflight,
+    proposal_details,
+    transaction_recovery,
+    undo_transaction,
+)
 from .scanner import exact_duplicate_groups, hash_files, register_root, scan_root
 from .search import create_selection, resolve_root_id, search_files, selection_details
 from .util import canonical_json
@@ -250,15 +258,32 @@ def build_parser() -> argparse.ArgumentParser:
     proposal_preflight = commands.add_parser("proposal-preflight", help="Revalidate a proposal without mutation")
     proposal_preflight.add_argument("proposal_id")
 
-    proposal_apply = commands.add_parser("proposal-apply", help="Apply a preflighted proposal with exact hash approval")
+    approval_create = commands.add_parser("approval-create", help="Persist a time- and scope-bounded capability for an exact reviewed plan")
+    approval_create.add_argument("proposal_id")
+    approval_create.add_argument("--plan-hash", required=True)
+    approval_create.add_argument("--effect", action="append", required=True, choices=["move", "copy", "quarantine"])
+    approval_create.add_argument("--actor", default="human")
+    approval_create.add_argument("--expires-minutes", type=int, default=30)
+    approval_create.add_argument("--max-items", type=int)
+    approval_create.add_argument("--max-bytes", type=int)
+    approvals = commands.add_parser("approvals", help="List recent persisted capabilities")
+    approvals.add_argument("--limit", type=int, default=50)
+
+    proposal_apply = commands.add_parser("proposal-apply", help="Apply a preflighted proposal with a persisted exact capability")
     proposal_apply.add_argument("proposal_id")
-    proposal_apply.add_argument("--approve", required=True, dest="approval_hash")
+    proposal_apply.add_argument("--approval", required=True, dest="approval_id")
     proposal_apply.add_argument("--actor", default="human")
 
     undo = commands.add_parser("transaction-undo", help="Undo an unchanged completed transaction")
     undo.add_argument("transaction_id")
     undo.add_argument("--approve", required=True)
     undo.add_argument("--actor", default="human")
+
+    recovery = commands.add_parser("transaction-recovery", help="Inspect partial transaction state and safe recovery choices")
+    recovery.add_argument("transaction_id")
+    commands.add_parser("locks", help="List active root mutation locks")
+    quarantine_list = commands.add_parser("quarantine", help="List quarantine entries without changing them")
+    quarantine_list.add_argument("--limit", type=int, default=100)
 
     jobs = commands.add_parser("jobs", help="List recent persisted jobs")
     jobs.add_argument("--limit", type=int, default=25)
@@ -499,11 +524,36 @@ def dispatch(args: argparse.Namespace) -> Any:
         if args.command == "proposal-show":
             return proposal_details(ledger, args.proposal_id)
         if args.command == "proposal-preflight":
-            return preflight(ledger, args.proposal_id)
+            return preflight(ledger, args.proposal_id, quarantine_dir=settings.quarantine_dir)
+        if args.command == "approval-create":
+            return create_approval(
+                ledger, args.proposal_id, args.plan_hash, actor=args.actor,
+                effects=args.effect, expires_minutes=args.expires_minutes,
+                max_items=args.max_items, max_bytes=args.max_bytes,
+            )
+        if args.command == "approvals":
+            rows = ledger.connection.execute(
+                "SELECT * FROM capability_approvals ORDER BY created_at DESC LIMIT ?",
+                (max(1, min(args.limit, 500)),),
+            ).fetchall()
+            return {"approvals": [dict(row) for row in rows]}
         if args.command == "proposal-apply":
-            return apply_proposal(ledger, args.proposal_id, args.approval_hash, actor=args.actor)
+            return apply_proposal(
+                ledger, args.proposal_id, args.approval_id,
+                actor=args.actor, quarantine_dir=settings.quarantine_dir,
+            )
         if args.command == "transaction-undo":
             return undo_transaction(ledger, args.transaction_id, args.approve, actor=args.actor)
+        if args.command == "transaction-recovery":
+            return transaction_recovery(ledger, args.transaction_id)
+        if args.command == "locks":
+            return {"locks": [dict(row) for row in ledger.connection.execute("SELECT * FROM root_locks ORDER BY acquired_at")]}
+        if args.command == "quarantine":
+            rows = ledger.connection.execute(
+                "SELECT * FROM quarantine_entries ORDER BY created_at DESC LIMIT ?",
+                (max(1, min(args.limit, 500)),),
+            ).fetchall()
+            return {"entries": [dict(row) for row in rows]}
         if args.command == "jobs":
             rows = ledger.connection.execute(
                 "SELECT * FROM jobs ORDER BY created_at DESC LIMIT ?", (max(1, min(args.limit, 200)),)

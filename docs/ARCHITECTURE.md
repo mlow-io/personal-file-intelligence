@@ -73,6 +73,12 @@ Agents translate niche natural-language requests into versioned data contracts; 
 
 `OrganizationSpec` applies ordered destination rules to one selection with explicit ambiguity and unmatched policies. The compiler preserves the selection snapshot's expected file identity and produces the same plan hash for unchanged input. Saved rules bind both specs; shadow runs persist projected action diffs but never create a proposal or mutate files.
 
+## Mutation capabilities and recovery
+
+Mutation has four separate gates: an immutable selection, an exact plan, live preflight, and a persisted capability. The capability is single-use and binds proposal, plan hash, actor, effects, root, maximum items/bytes, and expiration. Execution atomically consumes it while acquiring a root mutation lock and journaling every intended operation before the first filesystem call.
+
+Moves stay inside the registered root. Copies are hashed after writing and cataloged as new file identities. Quarantine uses an engine-controlled private state directory; cross-volume quarantine copies are verified before the source is removed. Undo rechecks destination metadata and SHA-256 before restoring a move/quarantine or removing only the copy created by that transaction. Partial state retains a root lock and exposes filesystem facts through `transaction-recovery`.
+
 ## Agent tools
 
 The CLI follows the useful parts of Rote's tool contract:

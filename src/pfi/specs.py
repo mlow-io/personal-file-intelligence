@@ -261,8 +261,11 @@ def validate_organization_spec(spec: dict[str, Any]) -> dict[str, Any]:
     if spec.get("unmatched_policy", "leave") not in {"leave", "error"}:
         raise ValueError("unmatched_policy must be leave or error")
     for rule in rules:
-        if not isinstance(rule.get("when", []), list) or not rule.get("destination_folder"):
-            raise ValueError("each organization rule requires when list and destination_folder")
+        action = rule.get("action", "move")
+        if action not in {"move", "copy", "quarantine"}:
+            raise ValueError("organization rule action must be move, copy, or quarantine")
+        if not isinstance(rule.get("when", []), list) or (action != "quarantine" and not rule.get("destination_folder")):
+            raise ValueError("each organization rule requires a when list and non-quarantine rules require destination_folder")
         for predicate in rule.get("when", []):
             if predicate.get("op") not in PREDICATE_OPS:
                 raise ValueError(f"unsupported organization predicate: {predicate}")
@@ -319,16 +322,24 @@ def compile_organization_spec(
         if len(matching) > 1 and spec.get("ambiguity_policy", "first_match") == "error":
             raise ValueError(f"multiple organization rules match file {row['file_id']}")
         rule = matching[0]
-        folder = ensure_relative_destination(str(rule["destination_folder"]) + "/placeholder").rsplit("/", 1)[0]
-        name = _destination_name(Path(row["snapshot_path"]).name, rule.get("naming", {"strategy": "preserve"}))
-        destination = ensure_relative_destination(str(Path(folder) / name))
-        if destination in destinations:
+        action = rule.get("action", "move")
+        if action == "quarantine":
+            destination = None
+        else:
+            folder = ensure_relative_destination(str(rule["destination_folder"]) + "/placeholder").rsplit("/", 1)[0]
+            name = _destination_name(Path(row["snapshot_path"]).name, rule.get("naming", {"strategy": "preserve"}))
+            destination = ensure_relative_destination(str(Path(folder) / name))
+        if destination is not None and destination in destinations:
             raise ValueError(f"multiple selected files compile to destination {destination}")
-        destinations.add(destination)
-        operations.append({
-            "file_id": row["file_id"], "destination_relative_path": destination,
+        if destination is not None:
+            destinations.add(destination)
+        operation = {
+            "file_id": row["file_id"], "action": action,
             "reason": str(rule.get("reason", rule.get("name", "organization rule"))),
-        })
+        }
+        if destination is not None:
+            operation["destination_relative_path"] = destination
+        operations.append(operation)
     if unmatched and spec.get("unmatched_policy", "leave") == "error":
         raise ValueError(f"{len(unmatched)} selected files did not match an organization rule")
     if not operations:
@@ -342,12 +353,18 @@ def compile_organization_spec(
     selected = {row["file_id"]: row for row in rows}
     for operation in operations:
         row = selected[operation["file_id"]]
+        action = operation["action"]
+        destination = (
+            f"{selection['root_id']}/{row['file_id']}/{Path(row['snapshot_path']).name}"
+            if action == "quarantine" else operation["destination_relative_path"]
+        )
         plan_operations.append({
-            "file_id": row["file_id"], "action": "move",
+            "file_id": row["file_id"], "action": action,
             "source_relative_path": row["snapshot_path"],
-            "destination_relative_path": operation["destination_relative_path"],
+            "destination_relative_path": destination,
             "expected": {"device": row["snapshot_device"], "inode": row["snapshot_inode"],
-                         "byte_size": row["snapshot_size"], "mtime_ns": row["snapshot_mtime"]},
+                         "byte_size": row["snapshot_size"], "mtime_ns": row["snapshot_mtime"],
+                         "content_sha256": row["content_sha256"]},
             "reason": operation["reason"],
         })
     plan = {
@@ -417,7 +434,10 @@ def shadow_rule(ledger: Ledger, rule: str) -> dict[str, Any]:
     previous = ledger.connection.execute(
         "SELECT result_json FROM rule_runs WHERE rule_id=? ORDER BY created_at DESC LIMIT 1", (row["rule_id"],)
     ).fetchone()
-    current_map = {item["file_id"]: item["destination_relative_path"] for item in compiled["operations"]}
+    current_map = {
+        item["file_id"]: item.get("destination_relative_path", "@quarantine")
+        for item in compiled["operations"]
+    }
     old_map: dict[str, str] = {}
     if previous:
         old_map = json.loads(previous["result_json"]).get("operation_map", {})

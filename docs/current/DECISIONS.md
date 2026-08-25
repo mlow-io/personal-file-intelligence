@@ -93,3 +93,27 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 **Decision:** An unchanged query and snapshot reuse an immutable selection. Changed results create a new selection linked to the prior snapshot with added, removed, and unchanged counts.
 
 **Reason:** A saved rule must never make an old approval appear to cover newly discovered files.
+
+## ADR-014 - Plan hash is necessary but not sufficient authority
+
+**Status:** Accepted
+
+**Decision:** Execution requires a persisted, single-use capability bound to proposal, exact plan hash, actor, effects, roots, item and byte ceilings, and expiration.
+
+**Reason:** A copied hash or old conversational approval must not grant durable or broader filesystem authority.
+
+## ADR-015 - Quarantine is an effect, not a folder convention
+
+**Status:** Accepted
+
+**Decision:** Quarantine destinations are controlled by the engine under private state, tracked in their own ledger, and reversible while unchanged. They cannot be supplied as arbitrary caller paths.
+
+**Reason:** Moving a sensitive or suspicious file to a user-visible folder is operationally and semantically different from isolating it.
+
+## ADR-016 - Cross-volume removal follows verified copy only
+
+**Status:** Accepted
+
+**Decision:** A cross-volume quarantine copies bytes, verifies SHA-256, and only then removes the source. Ordinary move remains same-root. Copy never removes its source.
+
+**Reason:** Filesystem rename guarantees do not cross volumes; verification must precede any irreversible source removal.

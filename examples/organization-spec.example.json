@@ -7,6 +7,7 @@
   "rules": [
     {
       "name": "Receipts first",
+      "action": "move",
       "when": [
         {
           "op": "evidence",
@@ -21,6 +22,7 @@
     },
     {
       "name": "Other finance files",
+      "action": "move",
       "when": [{"op": "lexical", "query": "invoice statement"}],
       "destination_folder": "Finance/Documents",
       "naming": {"strategy": "preserve"}

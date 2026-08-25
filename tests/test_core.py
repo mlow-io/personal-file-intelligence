@@ -6,7 +6,7 @@ from pathlib import Path
 from pfi.db import Ledger
 from pfi.evidence import enrich_text, import_artifacts, query_artifacts
 from pfi.ml import run_sensitive_media_pipeline
-from pfi.plans import apply_proposal, create_proposal, preflight, undo_transaction
+from pfi.plans import apply_proposal, create_approval, create_proposal, preflight, undo_transaction
 from pfi.scanner import exact_duplicate_groups, scan_root
 from pfi.search import create_selection, search_files
 
@@ -131,11 +131,12 @@ def test_proposal_requires_hash_and_is_undoable(tmp_path: Path) -> None:
             },
         )
         assert preflight(ledger, proposal["proposal_id"])["ok"] is True
+        approval = create_approval(
+            ledger, proposal["proposal_id"], proposal["plan_hash"],
+            actor="pytest", effects=["move"],
+        )
         transaction = apply_proposal(
-            ledger,
-            proposal["proposal_id"],
-            proposal["plan_hash"],
-            actor="pytest",
+            ledger, proposal["proposal_id"], approval["approval_id"], actor="pytest",
         )
         assert transaction["state"] == "completed"
         assert (root / "Finance" / "invoice.txt").exists()

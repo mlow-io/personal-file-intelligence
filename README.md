@@ -23,6 +23,7 @@ The kit maintains one SQLite ledger containing file identity, content hashes, ex
 - Provenance edges, non-destructive user corrections, versioned taxonomies, and typed relationships
 - Registered local/command/external providers with per-item attempts, expiring leases, resume, cancel, and confidence-based escalation
 - Typed QuerySpec and OrganizationSpec compilers, immutable selection refresh diffs, saved rules, and mutation-free shadow runs
+- Move, verified copy, and private quarantine plans protected by root locks and expiring plan-bound capabilities
 
 There is deliberately no raw delete command, overwrite mode, autonomous purge, cross-volume move, whole-Mac scan, or UI.
 
@@ -45,6 +46,15 @@ bin/pfi policy-load config/policies/personal-default.v1.json
 bin/pfi query-run examples/query-spec.example.json
 bin/pfi organization-compile examples/organization-spec.example.json --shadow
 ```
+
+Mutation is deliberately a separate step. After reviewing `proposal-show` and `proposal-preflight`, persist the exact authority and then execute it:
+
+```sh
+bin/pfi approval-create PROPOSAL_ID --plan-hash PLAN_HASH --effect move --actor human
+bin/pfi proposal-apply PROPOSAL_ID --approval APPROVAL_ID --actor human
+```
+
+Use `--effect copy` or `--effect quarantine` only when the reviewed plan contains those effects. Approvals expire, are single-use, and are bounded to the plan root, item count, and byte count.
 
 Use the returned selection ID to inspect evidence or prepare a proposal. See the installed `pfi-*` skills for the complete agent workflows.
 
@@ -104,4 +114,5 @@ The future Rote integration should call the same domain contracts or import the 
 - [What MediaVault added](docs/MEDIAVAULT-DELTA.md)
 - [Evidence contract](docs/EVIDENCE-CONTRACT.md)
 - [Typed spec contracts](docs/SPEC-CONTRACTS.md)
+- [Transaction and capability contract](docs/TRANSACTIONS.md)
 - [Roadmap and current limits](docs/ROADMAP.md)

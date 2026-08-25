@@ -3,12 +3,17 @@ from __future__ import annotations
 import errno
 import json
 import os
+import shutil
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 from .db import Ledger
-from .util import canonical_json, ensure_relative_destination, stable_hash, utc_now
+from .util import canonical_json, ensure_relative_destination, mime_for, sha256_file, stable_hash, utc_now
+
+
+VALID_ACTIONS = {"move", "copy", "quarantine"}
 
 
 def _selection(ledger: Ledger, selection_id: str):
@@ -28,7 +33,11 @@ def create_proposal(ledger: Ledger, spec: dict[str, Any]) -> dict[str, Any]:
     selected = {
         row["file_id"]: row
         for row in ledger.connection.execute(
-            "SELECT * FROM selection_items WHERE selection_id=?", (selection_id,)
+            """
+            SELECT si.*, f.content_sha256 FROM selection_items si
+            JOIN files f ON f.file_id=si.file_id WHERE si.selection_id=?
+            """,
+            (selection_id,),
         ).fetchall()
     }
     requested_operations = spec.get("operations")
@@ -51,7 +60,16 @@ def create_proposal(ledger: Ledger, spec: dict[str, Any]) -> dict[str, Any]:
         file_id = requested.get("file_id")
         if file_id not in selected:
             raise ValueError(f"file_id is not in selection: {file_id}")
-        destination = ensure_relative_destination(requested.get("destination_relative_path", ""))
+        action = str(requested.get("action", "move"))
+        if action not in VALID_ACTIONS:
+            raise ValueError(f"action must be one of {sorted(VALID_ACTIONS)}")
+        if action == "quarantine":
+            if requested.get("destination_relative_path"):
+                raise ValueError("quarantine destinations are engine-controlled")
+            source_name = Path(selected[file_id]["relative_path"]).name
+            destination = f"{selection['root_id']}/{file_id}/{source_name}"
+        else:
+            destination = ensure_relative_destination(requested.get("destination_relative_path", ""))
         if destination in destinations:
             raise ValueError(f"duplicate destination in plan: {destination}")
         destinations.add(destination)
@@ -59,7 +77,7 @@ def create_proposal(ledger: Ledger, spec: dict[str, Any]) -> dict[str, Any]:
         plan_operations.append(
             {
                 "file_id": file_id,
-                "action": "move",
+                "action": action,
                 "source_relative_path": snapshot["relative_path"],
                 "destination_relative_path": destination,
                 "expected": {
@@ -67,6 +85,7 @@ def create_proposal(ledger: Ledger, spec: dict[str, Any]) -> dict[str, Any]:
                     "inode": snapshot["inode"],
                     "byte_size": snapshot["byte_size"],
                     "mtime_ns": snapshot["mtime_ns"],
+                    "content_sha256": snapshot["content_sha256"],
                 },
                 "reason": str(requested.get("reason", "agent-proposed organization")),
             }
@@ -116,7 +135,7 @@ def proposal_details(ledger: Ledger, proposal_id: str) -> dict[str, Any]:
     }
 
 
-def preflight(ledger: Ledger, proposal_id: str) -> dict[str, Any]:
+def preflight(ledger: Ledger, proposal_id: str, *, quarantine_dir: str | Path | None = None) -> dict[str, Any]:
     proposal = proposal_details(ledger, proposal_id)
     plan = proposal["plan"]
     root = ledger.connection.execute("SELECT path FROM roots WHERE root_id=?", (plan["root_id"],)).fetchone()
@@ -124,7 +143,11 @@ def preflight(ledger: Ledger, proposal_id: str) -> dict[str, Any]:
     issues: list[dict[str, Any]] = []
     for operation in plan["operations"]:
         source = root_path / operation["source_relative_path"]
-        destination = root_path / operation["destination_relative_path"]
+        destination = (
+            Path(quarantine_dir or ledger.path.parent / "quarantine") / operation["destination_relative_path"]
+            if operation["action"] == "quarantine"
+            else root_path / operation["destination_relative_path"]
+        )
         expected = operation["expected"]
         try:
             stat = source.stat()
@@ -135,24 +158,27 @@ def preflight(ledger: Ledger, proposal_id: str) -> dict[str, Any]:
                 or stat.st_mtime_ns != expected["mtime_ns"]
             ):
                 issues.append({"file_id": operation["file_id"], "kind": "sourceChanged", "path": str(source)})
+            elif expected.get("content_sha256") and sha256_file(source) != expected["content_sha256"]:
+                issues.append({"file_id": operation["file_id"], "kind": "sourceContentChanged", "path": str(source)})
         except FileNotFoundError:
             issues.append({"file_id": operation["file_id"], "kind": "sourceMissing", "path": str(source)})
         if destination.exists():
             issues.append({"file_id": operation["file_id"], "kind": "destinationExists", "path": str(destination)})
-        occupied = ledger.connection.execute(
-            "SELECT file_id, status FROM files WHERE root_id=? AND relative_path=? AND file_id<>?",
-            (plan["root_id"], operation["destination_relative_path"], operation["file_id"]),
-        ).fetchone()
-        if occupied:
-            issues.append(
-                {
-                    "file_id": operation["file_id"],
-                    "kind": "destinationLedgerOccupied",
-                    "path": str(destination),
-                    "occupied_by": occupied["file_id"],
-                    "occupied_status": occupied["status"],
-                }
-            )
+        if operation["action"] != "quarantine":
+            occupied = ledger.connection.execute(
+                "SELECT file_id, status FROM files WHERE root_id=? AND relative_path=? AND file_id<>?",
+                (plan["root_id"], operation["destination_relative_path"], operation["file_id"]),
+            ).fetchone()
+            if occupied:
+                issues.append(
+                    {
+                        "file_id": operation["file_id"],
+                        "kind": "destinationLedgerOccupied",
+                        "path": str(destination),
+                        "occupied_by": occupied["file_id"],
+                        "occupied_status": occupied["status"],
+                    }
+                )
     return {
         "proposal_id": proposal_id,
         "plan_hash": proposal["plan_hash"],
@@ -163,11 +189,147 @@ def preflight(ledger: Ledger, proposal_id: str) -> dict[str, Any]:
     }
 
 
-def apply_proposal(ledger: Ledger, proposal_id: str, approval_hash: str, *, actor: str = "human") -> dict[str, Any]:
+def create_approval(
+    ledger: Ledger,
+    proposal_id: str,
+    plan_hash: str,
+    *,
+    actor: str,
+    effects: list[str],
+    expires_minutes: int = 30,
+    max_items: int | None = None,
+    max_bytes: int | None = None,
+) -> dict[str, Any]:
     proposal = proposal_details(ledger, proposal_id)
-    if approval_hash != proposal["plan_hash"]:
-        raise ValueError("approval hash does not match the current proposal plan hash")
-    report = preflight(ledger, proposal_id)
+    if plan_hash != proposal["plan_hash"]:
+        raise ValueError("approval plan hash does not match proposal")
+    if expires_minutes < 1 or expires_minutes > 1440:
+        raise ValueError("approval expiration must be between 1 and 1440 minutes")
+    plan = proposal["plan"]
+    plan_effects = {operation["action"] for operation in plan["operations"]}
+    allowed = set(effects)
+    if not allowed or not allowed <= VALID_ACTIONS or not plan_effects <= allowed:
+        raise ValueError(f"approval effects must cover {sorted(plan_effects)}")
+    item_count = len(plan["operations"])
+    byte_count = sum(operation["expected"]["byte_size"] for operation in plan["operations"])
+    item_limit = item_count if max_items is None else max_items
+    byte_limit = byte_count if max_bytes is None else max_bytes
+    if item_count > item_limit or byte_count > byte_limit:
+        raise ValueError("approval limits are below the current plan")
+    approval_id = str(uuid.uuid4())
+    expires = (datetime.now(timezone.utc) + timedelta(minutes=expires_minutes)).isoformat()
+    ledger.connection.execute(
+        """
+        INSERT INTO capability_approvals(
+            approval_id, proposal_id, plan_hash, actor, effects_json, root_ids_json,
+            max_items, max_bytes, expires_at, state, created_at
+        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)
+        """,
+        (approval_id, proposal_id, plan_hash, actor, canonical_json(sorted(allowed)),
+         canonical_json([plan["root_id"]]), item_limit, byte_limit, expires, utc_now()),
+    )
+    ledger.connection.commit()
+    return {
+        "approval_id": approval_id, "proposal_id": proposal_id, "plan_hash": plan_hash,
+        "actor": actor, "effects": sorted(allowed), "root_ids": [plan["root_id"]],
+        "max_items": item_limit, "max_bytes": byte_limit, "expires_at": expires, "state": "active",
+    }
+
+
+def _approval_for_execution(
+    ledger: Ledger, proposal: dict[str, Any], approval_id: str, actor: str
+) -> Any:
+    row = ledger.connection.execute(
+        "SELECT * FROM capability_approvals WHERE approval_id=?", (approval_id,)
+    ).fetchone()
+    if row is None or row["state"] != "active":
+        raise ValueError("approval is unknown or no longer active")
+    if row["proposal_id"] != proposal["proposal_id"] or row["plan_hash"] != proposal["plan_hash"]:
+        raise ValueError("approval is bound to a different proposal or plan")
+    if row["actor"] != actor:
+        raise ValueError("execution actor does not match approval actor")
+    if datetime.fromisoformat(row["expires_at"]) <= datetime.now(timezone.utc):
+        raise ValueError("approval has expired")
+    plan = proposal["plan"]
+    if plan["root_id"] not in json.loads(row["root_ids_json"]):
+        raise ValueError("approval does not cover the plan root")
+    if not {operation["action"] for operation in plan["operations"]} <= set(json.loads(row["effects_json"])):
+        raise ValueError("approval does not cover all plan effects")
+    if len(plan["operations"]) > row["max_items"]:
+        raise ValueError("plan exceeds approval item limit")
+    if sum(operation["expected"]["byte_size"] for operation in plan["operations"]) > row["max_bytes"]:
+        raise ValueError("plan exceeds approval byte limit")
+    return row
+
+
+def _acquire_root_lock(connection: Any, root_id: str, transaction_id: str) -> None:
+    now = datetime.now(timezone.utc)
+    existing = connection.execute("SELECT * FROM root_locks WHERE root_id=?", (root_id,)).fetchone()
+    if existing and datetime.fromisoformat(existing["expires_at"]) > now:
+        raise ValueError(f"root is locked by transaction {existing['transaction_id']}")
+    connection.execute("DELETE FROM root_locks WHERE root_id=?", (root_id,))
+    connection.execute(
+        "INSERT INTO root_locks(root_id, owner_token, transaction_id, acquired_at, expires_at) VALUES(?, ?, ?, ?, ?)",
+        (root_id, transaction_id, transaction_id, now.isoformat(), (now + timedelta(hours=1)).isoformat()),
+    )
+
+
+def _validate_source(path: Path, operation: Any) -> None:
+    stat = path.stat()
+    if (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns) != (
+        operation["expected_device"], operation["expected_inode"],
+        operation["expected_size"], operation["expected_mtime_ns"],
+    ):
+        raise RuntimeError(f"source changed after preflight: {path}")
+    if operation["expected_sha256"] and sha256_file(path) != operation["expected_sha256"]:
+        raise RuntimeError(f"source content hash changed after selection: {path}")
+
+
+def _copy_verified(source: Path, destination: Path) -> str:
+    source_hash = sha256_file(source)
+    shutil.copy2(source, destination)
+    destination_hash = sha256_file(destination)
+    if destination_hash != source_hash:
+        destination.unlink(missing_ok=True)
+        raise RuntimeError(f"copy verification failed: {destination}")
+    return destination_hash
+
+
+def _catalog_copy(ledger: Ledger, source_file_id: str, destination: Path, relative: str, digest: str) -> str:
+    source_row = ledger.connection.execute("SELECT * FROM files WHERE file_id=?", (source_file_id,)).fetchone()
+    stat = destination.stat()
+    result_file_id = str(uuid.uuid4())
+    now = utc_now()
+    ledger.connection.execute(
+        "INSERT OR IGNORE INTO content_objects(sha256, byte_size, first_seen_at) VALUES(?, ?, ?)",
+        (digest, stat.st_size, now),
+    )
+    ledger.connection.execute(
+        """
+        INSERT INTO files(
+            file_id, root_id, relative_path, device, inode, byte_size, mtime_ns, ctime_ns,
+            mime_type, extension, content_sha256, status, first_seen_at, last_seen_at, last_scan_id
+        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, NULL)
+        """,
+        (result_file_id, source_row["root_id"], relative, stat.st_dev, stat.st_ino, stat.st_size,
+         stat.st_mtime_ns, stat.st_ctime_ns, mime_for(destination), destination.suffix.lower(), digest, now, now),
+    )
+    ledger.refresh_fts(result_file_id, destination.name, relative, "")
+    return result_file_id
+
+
+def apply_proposal(
+    ledger: Ledger,
+    proposal_id: str,
+    approval_id: str,
+    *,
+    actor: str = "human",
+    quarantine_dir: str | Path | None = None,
+) -> dict[str, Any]:
+    proposal = proposal_details(ledger, proposal_id)
+    _approval_for_execution(ledger, proposal, approval_id, actor)
+    quarantine_path = Path(quarantine_dir or ledger.path.parent / "quarantine")
+    report = preflight(ledger, proposal_id, quarantine_dir=quarantine_path)
     if not report["ok"]:
         raise ValueError("preflight failed; proposal was not applied")
     plan = proposal["plan"]
@@ -176,30 +338,47 @@ def apply_proposal(ledger: Ledger, proposal_id: str, approval_hash: str, *, acto
     transaction_id = str(uuid.uuid4())
     now = utc_now()
     with ledger.transaction() as connection:
+        _acquire_root_lock(connection, plan["root_id"], transaction_id)
         connection.execute(
-            "INSERT INTO transactions(transaction_id, proposal_id, plan_hash, state, created_at) VALUES(?, ?, ?, 'running', ?)",
-            (transaction_id, proposal_id, proposal["plan_hash"], now),
+            """
+            INSERT INTO transactions(transaction_id, proposal_id, plan_hash, state, created_at, approval_id)
+            VALUES(?, ?, ?, 'running', ?, ?)
+            """,
+            (transaction_id, proposal_id, proposal["plan_hash"], now, approval_id),
         )
         for ordinal, operation in enumerate(plan["operations"]):
             source = root_path / operation["source_relative_path"]
-            destination = root_path / operation["destination_relative_path"]
+            destination = (
+                quarantine_path / operation["destination_relative_path"]
+                if operation["action"] == "quarantine"
+                else root_path / operation["destination_relative_path"]
+            )
             expected = operation["expected"]
             connection.execute(
                 """
                 INSERT INTO operations(
                     operation_id, transaction_id, ordinal, file_id, action, source_path,
                     destination_path, expected_device, expected_inode, expected_size,
-                    expected_mtime_ns, state
-                ) VALUES(?, ?, ?, ?, 'move', ?, ?, ?, ?, ?, ?, 'pending')
+                    expected_mtime_ns, expected_sha256, state
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
                 """,
-                (
-                    str(uuid.uuid4()), transaction_id, ordinal, operation["file_id"], str(source), str(destination),
-                    expected["device"], expected["inode"], expected["byte_size"], expected["mtime_ns"],
-                ),
+                (str(uuid.uuid4()), transaction_id, ordinal, operation["file_id"], operation["action"],
+                 str(source), str(destination), expected["device"], expected["inode"],
+                 expected["byte_size"], expected["mtime_ns"], expected.get("content_sha256")),
             )
         connection.execute(
+            """
+            UPDATE capability_approvals SET state='consumed', consumed_at=?, transaction_id=?
+            WHERE approval_id=? AND state='active'
+            """,
+            (now, transaction_id, approval_id),
+        )
+        if connection.execute("SELECT changes() AS count").fetchone()["count"] != 1:
+            raise ValueError("approval was consumed concurrently")
+        connection.execute(
             "INSERT INTO audit_events(event_id, event_type, actor, subject_id, payload_json, created_at) VALUES(?, 'transaction.started', ?, ?, ?, ?)",
-            (str(uuid.uuid4()), actor, transaction_id, canonical_json({"proposal_id": proposal_id, "plan_hash": approval_hash}), now),
+            (str(uuid.uuid4()), actor, transaction_id,
+             canonical_json({"proposal_id": proposal_id, "plan_hash": proposal["plan_hash"], "approval_id": approval_id}), now),
         )
 
     completed = 0
@@ -211,34 +390,75 @@ def apply_proposal(ledger: Ledger, proposal_id: str, approval_hash: str, *, acto
         source = Path(operation["source_path"])
         destination = Path(operation["destination_path"])
         try:
+            _validate_source(source, operation)
             destination.parent.mkdir(parents=True, exist_ok=True)
             if destination.exists():
                 raise FileExistsError(str(destination))
-            source.rename(destination)
+            action = operation["action"]
+            digest: str
+            result_file_id: str | None = None
+            if action == "copy":
+                digest = _copy_verified(source, destination)
+                relative = str(destination.relative_to(root_path))
+                result_file_id = _catalog_copy(ledger, operation["file_id"], destination, relative, digest)
+            elif action == "move":
+                source.rename(destination)
+                digest = sha256_file(destination)
+                relative = str(destination.relative_to(root_path))
+                stat = destination.stat()
+                ledger.connection.execute(
+                    """
+                    UPDATE files SET relative_path=?, device=?, inode=?, byte_size=?, mtime_ns=?,
+                        ctime_ns=?, content_sha256=?, last_seen_at=? WHERE file_id=?
+                    """,
+                    (relative, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns,
+                     stat.st_ctime_ns, digest, utc_now(), operation["file_id"]),
+                )
+                ledger.connection.execute(
+                    "INSERT OR IGNORE INTO content_objects(sha256, byte_size, first_seen_at) VALUES(?, ?, ?)",
+                    (digest, stat.st_size, utc_now()),
+                )
+                ledger.refresh_fts(operation["file_id"], destination.name, relative)
+            else:
+                try:
+                    source.rename(destination)
+                    digest = sha256_file(destination)
+                except OSError as exc:
+                    if exc.errno != errno.EXDEV:
+                        raise
+                    digest = _copy_verified(source, destination)
+                    source.unlink()
+                entry_id = str(uuid.uuid4())
+                ledger.connection.execute(
+                    """
+                    INSERT INTO quarantine_entries(
+                        entry_id, operation_id, file_id, root_id, original_relative_path,
+                        quarantine_path, content_sha256, byte_size, state, created_at
+                    ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, 'quarantined', ?)
+                    """,
+                    (entry_id, operation["operation_id"], operation["file_id"], plan["root_id"],
+                     operation["source_path"].removeprefix(str(root_path) + os.sep), str(destination),
+                     digest, operation["expected_size"], utc_now()),
+                )
+                ledger.connection.execute(
+                    "UPDATE files SET relative_path=?, status='quarantined', content_sha256=?, last_seen_at=? WHERE file_id=?",
+                    (f"@quarantine/{entry_id}", digest, utc_now(), operation["file_id"]),
+                )
+                ledger.connection.execute("DELETE FROM search_fts WHERE file_id=?", (operation["file_id"],))
             stat = destination.stat()
-            relative = str(destination.relative_to(root_path))
-            ledger.connection.execute(
-                "UPDATE operations SET state='completed', completed_at=? WHERE operation_id=?",
-                (utc_now(), operation["operation_id"]),
-            )
             ledger.connection.execute(
                 """
-                UPDATE files SET relative_path=?, device=?, inode=?, byte_size=?, mtime_ns=?, ctime_ns=?, last_seen_at=?
-                WHERE file_id=?
+                UPDATE operations SET state='completed', destination_device=?, destination_inode=?,
+                    destination_size=?, destination_mtime_ns=?, destination_sha256=?, result_file_id=?,
+                    completed_at=? WHERE operation_id=?
                 """,
-                (
-                    relative, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns,
-                    stat.st_ctime_ns, utc_now(), operation["file_id"],
-                ),
+                (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, digest, result_file_id,
+                 utc_now(), operation["operation_id"]),
             )
-            ledger.refresh_fts(operation["file_id"], destination.name, relative)
             ledger.connection.commit()
             completed += 1
-        except OSError as exc:
-            if exc.errno == errno.EXDEV:
-                failure = "cross-volume moves are intentionally unsupported in v0.1"
-            else:
-                failure = str(exc)
+        except (OSError, RuntimeError, ValueError) as exc:
+            failure = str(exc)
             ledger.connection.execute(
                 "UPDATE operations SET state='failed', error=? WHERE operation_id=?",
                 (failure, operation["operation_id"]),
@@ -246,25 +466,70 @@ def apply_proposal(ledger: Ledger, proposal_id: str, approval_hash: str, *, acto
             ledger.connection.commit()
             break
 
-    state = "completed" if completed == len(operation_rows) else ("partial" if completed else "failed")
+    uncertain_effect = any(
+        Path(row["destination_path"]).exists()
+        and (row["action"] == "copy" or not Path(row["source_path"]).exists())
+        for row in operation_rows
+        if row["state"] != "completed"
+    )
+    state = "completed" if completed == len(operation_rows) else ("partial" if completed or uncertain_effect else "failed")
+    recovery = None if state == "completed" else {
+        "completed_operations": completed,
+        "remaining_operations": len(operation_rows) - completed,
+        "guidance": "Inspect transaction-recovery; undo completed operations or resolve the failed path before a new proposal.",
+    }
     ledger.connection.execute(
-        "UPDATE transactions SET state=?, completed_at=?, error=? WHERE transaction_id=?",
-        (state, utc_now(), failure, transaction_id),
+        "UPDATE transactions SET state=?, completed_at=?, error=?, recovery_json=? WHERE transaction_id=?",
+        (state, utc_now(), failure, canonical_json(recovery) if recovery else None, transaction_id),
     )
     ledger.connection.execute(
         "UPDATE proposals SET state=?, updated_at=? WHERE proposal_id=?",
         ("applied" if state == "completed" else state, utc_now(), proposal_id),
     )
+    if state != "partial":
+        ledger.connection.execute("DELETE FROM root_locks WHERE root_id=? AND owner_token=?", (plan["root_id"], transaction_id))
     ledger.connection.commit()
     return {
-        "transaction_id": transaction_id,
-        "proposal_id": proposal_id,
-        "plan_hash": approval_hash,
-        "state": state,
-        "completed_operations": completed,
-        "total_operations": len(operation_rows),
-        "error": failure,
+        "transaction_id": transaction_id, "proposal_id": proposal_id,
+        "plan_hash": proposal["plan_hash"], "approval_id": approval_id, "state": state,
+        "completed_operations": completed, "total_operations": len(operation_rows),
+        "error": failure, "recovery": recovery,
     }
+
+
+def transaction_recovery(ledger: Ledger, transaction_id: str) -> dict[str, Any]:
+    transaction = ledger.connection.execute("SELECT * FROM transactions WHERE transaction_id=?", (transaction_id,)).fetchone()
+    if transaction is None:
+        raise ValueError(f"unknown transaction_id: {transaction_id}")
+    operations = ledger.connection.execute(
+        "SELECT * FROM operations WHERE transaction_id=? ORDER BY ordinal", (transaction_id,)
+    ).fetchall()
+    checks = []
+    for operation in operations:
+        source = Path(operation["source_path"])
+        destination = Path(operation["destination_path"])
+        checks.append({
+            "operation_id": operation["operation_id"], "action": operation["action"],
+            "state": operation["state"], "source_exists": source.exists(),
+            "destination_exists": destination.exists(), "error": operation["error"],
+        })
+    return {
+        "transaction": dict(transaction), "operations": checks,
+        "safe_actions": [
+            "Use transaction-undo with the exact transaction ID to reverse completed unchanged operations.",
+            "After resolving external path conflicts, create a fresh selection and proposal for remaining work.",
+        ],
+    }
+
+
+def _verify_destination(row: Any, destination: Path) -> None:
+    stat = destination.stat()
+    if (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns) != (
+        row["destination_device"], row["destination_inode"], row["destination_size"], row["destination_mtime_ns"],
+    ):
+        raise RuntimeError(f"transaction destination changed: {destination}")
+    if sha256_file(destination) != row["destination_sha256"]:
+        raise RuntimeError(f"transaction destination content changed: {destination}")
 
 
 def undo_transaction(ledger: Ledger, transaction_id: str, approval: str, *, actor: str = "human") -> dict[str, Any]:
@@ -285,36 +550,51 @@ def undo_transaction(ledger: Ledger, transaction_id: str, approval: str, *, acto
         source = Path(row["source_path"])
         destination = Path(row["destination_path"])
         try:
-            if source.exists():
-                raise FileExistsError(f"original source path is occupied: {source}")
-            stat = destination.stat()
-            if (
-                stat.st_dev != row["expected_device"]
-                or stat.st_ino != row["expected_inode"]
-                or stat.st_size != row["expected_size"]
-                or stat.st_mtime_ns != row["expected_mtime_ns"]
-            ):
-                raise RuntimeError(f"destination changed after execution: {destination}")
-            source.parent.mkdir(parents=True, exist_ok=True)
-            destination.rename(source)
-            root = ledger.connection.execute(
-                "SELECT r.path FROM files f JOIN roots r ON r.root_id=f.root_id WHERE f.file_id=?",
-                (row["file_id"],),
-            ).fetchone()
-            relative = str(source.relative_to(Path(root["path"])))
-            new_stat = source.stat()
+            _verify_destination(row, destination)
+            action = row["action"]
+            if action == "copy":
+                destination.unlink()
+                if row["result_file_id"]:
+                    ledger.connection.execute(
+                        "UPDATE files SET status='removed', last_seen_at=? WHERE file_id=?",
+                        (utc_now(), row["result_file_id"]),
+                    )
+                    ledger.connection.execute("DELETE FROM search_fts WHERE file_id=?", (row["result_file_id"],))
+            else:
+                if source.exists():
+                    raise FileExistsError(f"original source path is occupied: {source}")
+                source.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    destination.rename(source)
+                except OSError as exc:
+                    if exc.errno != errno.EXDEV:
+                        raise
+                    _copy_verified(destination, source)
+                    destination.unlink()
+                stat = source.stat()
+                root = ledger.connection.execute(
+                    "SELECT path FROM roots WHERE root_id=(SELECT root_id FROM files WHERE file_id=?)",
+                    (row["file_id"],),
+                ).fetchone()
+                relative = str(source.relative_to(Path(root["path"])))
+                ledger.connection.execute(
+                    """
+                    UPDATE files SET relative_path=?, status='active', device=?, inode=?, byte_size=?,
+                        mtime_ns=?, ctime_ns=?, content_sha256=?, last_seen_at=? WHERE file_id=?
+                    """,
+                    (relative, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns,
+                     stat.st_ctime_ns, row["destination_sha256"], utc_now(), row["file_id"]),
+                )
+                ledger.refresh_fts(row["file_id"], source.name, relative)
+                if action == "quarantine":
+                    ledger.connection.execute(
+                        "UPDATE quarantine_entries SET state='restored', restored_at=? WHERE operation_id=?",
+                        (utc_now(), row["operation_id"]),
+                    )
             ledger.connection.execute(
                 "UPDATE operations SET state='undone', completed_at=? WHERE operation_id=?",
                 (utc_now(), row["operation_id"]),
             )
-            ledger.connection.execute(
-                "UPDATE files SET relative_path=?, device=?, inode=?, byte_size=?, mtime_ns=?, ctime_ns=?, last_seen_at=? WHERE file_id=?",
-                (
-                    relative, new_stat.st_dev, new_stat.st_ino, new_stat.st_size,
-                    new_stat.st_mtime_ns, new_stat.st_ctime_ns, utc_now(), row["file_id"],
-                ),
-            )
-            ledger.refresh_fts(row["file_id"], source.name, relative)
             ledger.connection.commit()
             restored += 1
         except (OSError, RuntimeError) as exc:
@@ -325,9 +605,11 @@ def undo_transaction(ledger: Ledger, transaction_id: str, approval: str, *, acto
         (state, utc_now(), canonical_json(errors) if errors else None, transaction_id),
     )
     ledger.connection.execute(
+        "DELETE FROM root_locks WHERE transaction_id=?", (transaction_id,)
+    )
+    ledger.connection.execute(
         "INSERT INTO audit_events(event_id, event_type, actor, subject_id, payload_json, created_at) VALUES(?, 'transaction.undo', ?, ?, ?, ?)",
         (str(uuid.uuid4()), actor, transaction_id, canonical_json({"restored": restored, "errors": errors}), utc_now()),
     )
     ledger.connection.commit()
     return {"transaction_id": transaction_id, "state": state, "restored": restored, "errors": errors}
-

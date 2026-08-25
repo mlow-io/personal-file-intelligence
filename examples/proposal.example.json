@@ -4,9 +4,9 @@
   "operations": [
     {
       "file_id": "REPLACE_WITH_FILE_ID",
+      "action": "move",
       "destination_relative_path": "Finance/Receipts/example.pdf",
       "reason": "OCR and agent review identified a receipt"
     }
   ]
 }
-

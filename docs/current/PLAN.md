@@ -1,7 +1,7 @@
 # Active Build Plan
 
 **Horizon:** Foundation to usable extensible agent system  
-**Current milestone:** M6 - Transaction expansion and capabilities
+**Current milestone:** M7 - Agent surface and end-to-end acceptance
 
 ## M1 - Durable project state
 
