@@ -133,3 +133,11 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 **Decision:** Evaluation membership is immutable and hash-pinned. Ground truth has append-only correction history. Model predictions and benchmark reports live in evaluation tables and never become production artifacts merely because a benchmark ran. Every run names an immutable model release containing the provider configuration hash, model revision, and release configuration.
 
 **Reason:** Mixing gold labels, experimental predictions, and operational evidence would contaminate both retrieval and model selection. A provider name alone is not sufficient experimental identity.
+
+## ADR-019 - Perceptual hashes precede learned visual models
+
+**Status:** Accepted
+
+**Decision:** Image processing begins with EXIF-normalized thumbnails and deterministic dHash/pHash. Hash similarity is stored as inferred, unreviewed relationships with explicit Hamming distances. A learned image/text embedding model remains the next tier for semantic or composition similarity and retrieval; it does not replace exact SHA-256 identity or deterministic hashes.
+
+**Reason:** The deterministic tier is effectively free, reproducible, local, and strong for recompression/resize variants. Learned embeddings cover a different failure surface and should consume only the work that benefits from them.

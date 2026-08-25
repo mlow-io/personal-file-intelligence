@@ -1,0 +1,15 @@
+{
+  "provider_id": "deterministic-media",
+  "display_name": "Deterministic normalized thumbnails and perceptual hashes",
+  "adapter": "builtin-media",
+  "capabilities": [
+    {"kind": "media.normalized-thumbnail", "local": true, "cost": "negligible", "privacy": "local"},
+    {"kind": "media.perceptual-hash", "local": true, "cost": "negligible", "privacy": "local"}
+  ],
+  "config": {
+    "thumbnail_size": 512,
+    "thumbnail_format": "png",
+    "phash_bits": 64,
+    "dhash_bits": 64
+  }
+}

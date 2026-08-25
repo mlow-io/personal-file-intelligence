@@ -48,10 +48,10 @@ Codex / Claude
 
 ### B1. Exact and near-duplicate media
 
-- [ ] SHA-256 baseline reuse
-- [ ] Normalized thumbnail provider
-- [ ] dHash and perceptual-hash evidence
-- [ ] Typed near-duplicate relationship materialization
+- [x] SHA-256 baseline reuse
+- [x] Normalized thumbnail provider with content-addressed local cache
+- [x] 64-bit dHash and pHash evidence
+- [x] Typed near-duplicate relationship materialization with explicit Hamming distances
 - [ ] Optional visual-embedding challenger
 
 ### B2. Document understanding
@@ -64,7 +64,7 @@ Codex / Claude
 
 ### B3. Image retrieval
 
-- [ ] Metadata and normalized-thumbnail baseline
+- [x] Metadata and normalized-thumbnail baseline
 - [ ] Local image/text embedding provider
 - [ ] Query-to-image and image-to-image evaluation
 - [ ] VLM descriptions only when retrieval or organization requires them
@@ -105,8 +105,8 @@ Jina Embeddings v4 is not the first local baseline because its approximately 4B-
 
 ## D. Provider implementation
 
-- [ ] Image normalization and thumbnail command provider
-- [ ] Perceptual-hash command provider
+- [x] Image normalization and thumbnail built-in provider
+- [x] Perceptual-hash built-in provider
 - [ ] Swift Apple Vision OCR provider
 - [ ] Lazy local Nomic text-embedding provider
 - [ ] Lazy local SigLIP2 visual-embedding provider
@@ -146,3 +146,4 @@ Record unavailable downloads, missing credentials, framework incompatibilities, 
 |---|---|---|---|
 | 2026-08-25 | M8 phase | Started | Foundation preserved on `main`; headless branch and phase ADR committed. |
 | 2026-08-25 | Evaluation substrate | Implemented | Schema v7, pinned releases/corpora, correction history, command/external evaluation, metrics, reports, and 19 passing tests. |
+| 2026-08-25 | Deterministic media | Implemented | EXIF-aware 512px normalized PNGs, dHash/pHash artifacts, bounded pairwise similarity, inferred relationships, and 20 passing tests. |

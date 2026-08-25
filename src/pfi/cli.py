@@ -16,6 +16,7 @@ from .knowledge import (
     add_relationship,
     artifact_provenance,
     build_exact_duplicate_relationships,
+    build_near_duplicate_relationships,
     evidence_coverage,
     link_artifact_input,
     list_corrections,
@@ -197,6 +198,11 @@ def build_parser() -> argparse.ArgumentParser:
     relationship_list.add_argument("file_id")
     exact_relationships = commands.add_parser("relationships-build-exact", help="Materialize exact SHA-256 duplicate relationships")
     exact_relationships.add_argument("--root")
+    near_relationships = commands.add_parser("relationships-build-near", help="Materialize inferred near-visual duplicates from current perceptual hashes")
+    near_relationships.add_argument("--root")
+    near_relationships.add_argument("--phash-distance", type=int, default=10)
+    near_relationships.add_argument("--dhash-distance", type=int, default=10)
+    near_relationships.add_argument("--max-files", type=int, default=10_000)
 
     provenance_link = commands.add_parser("provenance-link", help="Link an artifact to a file or artifact input")
     provenance_link.add_argument("artifact_id")
@@ -506,6 +512,11 @@ def dispatch(args: argparse.Namespace) -> Any:
             return list_relationships(ledger, args.file_id)
         if args.command == "relationships-build-exact":
             return build_exact_duplicate_relationships(ledger, resolve_root_id(ledger, args.root))
+        if args.command == "relationships-build-near":
+            return build_near_duplicate_relationships(
+                ledger, resolve_root_id(ledger, args.root), phash_distance=args.phash_distance,
+                dhash_distance=args.dhash_distance, max_files=args.max_files,
+            )
         if args.command == "provenance-link":
             return link_artifact_input(
                 ledger,

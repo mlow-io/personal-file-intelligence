@@ -8,6 +8,7 @@ from typing import Any
 
 from .db import Ledger
 from .util import canonical_json, stable_hash, utc_now
+from .media import hamming_distance
 
 
 VALID_AUTHORITIES = {"exact", "inferred", "user"}
@@ -413,6 +414,72 @@ def build_exact_duplicate_relationships(ledger: Ledger, root_id: str | None = No
             )
             created += 1
     return {"group_count": len(groups), "relationship_count": created}
+
+
+def build_near_duplicate_relationships(
+    ledger: Ledger, root_id: str | None = None, *, phash_distance: int = 10,
+    dhash_distance: int = 10, max_files: int = 10_000,
+) -> dict[str, Any]:
+    """Materialize reviewable visual similarity; never promote it to exact identity."""
+    if not 0 <= phash_distance <= 64 or not 0 <= dhash_distance <= 64:
+        raise ValueError("perceptual-hash distances must be between 0 and 64")
+    params: list[Any] = []
+    sql = """
+        SELECT a.*, f.root_id, f.content_sha256 AS current_sha256
+        FROM artifacts a JOIN files f ON f.file_id=a.file_id
+        WHERE f.status='active' AND a.kind='media.perceptual-hash'
+          AND a.status='completed'
+    """
+    if root_id:
+        sql += " AND f.root_id=?"
+        params.append(root_id)
+    sql += " ORDER BY a.created_at DESC, a.artifact_id DESC"
+    rows = ledger.connection.execute(sql, params).fetchall()
+    latest: dict[str, tuple[Any, dict[str, Any]]] = {}
+    for row in rows:
+        if row["file_id"] in latest:
+            continue
+        current_input = row["current_sha256"]
+        if current_input and row["input_hash"] != current_input:
+            continue
+        payload = json.loads(row["payload_json"])
+        if isinstance(payload.get("phash"), str) and isinstance(payload.get("dhash"), str):
+            latest[row["file_id"]] = (row, payload)
+    if len(latest) > max_files:
+        raise ValueError(
+            f"near-duplicate pairwise comparison is capped at {max_files} files; narrow the root or raise the explicit limit"
+        )
+    candidates = sorted(latest.items())
+    created = 0
+    comparisons = 0
+    for index, (left_id, (left_row, left)) in enumerate(candidates):
+        for right_id, (right_row, right) in candidates[index + 1:]:
+            comparisons += 1
+            if left_row["current_sha256"] and left_row["current_sha256"] == right_row["current_sha256"]:
+                continue
+            phash = hamming_distance(left["phash"], right["phash"])
+            dhash = hamming_distance(left["dhash"], right["dhash"])
+            if phash > phash_distance or dhash > dhash_distance:
+                continue
+            add_relationship(
+                ledger, source_file_id=right_id, target_file_id=left_id,
+                relation_type="near-visual-duplicate-of", authority="inferred",
+                provider="pfi-perceptual-hash", model="dhash+phash", version="1",
+                confidence=max(0.0, 1.0 - max(phash, dhash) / 64),
+                evidence_artifact_id=right_row["artifact_id"], review_status="unreviewed",
+                payload={
+                    "phash_distance": phash, "dhash_distance": dhash,
+                    "thresholds": {"phash": phash_distance, "dhash": dhash_distance},
+                    "source_artifact_id": right_row["artifact_id"],
+                    "target_artifact_id": left_row["artifact_id"],
+                },
+            )
+            created += 1
+    return {
+        "candidate_file_count": len(candidates), "comparison_count": comparisons,
+        "relationship_count": created, "phash_distance": phash_distance,
+        "dhash_distance": dhash_distance,
+    }
 
 
 def link_artifact_input(

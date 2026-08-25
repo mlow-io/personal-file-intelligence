@@ -61,6 +61,8 @@ The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now bu
 - 2026-08-25: Post-bootstrap verified backup created at `ledger-20260825T093826_014695_0000.sqlite3` with SHA-256 `a5bd334a1b008f04997b36a883e3187c879ebd0c6312d123743bf84b9d35c2f5`.
 - 2026-08-25: Schema v7 added immutable model releases, hash-pinned evaluation sets, append-only annotation corrections, isolated predictions, resource/cost/privacy measurements, task metrics, and durable reports.
 - 2026-08-25: Nineteen automated tests passed, including command-provider evaluation, external-agent result import, calibration/cost accounting, correction history, and proof that benchmark predictions do not become production evidence.
+- 2026-08-25: Deterministic media provider added EXIF-aware normalized thumbnails, content-addressed derived storage, dHash/pHash evidence, and bounded inferred near-duplicate relationships.
+- 2026-08-25: Twenty automated tests passed after perceptual media processing; exact SHA identity remains distinct from reviewable visual similarity.
 
 ## Known risks
 
@@ -76,4 +78,4 @@ The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now bu
 
 ## Next action
 
-Implement normalized thumbnails, perceptual hashes, and typed near-duplicate relationships, then add the Apple Vision OCR baseline and lazy model challengers.
+Add the Apple Vision OCR baseline, then lazy visual/text embedding challengers and their pinned model-release manifests.

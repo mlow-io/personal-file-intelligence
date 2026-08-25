@@ -10,10 +10,11 @@ from typing import Any
 from .db import Ledger
 from .evidence import extract_text, put_artifact
 from .knowledge import evidence_coverage
+from .media import process_media
 from .util import canonical_json, stable_hash, utc_now
 
 
-VALID_ADAPTERS = {"builtin-text", "command-json", "external-agent"}
+VALID_ADAPTERS = {"builtin-text", "builtin-media", "command-json", "external-agent"}
 TERMINAL_ITEM_STATES = {"completed", "failed", "cancelled"}
 
 
@@ -319,6 +320,11 @@ def execute_provider_request(
             "status": "completed", "confidence": 1.0, "model": "native", "version": "1",
             "payload": {"text": text, "character_count": len(text), "extractor": extractor},
         }
+    if provider["adapter"] == "builtin-media":
+        return process_media(
+            Path(request["absolute_path"]), str(request["kind"]),
+            ledger.path.parent / "derived", request.get("content_sha256"),
+        )
     completed = subprocess.run(
         config["command"], input=canonical_json(request), text=True, capture_output=True,
         timeout=int(config.get("timeout_seconds", 120)), check=True,
@@ -341,10 +347,15 @@ def _finish_result(ledger: Ledger, item: dict[str, Any], result: dict[str, Any])
     minimum = tier.get("minimum_confidence")
     ambiguous = result.get("status") == "ambiguous" or result.get("payload", {}).get("decision") == "ambiguous"
     accepted = not ambiguous and (minimum is None or (confidence is not None and float(confidence) >= float(minimum)))
+    provider_row = ledger.connection.execute(
+        "SELECT config_json FROM providers WHERE provider_id=?", (item["provider_id"],)
+    ).fetchone()
+    provider_config = json.loads(provider_row["config_json"]) if provider_row else {}
     artifact_id = put_artifact(
         ledger, file_id=item["file_id"], kind=item["kind"], provider=item["provider_id"],
         model=str(result.get("model", item["provider_id"])), version=str(result.get("version", "1")),
-        payload=result["payload"], confidence=confidence, status=str(result.get("status", "completed")),
+        payload=result["payload"], confidence=confidence, config=provider_config,
+        status=str(result.get("status", "completed")),
     )
     now = utc_now()
     if accepted:

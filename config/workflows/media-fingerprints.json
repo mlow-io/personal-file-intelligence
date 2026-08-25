@@ -1,0 +1,18 @@
+{
+  "name": "media-fingerprints",
+  "version": "1",
+  "requirements": [
+    {
+      "kind": "media.normalized-thumbnail",
+      "required": true,
+      "provider": "deterministic-media",
+      "applies_to": {"mime_prefixes": ["image/"]}
+    },
+    {
+      "kind": "media.perceptual-hash",
+      "required": true,
+      "provider": "deterministic-media",
+      "applies_to": {"mime_prefixes": ["image/"]}
+    }
+  ]
+}
