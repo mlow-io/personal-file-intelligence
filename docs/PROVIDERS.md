@@ -21,6 +21,8 @@ Register JSON with `provider-load`:
 
 The command is an argument array executed without a shell. Treat registering it as trusting local code. Provider capabilities are checked against every job item before job creation.
 
+Bundled providers may set `"repository_relative": true`; in that case only the first command element is resolved from the repository root. This keeps checked-in Swift/Python runners portable while retaining argument-array execution without a shell.
+
 ## Standard input
 
 One JSON object supplies `job_item_id`, stable `file_id`, absolute and relative paths, MIME type, byte size, optional content hash, requested evidence `kind`, and workflow requirement/configuration. Paths belong only to the explicitly selected root.
@@ -44,6 +46,9 @@ Nonzero exit, timeout, invalid JSON, or invalid payload records a failed attempt
 ## Other adapters
 
 - `builtin-text` invokes bundled plain/PDF/DOCX extraction.
+- `builtin-media` creates local normalized thumbnails and deterministic dHash/pHash evidence.
 - `external-agent` emits bounded requests for Codex, Claude, a VLM, or human review and waits for `job-result-import` JSONL.
+
+The bundled `apple-vision-ocr` command provider is a Swift package. Its runner builds a cached release executable, uses structured `RecognizeDocumentsRequest` on macOS 26+, and falls back to `VNRecognizeTextRequest` on older supported systems.
 
 Use `examples/providers/keyword-document.provider.json` as a runnable skeleton. It is deliberately a trivial rules example, not a production classifier.

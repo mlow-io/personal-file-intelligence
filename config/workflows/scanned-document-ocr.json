@@ -1,0 +1,15 @@
+{
+  "name": "scanned-document-ocr",
+  "version": "1",
+  "requirements": [
+    {
+      "kind": "document.ocr",
+      "required": true,
+      "applies_to": {"mime_prefixes": ["image/"]},
+      "config": {
+        "preferred_provider": "apple-vision-ocr",
+        "structured_output": ["text", "paragraphs", "tables", "lists"]
+      }
+    }
+  ]
+}

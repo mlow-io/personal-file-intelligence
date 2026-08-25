@@ -63,6 +63,7 @@ The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now bu
 - 2026-08-25: Nineteen automated tests passed, including command-provider evaluation, external-agent result import, calibration/cost accounting, correction history, and proof that benchmark predictions do not become production evidence.
 - 2026-08-25: Deterministic media provider added EXIF-aware normalized thumbnails, content-addressed derived storage, dHash/pHash evidence, and bounded inferred near-duplicate relationships.
 - 2026-08-25: Twenty automated tests passed after perceptual media processing; exact SHA identity remains distinct from reviewable visual similarity.
+- 2026-08-25: Native Swift Apple Vision provider compiled in release mode and successfully recognized a generated invoice image using macOS 26 structured document recognition; OCR remains local and reports structured content plus confidence.
 
 ## Known risks
 
@@ -78,4 +79,4 @@ The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now bu
 
 ## Next action
 
-Add the Apple Vision OCR baseline, then lazy visual/text embedding challengers and their pinned model-release manifests.
+Add lazy visual/text embedding challengers and pinned model-release manifests, then benchmark them on private corpora instead of downloading every candidate eagerly.

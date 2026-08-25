@@ -325,8 +325,12 @@ def execute_provider_request(
             Path(request["absolute_path"]), str(request["kind"]),
             ledger.path.parent / "derived", request.get("content_sha256"),
         )
+    command = list(config["command"])
+    if config.get("repository_relative"):
+        executable = Path(__file__).resolve().parents[2] / command[0]
+        command[0] = str(executable)
     completed = subprocess.run(
-        config["command"], input=canonical_json(request), text=True, capture_output=True,
+        command, input=canonical_json(request), text=True, capture_output=True,
         timeout=int(config.get("timeout_seconds", 120)), check=True,
     )
     result = json.loads(completed.stdout)

@@ -1,0 +1,13 @@
+{
+  "provider_id": "apple-vision-ocr",
+  "display_name": "Apple Vision structured document OCR",
+  "adapter": "command-json",
+  "capabilities": [
+    {"kind": "document.ocr", "local": true, "cost": "device", "privacy": "local"}
+  ],
+  "config": {
+    "command": ["providers/apple-vision-ocr/run.sh"],
+    "repository_relative": true,
+    "timeout_seconds": 180
+  }
+}

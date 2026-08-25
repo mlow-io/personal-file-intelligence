@@ -56,8 +56,8 @@ Codex / Claude
 
 ### B2. Document understanding
 
-- [ ] Existing text extraction baseline
-- [ ] Apple Vision OCR/document-structure provider
+- [x] Existing text extraction baseline
+- [x] Apple Vision OCR/document-structure provider, with legacy text-recognition fallback
 - [ ] Local text-embedding provider
 - [ ] Document classification provider and taxonomy evaluation
 - [ ] VLM escalation only for ambiguous layouts/fields
@@ -107,7 +107,7 @@ Jina Embeddings v4 is not the first local baseline because its approximately 4B-
 
 - [x] Image normalization and thumbnail built-in provider
 - [x] Perceptual-hash built-in provider
-- [ ] Swift Apple Vision OCR provider
+- [x] Swift Apple Vision OCR provider
 - [ ] Lazy local Nomic text-embedding provider
 - [ ] Lazy local SigLIP2 visual-embedding provider
 - [ ] Optional Gemini Embedding 2 provider
@@ -147,3 +147,4 @@ Record unavailable downloads, missing credentials, framework incompatibilities, 
 | 2026-08-25 | M8 phase | Started | Foundation preserved on `main`; headless branch and phase ADR committed. |
 | 2026-08-25 | Evaluation substrate | Implemented | Schema v7, pinned releases/corpora, correction history, command/external evaluation, metrics, reports, and 19 passing tests. |
 | 2026-08-25 | Deterministic media | Implemented | EXIF-aware 512px normalized PNGs, dHash/pHash artifacts, bounded pairwise similarity, inferred relationships, and 20 passing tests. |
+| 2026-08-25 | Apple Vision OCR | Implemented and locally exercised | Swift 6.3 release build succeeded against macOS 26.5 SDK; `RecognizeDocumentsRequest` returned text, paragraphs, title, tables/lists arrays, and line-derived confidence from a generated document image. Legacy `VNRecognizeTextRequest` remains the pre-macOS-26 fallback. |
