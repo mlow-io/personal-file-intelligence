@@ -1,0 +1,9 @@
+{
+  "name": "local-text-retrieval",
+  "version": "1",
+  "description": "Extract text locally, then embed it with the pinned local Nomic candidate.",
+  "tiers": [
+    {"provider": "native-text", "kinds": ["text.extract"], "minimum_confidence": 1.0, "max_attempts": 2, "privacy": "local"},
+    {"provider": "nomic-text-768", "kinds": ["embedding.text"], "minimum_confidence": 1.0, "max_attempts": 1, "privacy": "local"}
+  ]
+}

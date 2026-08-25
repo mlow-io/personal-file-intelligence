@@ -20,6 +20,7 @@ EXPORT_TABLES = (
     "content_objects",
     "files",
     "artifacts",
+    "vector_artifacts",
     "artifact_inputs",
     "evidence_requirements",
     "user_corrections",

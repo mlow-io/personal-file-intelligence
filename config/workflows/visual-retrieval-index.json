@@ -1,0 +1,19 @@
+{
+  "name": "visual-retrieval-index",
+  "version": "1",
+  "requirements": [
+    {
+      "kind": "media.normalized-thumbnail",
+      "provider": "deterministic-media",
+      "required": true,
+      "applies_to": {"mime_prefixes": ["image/"]}
+    },
+    {
+      "kind": "embedding.visual",
+      "provider": "siglip2-base-224",
+      "required": true,
+      "applies_to": {"mime_prefixes": ["image/"]},
+      "config": {"input_evidence": ["media.normalized-thumbnail"]}
+    }
+  ]
+}

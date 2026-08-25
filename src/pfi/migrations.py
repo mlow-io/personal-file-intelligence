@@ -392,6 +392,21 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
+    Migration(
+        version=8,
+        name="artifact-bound vector representations",
+        sql=r"""
+        CREATE TABLE IF NOT EXISTS vector_artifacts (
+            vector_id TEXT PRIMARY KEY,
+            artifact_id TEXT NOT NULL UNIQUE REFERENCES artifacts(artifact_id),
+            dims INTEGER NOT NULL,
+            dtype TEXT NOT NULL,
+            normalization TEXT NOT NULL,
+            vector_blob BLOB NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        """,
+    ),
 )
 
 

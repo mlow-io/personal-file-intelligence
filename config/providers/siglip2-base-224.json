@@ -1,0 +1,12 @@
+{
+  "provider_id": "siglip2-base-224",
+  "display_name": "SigLIP2 Base 224 visual embedding (local lazy download)",
+  "adapter": "command-json",
+  "capabilities": [{"kind": "embedding.visual", "local": true, "cost": "device", "privacy": "local"}],
+  "config": {
+    "command": ["providers/local-models/siglip2_visual_embedding.py", "--model", "google/siglip2-base-patch16-224", "--revision", "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2", "--device", "mps"],
+    "repository_relative": true,
+    "timeout_seconds": 600,
+    "download_policy": "lazy"
+  }
+}

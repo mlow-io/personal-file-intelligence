@@ -28,6 +28,11 @@ The kit maintains one SQLite ledger containing file identity, content hashes, ex
 - Registered local/command/external providers with per-item attempts, expiring leases, resume, cancel, and confidence-based escalation
 - Typed QuerySpec and OrganizationSpec compilers, immutable selection refresh diffs, saved rules, and mutation-free shadow runs
 - Move, verified copy, and private quarantine plans protected by root locks and expiring plan-bound capabilities
+- Immutable evaluation sets/model releases with classification, retrieval, OCR, calibration, latency, memory, token, cost, upload, and escalation metrics
+- EXIF-normalized thumbnails, deterministic dHash/pHash, and inferred near-duplicate relationships
+- Native Swift Apple Vision structured OCR with a legacy fallback
+- Dependency-aware evidence pipelines and artifact-bound vectors
+- Lazy, revision-pinned Nomic text and SigLIP2 visual/text embedding candidates with vector search
 
 There is deliberately no raw delete command, overwrite mode, autonomous purge, cross-volume move, whole-Mac scan, or UI.
 

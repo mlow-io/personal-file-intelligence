@@ -141,3 +141,11 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 **Decision:** Image processing begins with EXIF-normalized thumbnails and deterministic dHash/pHash. Hash similarity is stored as inferred, unreviewed relationships with explicit Hamming distances. A learned image/text embedding model remains the next tier for semantic or composition similarity and retrieval; it does not replace exact SHA-256 identity or deterministic hashes.
 
 **Reason:** The deterministic tier is effectively free, reproducible, local, and strong for recompression/resize variants. Learned embeddings cover a different failure surface and should consume only the work that benefits from them.
+
+## ADR-020 - Derived evidence declares and records upstream artifacts
+
+**Status:** Accepted
+
+**Decision:** A workflow requirement may name `config.input_evidence`. Its job item remains blocked until current upstream artifacts exist. When it runs, the provider receives only those explicit inputs and the output artifact records provenance edges to them. Embedding bytes live in `vector_artifacts` bound to the full artifact identity rather than only a model/file tuple.
+
+**Reason:** OCR → embedding → classification/retrieval is a pipeline, not an unordered bag of jobs. Explicit dependencies prevent races and duplicate preprocessing; artifact-bound vectors retain input, provider configuration, and version identity needed for reproducibility.

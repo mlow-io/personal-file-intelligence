@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-08-25",
+  "models": {
+    "nomic-text-v2-moe": {
+      "model_id": "nomic-ai/nomic-embed-text-v2-moe",
+      "revision": "1066b6599d099fbb93dfcb64f9c37a7c9e503e85",
+      "license": "Apache-2.0",
+      "dimensions": [256, 768],
+      "download_policy": "lazy"
+    },
+    "siglip2-base-224": {
+      "model_id": "google/siglip2-base-patch16-224",
+      "revision": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
+      "license": "Apache-2.0",
+      "download_policy": "lazy"
+    }
+  }
+}

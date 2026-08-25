@@ -1,0 +1,12 @@
+{
+  "provider_id": "nomic-text-768",
+  "display_name": "Nomic Embed Text v2 MoE (768d, local lazy download)",
+  "adapter": "command-json",
+  "capabilities": [{"kind": "embedding.text", "local": true, "cost": "device", "privacy": "local"}],
+  "config": {
+    "command": ["providers/local-models/nomic_text_embedding.py", "--model", "nomic-ai/nomic-embed-text-v2-moe", "--revision", "1066b6599d099fbb93dfcb64f9c37a7c9e503e85", "--dimensions", "768", "--device", "mps"],
+    "repository_relative": true,
+    "timeout_seconds": 600,
+    "download_policy": "lazy"
+  }
+}

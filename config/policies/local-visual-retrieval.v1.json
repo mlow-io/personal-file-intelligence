@@ -1,0 +1,9 @@
+{
+  "name": "local-visual-retrieval",
+  "version": "1",
+  "description": "Normalize images deterministically, then embed them with the pinned local SigLIP2 candidate.",
+  "tiers": [
+    {"provider": "deterministic-media", "kinds": ["media.normalized-thumbnail"], "minimum_confidence": 1.0, "max_attempts": 2, "privacy": "local"},
+    {"provider": "siglip2-base-224", "kinds": ["embedding.visual"], "minimum_confidence": 1.0, "max_attempts": 1, "privacy": "local"}
+  ]
+}

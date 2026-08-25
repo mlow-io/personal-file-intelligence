@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import subprocess
 import uuid
+from array import array
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -143,6 +144,36 @@ def _matching_tiers(definition: dict[str, Any], kind: str, required_provider: st
     return matches
 
 
+def _current_artifact_for_kind(ledger: Ledger, file_id: str, kind: str) -> Any:
+    file_row = ledger.connection.execute(
+        "SELECT content_sha256, byte_size, mtime_ns FROM files WHERE file_id=? AND status='active'",
+        (file_id,),
+    ).fetchone()
+    if file_row is None:
+        return None
+    input_hash = file_row["content_sha256"] or stable_hash(
+        {"size": file_row["byte_size"], "mtime_ns": file_row["mtime_ns"]}
+    )
+    return ledger.connection.execute(
+        """
+        SELECT * FROM artifacts WHERE file_id=? AND kind=? AND status='completed' AND input_hash=?
+        ORDER BY created_at DESC LIMIT 1
+        """,
+        (file_id, kind, input_hash),
+    ).fetchone()
+
+
+def _dependency_kinds(requirement: dict[str, Any]) -> list[str]:
+    values = requirement.get("config", {}).get("input_evidence", [])
+    if not isinstance(values, list):
+        raise ValueError("requirement config.input_evidence must be a list")
+    return [str(value) for value in values]
+
+
+def _dependencies_ready(ledger: Ledger, file_id: str, requirement: dict[str, Any]) -> bool:
+    return all(_current_artifact_for_kind(ledger, file_id, kind) is not None for kind in _dependency_kinds(requirement))
+
+
 def create_evidence_job(
     ledger: Ledger,
     *,
@@ -198,15 +229,18 @@ def create_evidence_job(
         )
         for need, tiers in prepared:
             first = tiers[0]
+            requirement = {**need, "tiers": tiers}
+            item_state = "pending" if _dependencies_ready(ledger, need["file_id"], requirement) else "blocked_dependency"
             connection.execute(
                 """
                 INSERT INTO job_items(
                     item_id, job_id, file_id, kind, state, tier_index, provider_id,
                     max_attempts, requirement_json, created_at, updated_at
-                ) VALUES(?, ?, ?, ?, 'pending', 0, ?, ?, ?, ?, ?)
+                ) VALUES(?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
                 """,
-                (str(uuid.uuid4()), job_id, need["file_id"], need["kind"], first["provider"],
-                 int(first.get("max_attempts", 1)), canonical_json({**need, "tiers": tiers}), now, now),
+                (str(uuid.uuid4()), job_id, need["file_id"], need["kind"], item_state,
+                 first["provider"], int(first.get("max_attempts", 1)),
+                 canonical_json(requirement), now, now),
             )
     return {"job_id": job_id, "state": initial_state, "item_count": len(prepared), "coverage": coverage}
 
@@ -234,6 +268,17 @@ def recover_expired_leases(ledger: Ledger, job_id: str | None = None) -> int:
 
 def _claim_item(ledger: Ledger, job_id: str, worker_id: str, lease_seconds: int) -> dict[str, Any] | None:
     recover_expired_leases(ledger, job_id)
+    blocked = ledger.connection.execute(
+        "SELECT item_id, file_id, requirement_json FROM job_items WHERE job_id=? AND state='blocked_dependency'",
+        (job_id,),
+    ).fetchall()
+    for item in blocked:
+        if _dependencies_ready(ledger, item["file_id"], json.loads(item["requirement_json"])):
+            ledger.connection.execute(
+                "UPDATE job_items SET state='pending', updated_at=? WHERE item_id=?",
+                (utc_now(), item["item_id"]),
+            )
+    ledger.connection.commit()
     with ledger.transaction() as connection:
         row = connection.execute(
             """
@@ -280,6 +325,20 @@ def _file_request(ledger: Ledger, item: dict[str, Any]) -> dict[str, Any]:
     ).fetchone()
     if row is None or row["status"] != "active":
         raise ValueError(f"file is not active: {item['file_id']}")
+    requirement = json.loads(item["requirement_json"])
+    evidence_inputs = []
+    input_kinds = _dependency_kinds(requirement)
+    for kind in input_kinds:
+        artifact = _current_artifact_for_kind(ledger, row["file_id"], str(kind))
+        if artifact is None:
+            raise ValueError(f"missing current input evidence {kind} for file {row['file_id']}")
+        evidence_inputs.append(
+            {
+                "artifact_id": artifact["artifact_id"], "kind": artifact["kind"],
+                "provider": artifact["provider"], "model": artifact["model"],
+                "version": artifact["version"], "payload": json.loads(artifact["payload_json"]),
+            }
+        )
     return {
         "job_item_id": item["item_id"],
         "file_id": row["file_id"],
@@ -289,7 +348,8 @@ def _file_request(ledger: Ledger, item: dict[str, Any]) -> dict[str, Any]:
         "byte_size": row["byte_size"],
         "content_sha256": row["content_sha256"],
         "kind": item["kind"],
-        "requirement": json.loads(item["requirement_json"]),
+        "requirement": requirement,
+        "evidence_inputs": evidence_inputs,
     }
 
 
@@ -347,6 +407,7 @@ def _tier_for_item(item: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:
 
 def _finish_result(ledger: Ledger, item: dict[str, Any], result: dict[str, Any]) -> str:
     tier, tiers = _tier_for_item(item)
+    request = _file_request(ledger, item)
     confidence = result.get("confidence")
     minimum = tier.get("minimum_confidence")
     ambiguous = result.get("status") == "ambiguous" or result.get("payload", {}).get("decision") == "ambiguous"
@@ -355,12 +416,62 @@ def _finish_result(ledger: Ledger, item: dict[str, Any], result: dict[str, Any])
         "SELECT config_json FROM providers WHERE provider_id=?", (item["provider_id"],)
     ).fetchone()
     provider_config = json.loads(provider_row["config_json"]) if provider_row else {}
+    payload = dict(result["payload"])
+    embedding = payload.pop("embedding", None)
+    if embedding is not None:
+        if not isinstance(embedding, list) or not embedding:
+            raise ValueError("embedding payload must be a non-empty number list")
+        try:
+            packed_embedding = array("f", (float(value) for value in embedding)).tobytes()
+        except (TypeError, ValueError) as exc:
+            raise ValueError("embedding payload contains a non-number") from exc
+        payload["dimensions"] = len(embedding)
+        payload.setdefault("dtype", "float32")
+        payload.setdefault("normalization", "l2")
     artifact_id = put_artifact(
         ledger, file_id=item["file_id"], kind=item["kind"], provider=item["provider_id"],
         model=str(result.get("model", item["provider_id"])), version=str(result.get("version", "1")),
-        payload=result["payload"], confidence=confidence, config=provider_config,
+        payload=payload, confidence=confidence, config=provider_config,
         status=str(result.get("status", "completed")),
     )
+    if embedding is not None:
+        ledger.connection.execute(
+            """
+            INSERT INTO vector_artifacts(
+                vector_id, artifact_id, dims, dtype, normalization, vector_blob, created_at
+            ) VALUES(?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(artifact_id) DO UPDATE SET dims=excluded.dims, dtype=excluded.dtype,
+                normalization=excluded.normalization, vector_blob=excluded.vector_blob,
+                created_at=excluded.created_at
+            """,
+            (
+                str(uuid.uuid4()), artifact_id, len(embedding), str(payload["dtype"]),
+                str(payload["normalization"]), packed_embedding, utc_now(),
+            ),
+        )
+    for evidence_input in request.get("evidence_inputs", []):
+        role = f"evidence:{evidence_input['kind']}"
+        input_row = ledger.connection.execute(
+            "SELECT input_hash FROM artifacts WHERE artifact_id=?", (evidence_input["artifact_id"],)
+        ).fetchone()
+        ledger.connection.execute(
+            """
+            DELETE FROM artifact_inputs WHERE artifact_id=? AND role=?
+                AND input_artifact_id=? AND input_file_id IS NULL
+            """,
+            (artifact_id, role, evidence_input["artifact_id"]),
+        )
+        ledger.connection.execute(
+            """
+            INSERT INTO artifact_inputs(
+                artifact_id, input_artifact_id, input_file_id, role, input_hash, created_at
+            ) VALUES(?, ?, NULL, ?, ?, ?)
+            """,
+            (
+                artifact_id, evidence_input["artifact_id"], role,
+                input_row["input_hash"], utc_now(),
+            ),
+        )
     now = utc_now()
     if accepted:
         state, next_provider, next_tier = "completed", item["provider_id"], item["tier_index"]
@@ -432,6 +543,8 @@ def _refresh_job(ledger: Ledger, job_id: str) -> dict[str, Any]:
         state = "pending"
     elif counts.get("awaiting_external"):
         state = "awaiting_external"
+    elif counts.get("blocked_dependency"):
+        state = "blocked_dependency"
     elif completed + failed + counts.get("cancelled", 0) == total:
         state = "completed" if failed == 0 else ("partially_completed" if completed else "failed")
     else:

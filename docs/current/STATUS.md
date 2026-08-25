@@ -64,6 +64,9 @@ The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now bu
 - 2026-08-25: Deterministic media provider added EXIF-aware normalized thumbnails, content-addressed derived storage, dHash/pHash evidence, and bounded inferred near-duplicate relationships.
 - 2026-08-25: Twenty automated tests passed after perceptual media processing; exact SHA identity remains distinct from reviewable visual similarity.
 - 2026-08-25: Native Swift Apple Vision provider compiled in release mode and successfully recognized a generated invoice image using macOS 26 structured document recognition; OCR remains local and reports structured content plus confidence.
+- 2026-08-25: Schema v8 bound binary vectors one-to-one to immutable evidence artifacts. Declared evidence dependencies now block downstream job items until current upstream artifacts exist, then record exact provenance.
+- 2026-08-25: Nomic 768d and SigLIP2 Base 224 local runners, provider manifests, workflows, policies, model releases, and exact Hugging Face commit locks were added without downloading weights.
+- 2026-08-25: Twenty-one automated tests passed, including dependency release, vector persistence, upstream provenance, and pinned-release vector search. Disposable schema-v8 bootstrap and diagnostics passed with zero issues.
 
 ## Known risks
 
@@ -79,4 +82,4 @@ The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now bu
 
 ## Next action
 
-Add lazy visual/text embedding challengers and pinned model-release manifests, then benchmark them on private corpora instead of downloading every candidate eagerly.
+Add optional Gemini challengers with explicit usage/privacy accounting, then create the first private evaluation sets and benchmark local candidates only when their downloads are intentionally enabled.

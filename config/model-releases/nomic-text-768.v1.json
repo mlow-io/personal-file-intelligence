@@ -1,0 +1,11 @@
+{
+  "provider_id": "nomic-text-768",
+  "name": "nomic-text-768",
+  "version": "1",
+  "model_id": "nomic-ai/nomic-embed-text-v2-moe",
+  "revision": "1066b6599d099fbb93dfcb64f9c37a7c9e503e85",
+  "license": "Apache-2.0",
+  "source_uri": "https://huggingface.co/nomic-ai/nomic-embed-text-v2-moe",
+  "config": {"dimensions": 768, "normalize": true, "task_prefix": "search_document"},
+  "state": "candidate"
+}

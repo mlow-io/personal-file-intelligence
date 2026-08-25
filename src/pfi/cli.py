@@ -63,6 +63,7 @@ from .scanner import exact_duplicate_groups, hash_files, register_root, scan_roo
 from .search import create_selection, resolve_root_id, search_files, selection_details
 from .util import canonical_json
 from .util import utc_now
+from .vectors import vector_search
 
 
 def _emit(value: Any) -> None:
@@ -143,6 +144,14 @@ def build_parser() -> argparse.ArgumentParser:
     semantic.add_argument("--root")
     semantic.add_argument("--limit", type=int, default=25)
     semantic.add_argument("--save-selection", action="store_true")
+
+    vector = commands.add_parser("vector-search", help="Search artifact-bound vectors with a pinned model release")
+    vector.add_argument("query")
+    vector.add_argument("--release", required=True)
+    vector.add_argument("--kind", required=True, choices=["embedding.text", "embedding.visual"])
+    vector.add_argument("--root")
+    vector.add_argument("--limit", type=int, default=25)
+    vector.add_argument("--save-selection", action="store_true")
 
     select = commands.add_parser("selection-create", help="Save an immutable selection from explicit file IDs")
     select.add_argument("file_ids", nargs="+")
@@ -360,6 +369,10 @@ def dispatch(args: argparse.Namespace) -> Any:
                     register_policy(ledger, path)
                     for path in sorted((repository / "config" / "policies").glob("*.json"))
                 ],
+                "model_releases": [
+                    register_model_release(ledger, path)
+                    for path in sorted((repository / "config" / "model-releases").glob("*.json"))
+                ],
             }
             settings.quarantine_dir.mkdir(parents=True, exist_ok=True)
             return {"schema_version": ledger.schema_version, "state_dir": str(settings.state_dir), "loaded": loaded}
@@ -440,6 +453,12 @@ def dispatch(args: argparse.Namespace) -> Any:
                     root_id=root_id,
                 )
             return result
+        if args.command == "vector-search":
+            return vector_search(
+                ledger, query=args.query, release_value=args.release, kind=args.kind,
+                root_id=resolve_root_id(ledger, args.root), limit=args.limit,
+                save_selection=args.save_selection,
+            )
         if args.command == "selection-create":
             return create_selection(
                 ledger,

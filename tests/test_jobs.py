@@ -13,9 +13,11 @@ from pfi.jobs import (
     register_provider,
     run_job,
 )
+from pfi.evaluation import register_model_release
 from pfi.knowledge import evidence_coverage, register_workflow
 from pfi.scanner import scan_root
 from pfi.search import create_selection
+from pfi.vectors import vector_search
 
 
 def _fixture(ledger: Ledger, root: Path) -> tuple[str, str]:
@@ -142,3 +144,77 @@ def test_command_json_provider_add_in_contract(tmp_path: Path) -> None:
             "SELECT payload_json FROM artifacts WHERE kind='classification.document'"
         ).fetchone()
         assert json.loads(artifact["payload_json"])["label"] == "receipt"
+
+
+def test_evidence_dependency_unblocks_and_records_vector_provenance(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "note.txt").write_text("dependency-aware embedding", encoding="utf-8")
+    worker = Path(__file__).parents[1] / "examples" / "providers" / "evidence_embedding.py"
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        _, selection_id = _fixture(ledger, root)
+        register_workflow(
+            ledger,
+            {
+                "name": "chained", "version": "1",
+                "requirements": [
+                    {"kind": "text.extract"},
+                    {"kind": "embedding.text", "config": {"input_evidence": ["text.extract"]}},
+                ],
+            },
+        )
+        register_provider(
+            ledger,
+            {"provider_id": "native", "adapter": "builtin-text", "capabilities": [{"kind": "text.extract"}]},
+        )
+        register_provider(
+            ledger,
+            {
+                "provider_id": "embedding", "adapter": "command-json",
+                "capabilities": [{"kind": "embedding.text"}],
+                "config": {"command": ["/usr/bin/python3", str(worker)]},
+            },
+        )
+        register_policy(
+            ledger,
+            {
+                "name": "chained", "version": "1",
+                "tiers": [
+                    {"provider": "native", "kinds": ["text.extract"]},
+                    {"provider": "embedding", "kinds": ["embedding.text"]},
+                ],
+            },
+        )
+        job = create_evidence_job(
+            ledger, workflow="chained", policy="chained", selection_id=selection_id
+        )
+        states = {
+            row["kind"]: row["state"]
+            for row in ledger.connection.execute("SELECT kind, state FROM job_items WHERE job_id=?", (job["job_id"],))
+        }
+        assert states == {"embedding.text": "blocked_dependency", "text.extract": "pending"}
+        result = run_job(ledger, job["job_id"], worker_id="pytest")
+        assert result["state"] == "completed"
+        vector = ledger.connection.execute(
+            """
+            SELECT v.dims, a.payload_json FROM vector_artifacts v
+            JOIN artifacts a ON a.artifact_id=v.artifact_id
+            WHERE a.kind='embedding.text'
+            """
+        ).fetchone()
+        assert vector["dims"] == 3
+        assert "embedding" not in json.loads(vector["payload_json"])
+        assert ledger.connection.execute("SELECT COUNT(*) FROM artifact_inputs").fetchone()[0] == 1
+        release = register_model_release(
+            ledger,
+            {
+                "provider_id": "embedding", "name": "fixture-vector", "version": "1",
+                "model_id": "example-evidence-embedding", "revision": "1",
+            },
+        )
+        search = vector_search(
+            ledger, query="find this", release_value=release["release_id"],
+            kind="embedding.text", limit=5,
+        )
+        assert search["count"] == 1
+        assert search["items"][0]["score"] == 1.0

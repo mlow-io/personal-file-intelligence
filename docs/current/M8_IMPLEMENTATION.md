@@ -42,7 +42,7 @@ Codex / Claude
 - [x] OCR character error rate and structured-field accuracy
 - [x] Abstention and escalation accuracy when the corpus supplies escalation truth
 - [x] JSON CLI output and durable Markdown evaluation reports
-- [ ] Model decision scorecard template covering selected/rejected candidates, dataset, hardware, costs, weaknesses, thresholds, and reevaluation date
+- [x] Model decision scorecard template covering selected/rejected candidates, dataset, hardware, costs, weaknesses, thresholds, and reevaluation date
 
 ## B. Pipeline order
 
@@ -95,8 +95,8 @@ Candidates remain unselected until evaluated.
 | Purpose | First baseline | Challenger | State |
 |---|---|---|---|
 | Local OCR | Apple Vision `RecognizeDocumentsRequest`, with text-recognition fallback | Cloud VLM on failed pages | Planned |
-| Local text embedding | `nomic-embed-text-v2-moe`, 256 and 768 dimensions | `gemini-embedding-001` | Planned |
-| Local image-text embedding | SigLIP2 Base | Larger SigLIP2/NaFlex | Planned |
+| Local text embedding | `nomic-embed-text-v2-moe`, 256 and 768 dimensions | `gemini-embedding-001` | 768d lazy runner pinned; download/benchmark pending |
+| Local image-text embedding | SigLIP2 Base | Larger SigLIP2/NaFlex | Base-224 lazy runner pinned; download/benchmark pending |
 | Unified cloud embedding | Gemini Embedding 2 | Separate local text and visual models | Planned |
 | Routine cloud VLM | Gemini 3.7 Flash at low/medium reasoning | Current high-resolution Claude model | Planned |
 | Sensitive classification | Two calibrated local classifiers | Human-reviewed ambiguity tier | Candidate selection pending corpus |
@@ -108,11 +108,11 @@ Jina Embeddings v4 is not the first local baseline because its approximately 4B-
 - [x] Image normalization and thumbnail built-in provider
 - [x] Perceptual-hash built-in provider
 - [x] Swift Apple Vision OCR provider
-- [ ] Lazy local Nomic text-embedding provider
-- [ ] Lazy local SigLIP2 visual-embedding provider
+- [x] Lazy local Nomic text-embedding provider
+- [x] Lazy local SigLIP2 visual/text-embedding provider
 - [ ] Optional Gemini Embedding 2 provider
 - [ ] Optional Gemini 3.7 Flash provider
-- [ ] Provider lockfile with immutable model revisions and configuration hashes
+- [x] Provider lockfile with immutable Hugging Face revisions and release/configuration hashes
 - [ ] No API secrets in repository files or ledger payloads
 - [ ] Convert only measured winners to Core ML
 
@@ -125,6 +125,7 @@ bin/pfi job-create WORKFLOW --selection SELECTION --policy POLICY
 bin/pfi job-run JOB_ID --worker-id codex
 bin/pfi eval-run EVAL_SET --release RELEASE
 bin/pfi eval-report EVAL_RUN
+bin/pfi vector-search "QUERY" --kind embedding.text --release RELEASE
 ```
 
 - [ ] Codex skill instructions cover evaluation and provider comparison
@@ -148,3 +149,4 @@ Record unavailable downloads, missing credentials, framework incompatibilities, 
 | 2026-08-25 | Evaluation substrate | Implemented | Schema v7, pinned releases/corpora, correction history, command/external evaluation, metrics, reports, and 19 passing tests. |
 | 2026-08-25 | Deterministic media | Implemented | EXIF-aware 512px normalized PNGs, dHash/pHash artifacts, bounded pairwise similarity, inferred relationships, and 20 passing tests. |
 | 2026-08-25 | Apple Vision OCR | Implemented and locally exercised | Swift 6.3 release build succeeded against macOS 26.5 SDK; `RecognizeDocumentsRequest` returned text, paragraphs, title, tables/lists arrays, and line-derived confidence from a generated document image. Legacy `VNRecognizeTextRequest` remains the pre-macOS-26 fallback. |
+| 2026-08-25 | Local embedding candidates | Scaffolded, not downloaded | Nomic and SigLIP2 runners use MPS and exact Hugging Face commits; bootstrap registers releases without downloading weights. First real invocation requires the optional ML environment and network/cache access. |

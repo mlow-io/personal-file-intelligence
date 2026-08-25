@@ -50,7 +50,7 @@ This is the boundary between a search index and an operable agent system: an age
 
 ## Corrections and provenance
 
-Corrections supersede earlier corrections but never delete model artifacts. Artifact inputs record direct file or artifact dependencies and their hashes, allowing derived descriptions, classifications, and relationships to explain what they were based on.
+Corrections supersede earlier corrections but never delete model artifacts. A requirement may declare `config.input_evidence`; its job item remains dependency-blocked until current inputs exist. Artifact inputs then record the exact upstream artifacts and hashes. Embeddings are stored as binary `vector_artifacts` bound one-to-one to their evidence artifact, so configuration/input identity and provenance are not lost in a model-only vector key.
 
 ## Relationships
 

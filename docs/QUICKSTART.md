@@ -7,7 +7,40 @@ bin/pfi scan "$HOME/Desktop" --hash
 bin/pfi doctor
 ```
 
-`bootstrap` loads the bundled document/sensitive-media workflows, initial taxonomy, native text provider, external-agent provider, and cheap-first default policy. It is idempotent.
+`bootstrap` loads bundled workflows, taxonomies, deterministic/native/optional-model providers, escalation policies, and pinned candidate releases. It is idempotent and does not download model weights.
+
+## Cheap media fingerprints
+
+```sh
+bin/pfi job-create media-fingerprints --root "$HOME/Desktop" --policy personal-default@2
+bin/pfi job-run JOB_ID --worker-id codex
+bin/pfi relationships-build-near --root "$HOME/Desktop"
+```
+
+This creates local normalized thumbnails and dHash/pHash evidence. Reported near duplicates remain inferred and unreviewed; SHA-256 identity remains the exact tier.
+
+## Native document OCR
+
+```sh
+bin/pfi job-create scanned-document-ocr --root /absolute/scanned-documents --policy local-document-ocr
+bin/pfi job-run JOB_ID --worker-id codex
+```
+
+The first run builds the checked-in Swift provider. It uses structured Apple Vision document recognition on macOS 26+ and stays on-device.
+
+## Optional local retrieval models
+
+Install the optional environment only when ready to download and benchmark the pinned candidates:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -e '.[ml,dev]'
+bin/pfi job-create text-retrieval-index --root /absolute/documents --policy local-text-retrieval
+bin/pfi job-run JOB_ID --worker-id codex
+bin/pfi vector-search "tax receipt from last summer" --kind embedding.text --release nomic-text-768@1 --root /absolute/documents
+```
+
+Use `visual-retrieval-index`, `local-visual-retrieval`, `embedding.visual`, and `siglip2-base-224@1` for text-to-image retrieval. The first model invocation downloads its exact locked revision; bootstrap itself never does.
 
 ## Simple search
 

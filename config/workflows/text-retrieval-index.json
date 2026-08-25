@@ -1,0 +1,18 @@
+{
+  "name": "text-retrieval-index",
+  "version": "1",
+  "requirements": [
+    {
+      "kind": "text.extract",
+      "required": true,
+      "applies_to": {"extensions": [".txt", ".md", ".csv", ".json", ".pdf", ".docx"]}
+    },
+    {
+      "kind": "embedding.text",
+      "provider": "nomic-text-768",
+      "required": true,
+      "applies_to": {"extensions": [".txt", ".md", ".csv", ".json", ".pdf", ".docx"]},
+      "config": {"input_evidence": ["text.extract"]}
+    }
+  ]
+}
