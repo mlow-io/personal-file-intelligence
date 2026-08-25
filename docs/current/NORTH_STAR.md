@@ -1,0 +1,95 @@
+# Personal File Intelligence Kit - North Star
+
+**Status:** Canonical product and architecture contract  
+**Started:** August 25, 2026  
+**Primary user:** A single Mac owner using Codex, Claude, scripts, and eventually RoteOrganizerMac
+
+## Objective
+
+Build a local, persistent intelligence and transaction layer for selected personal files. It should let an agent understand what the system already knows, request only missing evidence, find files through several evidence types, convert intent into inspectable rules, and perform only approved, recoverable operations.
+
+The system is not an autonomous shell wrapper. It is a durable substrate that makes any capable agent faster, cheaper, more consistent, and safer.
+
+## Product promise
+
+> Index selected files once, accumulate attributable evidence, search and classify them repeatedly, and turn reviewed selections into deterministic, recoverable organization transactions.
+
+## End-state architecture
+
+```text
+Selected roots and managed import sources
+                  ↓
+        Identity and reconciliation
+                  ↓
+        Canonical SQLite ledger
+          ├─ files and content
+          ├─ observations and evidence
+          ├─ taxonomies and relationships
+          ├─ jobs, attempts, and providers
+          ├─ queries, selections, and rules
+          └─ proposals, approvals, and transactions
+                  ↓
+     Policy-driven evidence escalation
+                  ↓
+   Hybrid retrieval and intent compilation
+                  ↓
+      CLI · Skills · MCP · Native UI
+```
+
+## Authority order
+
+1. Filesystem observations and verified transaction state
+2. Canonical ledger records and explicit user corrections
+3. Typed policy, query, selection, rule, and proposal contracts
+4. Versioned derived evidence and calibrated relationships
+5. Agent or model narrative
+
+## Non-negotiable invariants
+
+- Path is location, not identity. File identity and byte-content identity remain distinct.
+- Missing, failed, stale, inapplicable, and absent evidence are different states.
+- Every derived artifact records provider, model, version, configuration, inputs, and time.
+- Models produce evidence, questions, explanations, and proposals; they do not acquire raw mutation authority.
+- Organization begins from an immutable selection snapshot.
+- Approval is bound to an exact plan, scope, allowed effects, limits, actor, and expiration.
+- No unjournaled mutation, silent overwrite, or raw permanent deletion.
+- Jobs survive process exits and expose item-level progress and failure.
+- Skills, CLI, MCP, and a future native UI share one engine and ledger.
+- Platform and model components remain replaceable when their contracts are satisfied.
+
+## Operating modes
+
+### Referenced-root mode
+
+Files remain in user-controlled folders. The system indexes and safely reorganizes them. This is the current product mode.
+
+### Managed-vault mode
+
+Imported originals enter protected content-addressed storage. Logical assets, resources, collections, relationships, and generated views become the organizational layer. This is the future MediaVault extension, not a requirement for ordinary Desktop organization.
+
+## Immediate success condition
+
+By the end of the current build horizon, a user or agent can:
+
+1. Register and reconcile one bounded directory.
+2. Determine which evidence is current, missing, failed, or stale for a workflow.
+3. Queue and resume enrichment through registered providers.
+4. Search lexical, metadata, evidence, and optional semantic signals.
+5. Record classifications and relationships with provenance.
+6. Compile a typed organization rule against an immutable selection.
+7. Preview and preflight move, copy, or quarantine effects.
+8. Apply an explicitly approved plan, inspect recovery state, and undo it.
+9. Use the same operations from Codex and Claude skills.
+10. Audit what happened without relying on conversation history.
+
+## Explicit non-goals for this horizon
+
+- Whole-Mac unattended indexing
+- A full native UI
+- Permanent purge
+- Automatic Photos-library mutation
+- Server-scale vector infrastructure
+- Provider-specific agent frameworks as canonical state
+- One skill or database per model
+- Perfect understanding of every format
+

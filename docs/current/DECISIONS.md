@@ -1,0 +1,40 @@
+# Architecture Decision Ledger
+
+Decisions are append-only. A later ADR may supersede an earlier one but should not erase it.
+
+## ADR-001 - One canonical SQLite ledger
+
+**Status:** Accepted  
+**Decision:** Files, observations, evidence, jobs, selections, rules, proposals, approvals, and transactions share one canonical SQLite database. Derived indexes remain rebuildable.  
+**Reason:** Agents and interfaces need one recoverable source of truth.
+
+## ADR-002 - Referenced-root mode first
+
+**Status:** Accepted  
+**Decision:** The immediate tool indexes selected folders in place. Managed content-addressed media storage is a later operating mode.  
+**Reason:** Desktop organization should not require copying all data into a new vault.
+
+## ADR-003 - Models produce evidence, not authority
+
+**Status:** Accepted  
+**Decision:** Model output is versioned evidence or a proposal input. It cannot directly mutate files.  
+**Reason:** Confidence is not equivalent to consequence tolerance or authorization.
+
+## ADR-004 - Workflow skills above shared tools
+
+**Status:** Accepted  
+**Decision:** Maintain a small set of workflow-level skills that call the same CLI and ledger. Do not create a separate skill or database per model.  
+**Reason:** Model choice should remain an enrichment configuration, not fragment the product.
+
+## ADR-005 - Exact plan-bound approval
+
+**Status:** Accepted  
+**Decision:** Mutation requires preflight plus approval bound to an exact plan hash. Future capability approvals will add actor, scope, effect, limits, and expiration.  
+**Reason:** A conversational yes must not authorize a different or stale plan.
+
+## ADR-006 - Python headless core, Swift product authority later
+
+**Status:** Accepted  
+**Decision:** Python is used for rapid personal tooling and model ecosystem access. RoteOrganizerMac remains the eventual native product/control-plane candidate, and any integration must preserve stable domain contracts rather than duplicate state.  
+**Reason:** This gets a usable system running now without forcing Python to become the final Mac UI architecture.
+

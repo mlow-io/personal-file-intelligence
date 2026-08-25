@@ -80,6 +80,11 @@ The future Rote integration should call the same domain contracts or import the 
 
 ## Documentation
 
+- [North Star](docs/current/NORTH_STAR.md)
+- [Active build plan](docs/current/PLAN.md)
+- [Build status ledger](docs/current/STATUS.md)
+- [Architecture decisions](docs/current/DECISIONS.md)
+- [Changelog](CHANGELOG.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [What MediaVault added](docs/MEDIAVAULT-DELTA.md)
 - [Evidence contract](docs/EVIDENCE-CONTRACT.md)
