@@ -46,7 +46,7 @@ def main() -> None:
     thinking_tokens = int(getattr(metadata, "thoughts_token_count", 0) or 0)
     json.dump(
         {
-            "status": "completed", "model": args.model,
+            "schema_version": 1, "status": "completed", "model": args.model,
             "version": "stable-observed-2026-08-25", "payload": payload,
             "usage": {
                 "input_tokens": input_tokens, "output_tokens": output_tokens + thinking_tokens,

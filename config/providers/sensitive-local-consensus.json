@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "provider_id": "sensitive-local-consensus",
   "display_name": "Deterministic independent local sensitive-media agreement",
   "adapter": "builtin-sensitive-consensus",

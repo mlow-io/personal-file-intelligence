@@ -23,16 +23,16 @@ def test_complete_agent_workflow_from_index_to_undo(tmp_path: Path) -> None:
         )
         register_workflow(
             ledger,
-            {"name": "receipt-organization", "version": "1", "requirements": [
+            {"schema_version": 1, "name": "receipt-organization", "version": "1", "requirements": [
                 {"kind": "text.extract"},
                 {"kind": "classification.document", "minimum_confidence": 0.8},
             ]},
         )
         register_provider(
-            ledger, {"provider_id": "native", "adapter": "builtin-text", "capabilities": [{"kind": "text.extract"}]}
+            ledger, {"schema_version": 1, "provider_id": "native", "adapter": "builtin-text", "capabilities": [{"kind": "text.extract"}], "config": {}}
         )
         register_provider(
-            ledger, {"provider_id": "review", "adapter": "external-agent", "capabilities": [{"kind": "*"}]}
+            ledger, {"schema_version": 1, "provider_id": "review", "adapter": "external-agent", "capabilities": [{"kind": "*"}], "config": {}}
         )
         register_policy(
             ledger, {"name": "cheap-first", "version": "1", "tiers": [
@@ -54,7 +54,8 @@ def test_complete_agent_workflow_from_index_to_undo(tmp_path: Path) -> None:
         request = run["external_requests"][0]
         result_path = tmp_path / "agent-results.jsonl"
         result_path.write_text(json.dumps({
-            "job_item_id": request["job_item_id"], "model": "acceptance-agent", "version": "1",
+            "schema_version": 1, "job_item_id": request["job_item_id"],
+            "status": "completed", "model": "acceptance-agent", "version": "1",
             "confidence": 0.98, "payload": {"label": "receipt", "labels": ["finance"]},
         }) + "\n", encoding="utf-8")
         assert import_external_results(ledger, result_path)["jobs"][0]["state"] == "completed"

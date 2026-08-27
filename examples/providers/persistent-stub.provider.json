@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "provider_id": "persistent-stub",
+  "display_name": "Persistent JSONL protocol fixture",
+  "adapter": "persistent-jsonl",
+  "capabilities": [{"kind": "fixture.persistent", "local": true}],
+  "config": {
+    "command": ["/usr/bin/python3", "examples/providers/persistent_stub.py"],
+    "repository_relative": true,
+    "timeout_seconds": 10
+  },
+  "resources": {
+    "resource_class": "local_model",
+    "supports_batch": true,
+    "max_batch_items": 16,
+    "max_batch_input_bytes": 67108864,
+    "estimated_model_bytes": 1048576,
+    "estimated_peak_item_bytes": 1048576
+  }
+}

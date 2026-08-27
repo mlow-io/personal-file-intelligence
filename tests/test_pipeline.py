@@ -6,6 +6,7 @@ import pytest
 
 import pfi.pipeline as pipeline_module
 from pfi.db import Ledger
+from pfi.evidence import put_artifact
 from pfi.knowledge import build_near_duplicate_relationships
 from pfi.pipeline import baseline_index, pipeline_run_details
 
@@ -108,21 +109,15 @@ def test_near_duplicate_pairwise_work_refuses_above_budget(tmp_path: Path) -> No
             "SELECT file_id, content_sha256 FROM files ORDER BY file_id"
         ).fetchall()
         for index, row in enumerate(rows):
-            ledger.connection.execute(
-                """
-                INSERT INTO artifacts(
-                    artifact_id, file_id, content_sha256, kind, provider, model, version,
-                    config_hash, input_hash, status, confidence, payload_json, created_at
-                ) VALUES(?, ?, ?, 'media.perceptual-hash', 'fixture', 'fixture', '1',
-                    'config', ?, 'completed', 1.0, ?, '2026-01-01T00:00:00+00:00')
-                """,
-                (
-                    f"artifact-{index}",
-                    row["file_id"],
-                    row["content_sha256"],
-                    row["content_sha256"],
-                    '{"phash":"0000000000000000","dhash":"0000000000000000"}',
-                ),
+            put_artifact(
+                ledger,
+                file_id=row["file_id"],
+                kind="media.perceptual-hash",
+                provider="fixture",
+                model="fixture",
+                version="1",
+                confidence=1.0,
+                payload={"phash": "0000000000000000", "dhash": "0000000000000000"},
             )
         ledger.connection.commit()
         with pytest.raises(ValueError, match="3 comparisons"):

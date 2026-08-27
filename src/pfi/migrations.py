@@ -505,6 +505,204 @@ MIGRATIONS: tuple[Migration, ...] = (
             ON pipeline_step_attempts(step_id, attempt_number);
         """,
     ),
+    Migration(
+        version=11,
+        name="immutable workflow and provider release bindings",
+        sql=r"""
+        CREATE TABLE IF NOT EXISTS workflow_releases (
+            workflow_release_id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            version TEXT NOT NULL,
+            definition_json TEXT NOT NULL,
+            definition_hash TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL,
+            UNIQUE(name, version)
+        );
+
+        CREATE TABLE IF NOT EXISTS provider_releases (
+            provider_release_id TEXT PRIMARY KEY,
+            provider_id TEXT NOT NULL,
+            adapter TEXT NOT NULL,
+            capabilities_json TEXT NOT NULL,
+            config_json TEXT NOT NULL,
+            config_hash TEXT NOT NULL,
+            manifest_json TEXT NOT NULL,
+            manifest_hash TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL,
+            UNIQUE(provider_id, manifest_hash)
+        );
+        CREATE INDEX IF NOT EXISTS idx_provider_releases_provider
+            ON provider_releases(provider_id, created_at);
+
+        ALTER TABLE providers ADD COLUMN current_release_id TEXT REFERENCES provider_releases(provider_release_id);
+        ALTER TABLE evidence_requirements ADD COLUMN workflow_release_id TEXT REFERENCES workflow_releases(workflow_release_id);
+        ALTER TABLE jobs ADD COLUMN workflow_release_id TEXT REFERENCES workflow_releases(workflow_release_id);
+        ALTER TABLE job_items ADD COLUMN provider_release_id TEXT REFERENCES provider_releases(provider_release_id);
+        ALTER TABLE job_attempts ADD COLUMN provider_release_id TEXT REFERENCES provider_releases(provider_release_id);
+        ALTER TABLE job_attempts ADD COLUMN measurements_json TEXT NOT NULL DEFAULT '{}';
+        ALTER TABLE model_releases ADD COLUMN provider_release_id TEXT REFERENCES provider_releases(provider_release_id);
+        """,
+    ),
+    Migration(
+        version=12,
+        name="append only artifact generations and content evidence reuse",
+        sql=r"""
+        CREATE TABLE IF NOT EXISTS content_evidence (
+            content_evidence_id TEXT PRIMARY KEY,
+            content_sha256 TEXT NOT NULL REFERENCES content_objects(sha256),
+            kind TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            provider_release_id TEXT REFERENCES provider_releases(provider_release_id),
+            model TEXT NOT NULL,
+            version TEXT NOT NULL,
+            config_hash TEXT NOT NULL,
+            input_hash TEXT NOT NULL,
+            status TEXT NOT NULL,
+            confidence REAL,
+            payload_json TEXT NOT NULL,
+            result_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(content_sha256, kind, provider, model, version, config_hash, input_hash, result_hash)
+        );
+        CREATE INDEX IF NOT EXISTS idx_content_evidence_lookup
+            ON content_evidence(content_sha256, kind, provider, status, created_at);
+
+        PRAGMA foreign_keys=OFF;
+        PRAGMA legacy_alter_table=ON;
+        ALTER TABLE artifacts RENAME TO artifacts_v11;
+
+        CREATE TABLE artifacts (
+            artifact_id TEXT PRIMARY KEY,
+            file_id TEXT NOT NULL REFERENCES files(file_id),
+            content_sha256 TEXT,
+            kind TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            provider_release_id TEXT REFERENCES provider_releases(provider_release_id),
+            model TEXT NOT NULL,
+            version TEXT NOT NULL,
+            config_hash TEXT NOT NULL,
+            input_hash TEXT NOT NULL,
+            status TEXT NOT NULL,
+            confidence REAL,
+            payload_json TEXT NOT NULL,
+            result_hash TEXT NOT NULL,
+            generation INTEGER NOT NULL DEFAULT 1,
+            content_evidence_id TEXT REFERENCES content_evidence(content_evidence_id),
+            created_at TEXT NOT NULL,
+            UNIQUE(file_id, kind, provider, model, version, config_hash, input_hash, result_hash)
+        );
+
+        INSERT INTO artifacts(
+            artifact_id, file_id, content_sha256, kind, provider, model, version,
+            config_hash, input_hash, status, confidence, payload_json, result_hash,
+            generation, created_at
+        )
+        SELECT artifact_id, file_id, content_sha256, kind, provider, model, version,
+               config_hash, input_hash, status, confidence, payload_json, artifact_id,
+               1, created_at
+        FROM artifacts_v11;
+
+        DROP TABLE artifacts_v11;
+        CREATE INDEX idx_artifacts_file_kind ON artifacts(file_id, kind, created_at);
+        CREATE INDEX idx_artifacts_content_evidence ON artifacts(content_evidence_id);
+        PRAGMA legacy_alter_table=OFF;
+        PRAGMA foreign_keys=ON;
+        """,
+    ),
+    Migration(
+        version=13,
+        name="enforce immutable evidence and release records",
+        sql=r"""
+        CREATE TRIGGER immutable_artifacts_update
+        BEFORE UPDATE ON artifacts BEGIN
+            SELECT RAISE(ABORT, 'artifacts are immutable');
+        END;
+        CREATE TRIGGER immutable_artifacts_delete
+        BEFORE DELETE ON artifacts BEGIN
+            SELECT RAISE(ABORT, 'artifacts are immutable');
+        END;
+        CREATE TRIGGER immutable_content_evidence_update
+        BEFORE UPDATE ON content_evidence BEGIN
+            SELECT RAISE(ABORT, 'content evidence is immutable');
+        END;
+        CREATE TRIGGER immutable_content_evidence_delete
+        BEFORE DELETE ON content_evidence BEGIN
+            SELECT RAISE(ABORT, 'content evidence is immutable');
+        END;
+        CREATE TRIGGER immutable_vector_artifacts_update
+        BEFORE UPDATE ON vector_artifacts BEGIN
+            SELECT RAISE(ABORT, 'artifact vectors are immutable');
+        END;
+        CREATE TRIGGER immutable_vector_artifacts_delete
+        BEFORE DELETE ON vector_artifacts BEGIN
+            SELECT RAISE(ABORT, 'artifact vectors are immutable');
+        END;
+        CREATE TRIGGER immutable_artifact_inputs_update
+        BEFORE UPDATE ON artifact_inputs BEGIN
+            SELECT RAISE(ABORT, 'artifact provenance is immutable');
+        END;
+        CREATE TRIGGER immutable_artifact_inputs_delete
+        BEFORE DELETE ON artifact_inputs BEGIN
+            SELECT RAISE(ABORT, 'artifact provenance is immutable');
+        END;
+        CREATE TRIGGER immutable_workflow_releases_update
+        BEFORE UPDATE ON workflow_releases BEGIN
+            SELECT RAISE(ABORT, 'workflow releases are immutable');
+        END;
+        CREATE TRIGGER immutable_workflow_releases_delete
+        BEFORE DELETE ON workflow_releases BEGIN
+            SELECT RAISE(ABORT, 'workflow releases are immutable');
+        END;
+        CREATE TRIGGER immutable_provider_releases_update
+        BEFORE UPDATE ON provider_releases BEGIN
+            SELECT RAISE(ABORT, 'provider releases are immutable');
+        END;
+        CREATE TRIGGER immutable_provider_releases_delete
+        BEFORE DELETE ON provider_releases BEGIN
+            SELECT RAISE(ABORT, 'provider releases are immutable');
+        END;
+        """,
+    ),
+    Migration(
+        version=14,
+        name="migrate legacy vectors into immutable artifact vectors",
+        sql=r"""
+        INSERT INTO artifacts(
+            artifact_id, file_id, content_sha256, kind, provider, provider_release_id,
+            model, version, config_hash, input_hash, status, confidence, payload_json,
+            result_hash, generation, content_evidence_id, created_at
+        )
+        SELECT
+            lower(hex(randomblob(16))), v.file_id, f.content_sha256,
+            CASE WHEN v.kind='text' THEN 'embedding.text' ELSE v.kind END,
+            v.provider, NULL, v.model, v.version, 'legacy-vector-import',
+            COALESCE(f.content_sha256, printf('%d:%d', f.byte_size, f.mtime_ns)),
+            'completed', NULL,
+            json_object('dimensions', v.dims, 'dtype', 'float32', 'normalization', 'l2'),
+            lower(hex(v.vector_blob)), 1, NULL, v.created_at
+        FROM vectors v JOIN files f ON f.file_id=v.file_id
+        WHERE NOT EXISTS (
+            SELECT 1 FROM artifacts a
+            WHERE a.file_id=v.file_id
+              AND a.kind=CASE WHEN v.kind='text' THEN 'embedding.text' ELSE v.kind END
+              AND a.provider=v.provider AND a.model=v.model AND a.version=v.version
+              AND a.result_hash=lower(hex(v.vector_blob))
+        );
+
+        INSERT OR IGNORE INTO vector_artifacts(
+            vector_id, artifact_id, dims, dtype, normalization, vector_blob, created_at
+        )
+        SELECT lower(hex(randomblob(16))), a.artifact_id, v.dims, 'float32', 'l2',
+               v.vector_blob, v.created_at
+        FROM vectors v JOIN artifacts a
+          ON a.file_id=v.file_id
+         AND a.kind=CASE WHEN v.kind='text' THEN 'embedding.text' ELSE v.kind END
+         AND a.provider=v.provider AND a.model=v.model AND a.version=v.version
+         AND a.result_hash=lower(hex(v.vector_blob));
+
+        DELETE FROM vectors;
+        """,
+    ),
 )
 
 

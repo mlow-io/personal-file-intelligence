@@ -11,10 +11,10 @@ Use `~/personal-file-intelligence/bin/pfi`. All commands return JSON.
 
 1. Confirm the requested directory is bounded and explicit. Never substitute the home directory or whole disk.
 2. Inspect registered roots with `pfi roots`.
-3. Run `pfi scan <directory>`. Add `--hash` only when exact identity or duplicate analysis is relevant.
+3. Run `pfi index <directory>` for the standard resumable baseline: catalog, incremental SHA-256, applicable thumbnails/pHash, duplicate relationships, and summary. Retain the returned `run_id`; after interruption use `pfi index --resume RUN_ID` rather than starting over.
 4. Run `pfi doctor` after a substantial refresh or when ledger/filesystem state is suspect.
 5. Use the enrichment skill for extraction or model work; do not mix indexing with an unbounded enrichment run.
-6. Report the scan ID, counts, errors, and whether hashing remains incomplete.
+6. Report the parent run ID, child scan/job handles, counts, refusal reasons, and whether any stage remains partial. Use `pfi run-show RUN_ID` for drill-down.
 
 Indexing is read-only. Do not reorganize, quarantine, or delete files while using this skill. Make a verified `ledger-backup` before unusual maintenance or migration work.
 

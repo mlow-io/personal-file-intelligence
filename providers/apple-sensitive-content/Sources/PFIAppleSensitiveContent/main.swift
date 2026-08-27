@@ -12,11 +12,17 @@ private struct Request: Decodable {
 }
 
 private struct Response: Encodable {
+    let schemaVersion = 1
     let status = "completed"
     let model = "SCSensitivityAnalyzer"
     let version = "macOS-system-model"
     let payload: Payload
     let privacy = Privacy()
+
+    enum CodingKeys: String, CodingKey {
+        case schemaVersion = "schema_version"
+        case status, model, version, payload, privacy
+    }
 }
 
 private struct Payload: Encodable {

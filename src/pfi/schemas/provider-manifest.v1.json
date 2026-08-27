@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pfi.local/schemas/provider-manifest.v1.json",
+  "title": "PFI Provider Manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "provider_id", "adapter", "capabilities", "config"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "provider_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"},
+    "display_name": {"type": "string", "minLength": 1, "maxLength": 200},
+    "adapter": {"enum": ["builtin-text", "builtin-media", "builtin-sensitive-consensus", "command-json", "external-agent", "persistent-jsonl"]},
+    "capabilities": {
+      "type": "array", "minItems": 1, "maxItems": 128,
+      "items": {
+        "type": "object", "additionalProperties": true,
+        "required": ["kind"],
+        "properties": {"kind": {"type": "string", "minLength": 1, "maxLength": 200}}
+      }
+    },
+    "config": {"type": "object"},
+    "resources": {"type": "object"},
+    "enabled": {"type": "boolean"}
+  }
+}

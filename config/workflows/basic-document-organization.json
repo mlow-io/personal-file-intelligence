@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "name": "basic-document-organization",
   "version": "1",
   "requirements": [
@@ -9,7 +10,8 @@
         "extensions": [".txt", ".md", ".csv", ".json", ".pdf", ".docx"]
       },
       "config": {
-        "preferred_provider": "native-text-extraction"
+        "preferred_provider": "native-text-extraction",
+        "evidence_scope": "content"
       }
     },
     {
@@ -21,7 +23,8 @@
       },
       "config": {
         "taxonomy": "personal-documents@1",
-        "escalate_below": 0.7
+        "escalate_below": 0.7,
+        "evidence_scope": "content"
       }
     }
   ]

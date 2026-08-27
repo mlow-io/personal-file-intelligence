@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "provider_id": "gemini-embedding-2",
   "display_name": "Gemini Embedding 2 (optional cloud challenger, 768d)",
   "adapter": "command-json",
@@ -11,5 +12,10 @@
     "repository_relative": true,
     "timeout_seconds": 300,
     "credential_environment": "GEMINI_API_KEY"
+  },
+  "resources": {
+    "resource_class": "cloud", "supports_batch": false, "max_batch_items": 1,
+    "max_batch_input_bytes": 67108864, "estimated_model_bytes": 0,
+    "estimated_peak_item_bytes": 67108864, "privacy": "cloud"
   }
 }

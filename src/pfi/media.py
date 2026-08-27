@@ -20,9 +20,12 @@ def _libraries() -> tuple[Any, Any, Any]:
     return np, Image, ImageOps
 
 
-def _normalized_image(path: Path) -> Any:
+def _normalized_image(path: Path, max_pixels: int) -> Any:
     _, Image, ImageOps = _libraries()
     with Image.open(path) as opened:
+        pixels = int(opened.width) * int(opened.height)
+        if pixels > max_pixels:
+            raise ValueError(f"image has {pixels} pixels, above decode ceiling {max_pixels}")
         oriented = ImageOps.exif_transpose(opened)
         return oriented.convert("RGB")
 
@@ -85,10 +88,19 @@ def hamming_distance(left: str, right: str) -> int:
     return (int(left, 16) ^ int(right, 16)).bit_count()
 
 
-def process_media(path: Path, kind: str, derived_dir: Path, content_sha256: str | None) -> dict[str, Any]:
+def process_media(
+    path: Path,
+    kind: str,
+    derived_dir: Path,
+    content_sha256: str | None,
+    *,
+    max_pixels: int = 40_000_000,
+) -> dict[str, Any]:
     if kind not in SUPPORTED_KINDS:
         raise ValueError(f"builtin media provider does not support: {kind}")
-    image = _normalized_image(path)
+    if max_pixels < 1:
+        raise ValueError("max_pixels must be positive")
+    image = _normalized_image(path, max_pixels)
     source_identity = content_sha256 or hashlib.sha256(path.read_bytes()).hexdigest()
     thumbnail_path = derived_dir / "thumbnails" / source_identity[:2] / f"{source_identity}.png"
     thumbnail = _write_thumbnail(image, thumbnail_path)
@@ -101,7 +113,8 @@ def process_media(path: Path, kind: str, derived_dir: Path, content_sha256: str 
             "thumbnail_sha256": thumbnail["sha256"],
         }
     return {
-        "status": "completed", "confidence": 1.0, "model": "pfi-deterministic-media",
+        "schema_version": 1, "status": "completed", "confidence": 1.0,
+        "model": "pfi-deterministic-media",
         "version": "1", "payload": payload,
         "privacy": {"scope": "local", "bytes_uploaded": 0},
     }

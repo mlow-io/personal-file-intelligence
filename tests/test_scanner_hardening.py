@@ -148,7 +148,7 @@ def test_placeholder_hydration_policy_is_explicit(tmp_path: Path, monkeypatch) -
 
 def test_schema_contains_durable_scan_generation_fields(tmp_path: Path) -> None:
     with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
-        assert SCHEMA_VERSION == 10
+        assert SCHEMA_VERSION == 14
         scan_columns = {
             row["name"] for row in ledger.connection.execute("PRAGMA table_info(scans)")
         }
@@ -205,7 +205,7 @@ def test_existing_v8_scan_history_migrates_without_losing_completion(tmp_path: P
     connection.close()
 
     with Ledger(database) as ledger:
-        assert ledger.schema_version == 10
+        assert ledger.schema_version == 14
         migrated = ledger.connection.execute(
             "SELECT state, enumeration_complete, hydration_policy FROM scans WHERE scan_id='old-scan'"
         ).fetchone()

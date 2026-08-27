@@ -66,7 +66,7 @@ def main() -> None:
     usage["bytes_uploaded"] = uploaded_bytes or len(text.encode("utf-8"))
     json.dump(
         {
-            "status": "completed", "confidence": 1.0, "model": args.model,
+            "schema_version": 1, "status": "completed", "confidence": 1.0, "model": args.model,
             "version": "stable-observed-2026-08-25",
             "payload": {
                 "embedding": values, "dtype": "float32",

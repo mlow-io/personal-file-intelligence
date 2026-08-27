@@ -12,12 +12,18 @@ private struct ProviderRequest: Decodable {
 }
 
 private struct ProviderResponse: Encodable {
+    let schemaVersion = 1
     let status: String
     let confidence: Double
     let model: String
     let version: String
     let payload: OCRPayload
     let privacy: Privacy
+
+    enum CodingKeys: String, CodingKey {
+        case schemaVersion = "schema_version"
+        case status, confidence, model, version, payload, privacy
+    }
 }
 
 private struct OCRPayload: Encodable {

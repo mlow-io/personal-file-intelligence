@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw
 from pfi.db import Ledger
 from pfi.jobs import create_evidence_job, register_policy, register_provider, run_job
 from pfi.knowledge import build_near_duplicate_relationships, register_workflow
+from pfi.media import process_media
 from pfi.scanner import scan_root
 
 
@@ -23,6 +24,13 @@ def _pattern(path: Path, *, quality: int) -> None:
     image.save(path, quality=quality)
 
 
+def test_media_decode_refuses_pixel_budget_before_conversion(tmp_path: Path) -> None:
+    path = tmp_path / "wide.png"
+    Image.new("RGB", (20, 20), "white").save(path)
+    with pytest.raises(ValueError, match="decode ceiling"):
+        process_media(path, "media.perceptual-hash", tmp_path / "derived", None, max_pixels=399)
+
+
 def test_media_fingerprints_and_near_duplicate_relationship(tmp_path: Path) -> None:
     root = tmp_path / "images"
     root.mkdir()
@@ -33,7 +41,7 @@ def test_media_fingerprints_and_near_duplicate_relationship(tmp_path: Path) -> N
         register_provider(
             ledger,
             {
-                "provider_id": "media", "adapter": "builtin-media",
+                "schema_version": 1, "provider_id": "media", "adapter": "builtin-media",
                 "capabilities": [
                     {"kind": "media.normalized-thumbnail"},
                     {"kind": "media.perceptual-hash"},
@@ -51,7 +59,7 @@ def test_media_fingerprints_and_near_duplicate_relationship(tmp_path: Path) -> N
         register_workflow(
             ledger,
             {
-                "name": "fingerprints", "version": "1",
+                "schema_version": 1, "name": "fingerprints", "version": "1",
                 "requirements": [
                     {"kind": "media.normalized-thumbnail", "provider": "media"},
                     {"kind": "media.perceptual-hash", "provider": "media"},

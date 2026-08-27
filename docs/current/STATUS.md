@@ -6,7 +6,7 @@
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** RC2 — Contracts, Immutable Evidence, and Content Reuse
+**Current cursor:** RC5 — Release-Candidate Acceptance
 
 ## Authority map
 
@@ -28,7 +28,7 @@ This branch deliberately defers MCP, SwiftUI, managed-vault storage, whole-Mac u
 
 ## Working foundation
 
-- Schema v10 ledger with forward migrations, diagnostics, verified backup, and portable export
+- Schema v14 ledger with forward migrations, diagnostics, verified backup, and streaming portable export
 - Selected-root scan, streamed SHA-256, text extraction, FTS5, and exact duplicates
 - Versioned artifacts, corrections, taxonomies, provenance, and typed relationships
 - Durable jobs, item attempts, leases, escalation policies, and external-agent import
@@ -53,24 +53,24 @@ This branch deliberately defers MCP, SwiftUI, managed-vault storage, whole-Mac u
 | Documentation authority | One active plan and concise status replace overlapping phase/checklist documents; implementation RFC remains temporary until final architecture reconciliation |
 | RC1 safe-scan core | Schema v9 adds scan generations, leases, partial traversal safety, materialization policy, paged hashing, stable-read rejection, and audit rehashing; 30 tests include v8 migration and expired-worker recovery |
 | RC1 composite index | Schema v10 adds durable pipeline runs, stages, and attempt history; `pfi index` and `pfi index --resume` cover catalog, hash, deterministic media, relationships, and summary with reuse and refusal tests; 35 tests pass |
+| RC2 immutable evidence | Repository JSON Schemas and 18 shared fixtures guard Python/Swift/external contracts. Provider/workflow releases are pinned, completed evidence is trigger-enforced append-only, completion is atomic, and identical bytes reuse content evidence while paths remain distinct. |
+| RC3 resource governance | Three profiles enforce byte/peak-memory ceilings and pause on host pressure. Image pixels, PDF pages, text/XML expansion, provider output, pHash comparisons, and vector memory are bounded; linear vector search is streaming top-k with measurements. |
+| RC4 agent runtime | A supervised framed-JSONL stub proves one load across several items, heartbeats, bounded frames/batches, timeout/restart, and unload. `runspec-run` composes multi-root baseline/workflow work; `summary` returns cursor/byte-bounded job, selection, evidence, and duplicate views. 58 tests pass. |
 
 ## Release-candidate work remaining
 
-1. Shared JSON Schemas, immutable workflow/evidence semantics, atomic completion, and content-scoped reuse
-2. Resource profiles, byte-bounded queues, decode/output limits, and complexity refusal
-3. Persistent worker protocol, compact summary/cursor tools, and minimal `RunSpec`
-4. Failure injection, stress fixtures, end-to-end acceptance, final architecture/PDF, and operations documentation
+1. Generated stress corpus and the complete disposable acceptance demonstration
+2. Remaining worker-death/migration/pagination edge tests and CLI smoke validation
+3. Repository skill refresh and exact Quickstart command verification
+4. Final architecture reconciliation/PDF, status/changelog closeout, and clean release-candidate branch
 
 The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Known implementation risks
 
-- Several query/evidence paths outside hashing still materialize full result sets.
-- Provider completion is not yet one explicit all-or-nothing transaction.
-- Workflow registration can replace an existing version, and completed artifact UPSERT semantics need tightening.
-- Byte-derived evidence is file-scoped, so duplicate occurrences can repeat OCR or embedding work.
 - Near-duplicate construction now refuses above an explicit comparison budget, but bounded candidate generation is not yet implemented.
-- Resource declarations, queue byte bounds, host-pressure admission, and persistent model workers are not implemented.
+- Coverage is bounded-memory for agent summaries but still performs per-file evidence lookups; batched SQL is a measured optimization target.
+- The RunSpec compiler currently composes baseline and registered workflow jobs; evaluation/query/proposal stages remain explicit CLI operations until RC5 proves a minimal safe composition.
 - External review exports absolute paths; privacy-preserving contact sheets/redaction remain future work.
 - Trusted `command-json` executables are a plugin boundary, not a sandbox.
 - Rename continuity and hard-link modeling remain best effort.
@@ -85,4 +85,4 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Start RC2 by making workflow/provider/result contracts immutable and schema-validated, then replace the current multi-commit provider completion path with one atomic engine-owned transaction.
+Build and run the RC5 disposable stress/acceptance demonstration, then reconcile the final architecture and render the release-candidate PDF.

@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "name": "media-fingerprints",
   "version": "1",
   "requirements": [
@@ -10,7 +11,8 @@
         "mime_prefixes": ["image/"],
         "materialization_states": ["local"],
         "requires_content_sha256": true
-      }
+      },
+      "config": {"evidence_scope": "content"}
     },
     {
       "kind": "media.perceptual-hash",
@@ -20,7 +22,8 @@
         "mime_prefixes": ["image/"],
         "materialization_states": ["local"],
         "requires_content_sha256": true
-      }
+      },
+      "config": {"evidence_scope": "content"}
     }
   ]
 }

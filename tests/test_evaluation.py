@@ -37,7 +37,7 @@ def test_pinned_release_eval_run_metrics_and_report(tmp_path: Path) -> None:
         register_provider(
             ledger,
             {
-                "provider_id": "keyword", "adapter": "command-json",
+                "schema_version": 1, "provider_id": "keyword", "adapter": "command-json",
                 "capabilities": [{"kind": "classification.document"}],
                 "config": {"command": ["/usr/bin/python3", str(worker)]},
             },
@@ -53,7 +53,7 @@ def test_pinned_release_eval_run_metrics_and_report(tmp_path: Path) -> None:
         register_provider(
             ledger,
             {
-                "provider_id": "keyword", "adapter": "command-json",
+                "schema_version": 1, "provider_id": "keyword", "adapter": "command-json",
                 "capabilities": [{"kind": "classification.document"}],
                 "config": {"command": ["/usr/bin/python3", str(worker)], "timeout_seconds": 99},
             },
@@ -115,7 +115,7 @@ def test_external_results_and_correction_history_are_separate(tmp_path: Path) ->
         files = _files(ledger, root)
         register_provider(
             ledger,
-            {"provider_id": "review", "adapter": "external-agent", "capabilities": [{"kind": "classification.sensitive"}]},
+            {"schema_version": 1, "provider_id": "review", "adapter": "external-agent", "capabilities": [{"kind": "classification.sensitive"}], "config": {}},
         )
         release = register_model_release(
             ledger,
@@ -145,8 +145,9 @@ def test_external_results_and_correction_history_are_separate(tmp_path: Path) ->
         results.write_text(
             json.dumps(
                 {
-                    "eval_run_id": run["eval_run_id"], "eval_item_id": item_id,
-                    "payload": {"label": "safe"}, "confidence": 0.98,
+                    "schema_version": 1, "eval_run_id": run["eval_run_id"],
+                    "eval_item_id": item_id, "state": "completed",
+                    "prediction": {"label": "safe"}, "confidence": 0.98,
                     "usage": {"input_tokens": 10, "output_tokens": 2, "api_cost_usd": 0.001, "bytes_uploaded": 25},
                     "privacy": {"scope": "cloud", "retention": "test"},
                 }

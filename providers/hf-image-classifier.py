@@ -40,7 +40,8 @@ def main() -> None:
         decision = "ambiguous"
     json.dump(
         {
-            "status": "completed", "confidence": max(unsafe_score, 1 - unsafe_score),
+            "schema_version": 1, "status": "completed",
+            "confidence": max(unsafe_score, 1 - unsafe_score),
             "model": args.model, "version": args.revision,
             "payload": {
                 "decision": decision, "unsafe_score": unsafe_score,

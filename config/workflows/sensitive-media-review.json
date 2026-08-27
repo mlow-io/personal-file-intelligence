@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "name": "sensitive-media-review",
   "version": "1",
   "requirements": [
@@ -11,7 +12,8 @@
       },
       "config": {
         "policy": "three-tier-sensitive-media",
-        "ambiguous_action": "escalate"
+        "ambiguous_action": "escalate",
+        "evidence_scope": "content"
       }
     }
   ]

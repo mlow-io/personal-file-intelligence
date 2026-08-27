@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "provider_id": "example-keyword-document",
   "display_name": "Example keyword document classifier",
   "adapter": "command-json",

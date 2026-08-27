@@ -9,7 +9,7 @@ Use `~/personal-file-intelligence/bin/pfi`. The CLI, not the agent, owns mutatio
 
 ## Workflow
 
-1. Require an immutable saved selection. Inspect it with `selection-show`.
+1. Require an immutable saved selection. Inspect its counts, bytes, facets, and representative paths with `summary selection SELECTION_ID`; drill into exact rows only as needed.
 2. Inspect evidence for ambiguous files. Request enrichment rather than guessing when evidence could change destinations.
 3. Prefer OrganizationSpec v1 for ordered rules, exclusions, precedence, unmatched policy, and move/copy/quarantine effects. Compile with `--shadow` first.
 4. Persist the proposal, then run `proposal-show` and `proposal-preflight` immediately before approval.

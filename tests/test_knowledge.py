@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from pfi.db import Ledger
 from pfi.evidence import put_artifact
 from pfi.knowledge import (
@@ -19,6 +21,49 @@ from pfi.scanner import scan_root
 from pfi.search import create_selection
 
 
+def test_workflow_release_rejects_changed_content_at_same_version(tmp_path: Path) -> None:
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        original = {
+            "schema_version": 1, "name": "immutable", "version": "1",
+            "requirements": [{"kind": "text.extract"}],
+        }
+        first = register_workflow(ledger, original)
+        assert register_workflow(ledger, original)["workflow_release_id"] == first["workflow_release_id"]
+        changed = {
+            **original,
+            "requirements": [{"kind": "text.extract", "minimum_confidence": 0.9}],
+        }
+        with pytest.raises(ValueError, match="different content"):
+            register_workflow(ledger, changed)
+
+
+def test_artifact_exact_retry_reuses_identity_and_changed_result_appends_generation(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "note.txt").write_text("generation", encoding="utf-8")
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        scan_root(ledger, root, hash_all=True)
+        file_id = ledger.connection.execute("SELECT file_id FROM files").fetchone()["file_id"]
+        first = put_artifact(
+            ledger, file_id=file_id, kind="fixture", provider="fixture",
+            model="fixture", version="1", payload={"label": "a"},
+        )
+        repeated = put_artifact(
+            ledger, file_id=file_id, kind="fixture", provider="fixture",
+            model="fixture", version="1", payload={"label": "a"},
+        )
+        changed = put_artifact(
+            ledger, file_id=file_id, kind="fixture", provider="fixture",
+            model="fixture", version="1", payload={"label": "b"},
+        )
+        ledger.connection.commit()
+        assert repeated == first
+        assert changed != first
+        assert [row["generation"] for row in ledger.connection.execute(
+            "SELECT generation FROM artifacts ORDER BY generation"
+        )] == [1, 2]
+
+
 def test_evidence_coverage_reports_missing_ready_stale_and_corrected(tmp_path: Path) -> None:
     root = tmp_path / "root"
     root.mkdir()
@@ -33,6 +78,7 @@ def test_evidence_coverage_reports_missing_ready_stale_and_corrected(tmp_path: P
         register_workflow(
             ledger,
             {
+                "schema_version": 1,
                 "name": "safe-organize",
                 "version": "1",
                 "requirements": [
@@ -66,10 +112,8 @@ def test_evidence_coverage_reports_missing_ready_stale_and_corrected(tmp_path: P
         )
         assert ready["ready"] is True
 
-        ledger.connection.execute(
-            "UPDATE artifacts SET input_hash='old-input' WHERE file_id=?", (file_row["file_id"],)
-        )
-        ledger.connection.commit()
+        path.write_bytes(b"image-v2")
+        scan_root(ledger, root, hash_all=True)
         stale = evidence_coverage(
             ledger, workflow="safe-organize", selection_id=selection["selection_id"]
         )

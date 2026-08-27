@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pfi.local/schemas/provider-result.v1.json",
+  "title": "PFI Provider Result v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "status", "model", "version", "payload"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "status": {"enum": ["completed", "ambiguous", "failed"]},
+    "model": {"type": "string", "minLength": 1, "maxLength": 500},
+    "version": {"type": "string", "minLength": 1, "maxLength": 500},
+    "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "payload": {"type": "object"},
+    "usage": {"type": "object"},
+    "privacy": {"type": "object"},
+    "measurements": {"type": "object"}
+  }
+}

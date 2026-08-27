@@ -1,9 +1,10 @@
 {
+  "schema_version": 1,
   "provider_id": "native-text",
   "display_name": "Built-in text extraction",
   "adapter": "builtin-text",
   "capabilities": [
     {"kind": "text.extract", "local": true, "cost": "negligible"}
   ],
-  "config": {}
+  "config": {"max_extracted_bytes": 2000000, "max_pdf_pages": 100}
 }

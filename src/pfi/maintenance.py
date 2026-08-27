@@ -18,16 +18,18 @@ EXPORT_TABLES = (
     "roots",
     "scans",
     "content_objects",
+    "content_evidence",
     "files",
     "artifacts",
-    "vector_artifacts",
     "artifact_inputs",
     "evidence_requirements",
+    "workflow_releases",
     "user_corrections",
     "taxonomies",
     "relationships",
     "jobs",
     "providers",
+    "provider_releases",
     "escalation_policies",
     "job_items",
     "job_attempts",
@@ -348,23 +350,41 @@ def export_ledger(ledger: Ledger, destination: str | Path) -> dict[str, Any]:
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
         raise FileExistsError(f"refusing to overwrite existing export: {target}")
-    payload: dict[str, Any] = {
+    vector_summary = [
+        dict(row)
+        for row in ledger.connection.execute(
+            """
+            SELECT a.kind, a.provider, a.model, a.version, v.dims, COUNT(*) AS count
+            FROM vector_artifacts v JOIN artifacts a ON a.artifact_id=v.artifact_id
+            GROUP BY a.kind, a.provider, a.model, a.version, v.dims
+            """
+        )
+    ]
+    header = {
         "format": "pfi-ledger-export/v1",
         "schema_version": ledger.schema_version,
         "created_at": utc_now(),
-        "tables": {},
-        "vector_summary": [
-            dict(row)
-            for row in ledger.connection.execute(
-                "SELECT kind, provider, model, version, dims, COUNT(*) AS count FROM vectors GROUP BY kind, provider, model, version, dims"
-            ).fetchall()
-        ],
+        "vector_summary": vector_summary,
     }
-    for table in EXPORT_TABLES:
-        payload["tables"][table] = [
-            dict(row) for row in ledger.connection.execute(f"SELECT * FROM {table}").fetchall()
-        ]
-    target.write_text(json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False), encoding="utf-8")
+    with target.open("x", encoding="utf-8") as handle:
+        handle.write("{")
+        first = True
+        for key, value in header.items():
+            if not first:
+                handle.write(",")
+            handle.write(json.dumps(key) + ":" + json.dumps(value, sort_keys=True, ensure_ascii=False))
+            first = False
+        handle.write(',"tables":{')
+        for table_index, table in enumerate(EXPORT_TABLES):
+            if table_index:
+                handle.write(",")
+            handle.write(json.dumps(table) + ":[")
+            for row_index, row in enumerate(ledger.connection.execute(f"SELECT * FROM {table}")):
+                if row_index:
+                    handle.write(",")
+                handle.write(json.dumps(dict(row), sort_keys=True, ensure_ascii=False))
+            handle.write("]")
+        handle.write("}}")
     return {
         "destination": str(target),
         "byte_size": target.stat().st_size,

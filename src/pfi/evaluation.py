@@ -11,6 +11,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Iterable
 
+from .contracts import validate_contract
 from .db import Ledger
 from .jobs import execute_provider_request
 from .util import canonical_json, stable_hash, utc_now
@@ -57,7 +58,7 @@ def register_model_release(
     if missing:
         raise ValueError(f"model release missing required fields: {', '.join(missing)}")
     provider = ledger.connection.execute(
-        "SELECT provider_id, config_hash FROM providers WHERE provider_id=?",
+        "SELECT provider_id, config_hash, current_release_id FROM providers WHERE provider_id=?",
         (spec["provider_id"],),
     ).fetchone()
     if provider is None:
@@ -66,13 +67,19 @@ def register_model_release(
         "SELECT * FROM model_releases WHERE provider_id=? AND name=? AND version=?",
         (spec["provider_id"], spec["name"], spec["version"]),
     ).fetchone()
+    existing_config = json.loads(existing["config_json"]) if existing else None
     pinned_provider_config_hash = (
-        json.loads(existing["config_json"])["provider_config_hash"]
-        if existing else provider["config_hash"]
+        existing_config["provider_config_hash"] if existing_config else provider["config_hash"]
+    )
+    pinned_provider_release_id = (
+        existing["provider_release_id"]
+        if existing and existing["provider_release_id"]
+        else provider["current_release_id"]
     )
     immutable = {
         "provider_id": spec["provider_id"],
         "provider_config_hash": pinned_provider_config_hash,
+        "provider_release_id": pinned_provider_release_id,
         "name": spec["name"],
         "version": spec["version"],
         "model_id": spec["model_id"],
@@ -83,6 +90,21 @@ def register_model_release(
         "config": spec.get("config", {}),
     }
     release_hash = stable_hash(immutable)
+    if existing and not existing["provider_release_id"] and existing_config is not None:
+        legacy_immutable = dict(immutable)
+        legacy_immutable.pop("provider_release_id")
+        if existing["release_hash"] == stable_hash(legacy_immutable):
+            ledger.connection.execute(
+                "UPDATE model_releases SET provider_release_id=? WHERE release_id=?",
+                (pinned_provider_release_id, existing["release_id"]),
+            )
+            ledger.connection.commit()
+            return {
+                "release_id": existing["release_id"],
+                "release_hash": existing["release_hash"],
+                **legacy_immutable,
+                "provider_release_id": pinned_provider_release_id,
+            }
     if existing and existing["release_hash"] != release_hash:
         raise ValueError(
             f"model release {spec['name']}@{spec['version']} already exists with different content"
@@ -93,13 +115,15 @@ def register_model_release(
         INSERT OR IGNORE INTO model_releases(
             release_id, provider_id, name, version, model_id, revision,
             artifact_sha256, license, source_uri, config_json, release_hash, state, created_at
-        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            , provider_release_id
+        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             release_id, spec["provider_id"], spec["name"], spec["version"],
             spec["model_id"], spec["revision"], spec.get("artifact_sha256"),
             spec.get("license"), spec.get("source_uri"), canonical_json(immutable),
             release_hash, str(spec.get("state", "candidate")), utc_now(),
+            pinned_provider_release_id,
         ),
     )
     ledger.connection.commit()
@@ -342,8 +366,11 @@ def _eval_request(ledger: Ledger, row: Any, eval_set: Any, release: Any) -> dict
     request = json.loads(row["input_json"])
     request.update(
         {
+            "schema_version": 1,
+            "request_id": row["eval_item_id"],
             "eval_item_id": row["eval_item_id"], "file_id": row["file_id"],
             "content_sha256": row["content_sha256"], "kind": eval_set["evidence_kind"],
+            "requirement": {}, "evidence_inputs": [],
             "model_release": {
                 "release_id": release["release_id"], "model_id": release["model_id"],
                 "revision": release["revision"], "config": json.loads(release["config_json"]),
@@ -420,7 +447,12 @@ def run_evaluation(
         started = time.perf_counter()
         before_rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
         try:
-            result = execute_provider_request(ledger, release["provider_id"], request)
+            result = execute_provider_request(
+                ledger,
+                release["provider_id"],
+                request,
+                provider_release_id=release["provider_release_id"],
+            )
             latency_ms = (time.perf_counter() - started) * 1000
             peak_rss = max(
                 0, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss - before_rss
@@ -479,7 +511,7 @@ def import_eval_results(ledger: Ledger, source: str | Path) -> dict[str, Any]:
         if not line.strip():
             continue
         try:
-            result = json.loads(line)
+            result = validate_contract("evaluation-result", json.loads(line))
             row = ledger.connection.execute(
                 """
                 SELECT r.eval_result_id, r.eval_run_id FROM eval_results r
@@ -487,8 +519,8 @@ def import_eval_results(ledger: Ledger, source: str | Path) -> dict[str, Any]:
                 """,
                 (result["eval_run_id"], result["eval_item_id"]),
             ).fetchone()
-            if row is None or not isinstance(result.get("payload"), dict):
-                raise ValueError("result is not awaiting external output or payload is not an object")
+            if row is None or not isinstance(result.get("prediction"), dict):
+                raise ValueError("result is not awaiting external output or prediction is not an object")
             usage = _usage(result)
             ledger.connection.execute(
                 """
@@ -498,7 +530,7 @@ def import_eval_results(ledger: Ledger, source: str | Path) -> dict[str, Any]:
                     completed_at=? WHERE eval_result_id=?
                 """,
                 (
-                    canonical_json(result["payload"]), result.get("confidence"),
+                    canonical_json(result["prediction"]), result.get("confidence"),
                     result.get("latency_ms"), result.get("peak_memory_bytes"),
                     usage["input_tokens"], usage["output_tokens"], usage["api_cost_usd"],
                     usage["bytes_uploaded"], usage["privacy_json"], utc_now(), row["eval_result_id"],

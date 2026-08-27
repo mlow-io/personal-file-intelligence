@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "name": "sensitive-media-local-consensus",
   "version": "1",
   "requirements": [
@@ -6,19 +7,21 @@
       "kind": "classification.sensitive.apple",
       "provider": "apple-sensitive-content",
       "required": true,
-      "applies_to": {"mime_prefixes": ["image/"]}
+      "applies_to": {"mime_prefixes": ["image/"]},
+      "config": {"evidence_scope": "content"}
     },
     {
       "kind": "classification.sensitive.vit",
       "provider": "falconsai-sensitive-vit",
       "required": true,
-      "applies_to": {"mime_prefixes": ["image/"]}
+      "applies_to": {"mime_prefixes": ["image/"]},
+      "config": {"evidence_scope": "content"}
     },
     {
       "kind": "classification.sensitive",
       "required": true,
       "applies_to": {"mime_prefixes": ["image/"]},
-      "config": {"input_evidence": ["classification.sensitive.apple", "classification.sensitive.vit"]}
+      "config": {"input_evidence": ["classification.sensitive.apple", "classification.sensitive.vit"], "evidence_scope": "content"}
     }
   ]
 }

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import heapq
 import math
 import tomllib
 import uuid
@@ -20,7 +21,7 @@ def _selected_rows(
     selection_id: str | None = None,
     root_id: str | None = None,
     limit: int | None = None,
-) -> list[Any]:
+) -> Any:
     params: list[Any] = []
     if selection_id:
         sql = """
@@ -42,7 +43,7 @@ def _selected_rows(
     if limit is not None:
         sql += " LIMIT ?"
         params.append(limit)
-    return ledger.connection.execute(sql, params).fetchall()
+    return ledger.connection.execute(sql, params)
 
 
 def _text_for_file(ledger: Ledger, row: Any) -> str:
@@ -75,25 +76,53 @@ def embed_text(
         from sentence_transformers import SentenceTransformer
     except ImportError as exc:
         raise RuntimeError("install the optional ML dependencies with: pip install -e '.[ml]'") from exc
-    rows = _selected_rows(ledger, selection_id=selection_id, root_id=root_id, limit=limit)
-    if not rows:
-        return {"embedded_count": 0, "model": model_name, "device": device}
-    texts = [_text_for_file(ledger, row) for row in rows]
     model = SentenceTransformer(model_name, device=device)
-    vectors = model.encode(texts, normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=True)
-    for row, vector in zip(rows, vectors, strict=True):
-        packed = array("f", (float(value) for value in vector)).tobytes()
-        ledger.connection.execute(
-            """
-            INSERT INTO vectors(file_id, kind, provider, model, version, dims, vector_blob, created_at)
-            VALUES(?, 'text', 'sentence-transformers', ?, '1', ?, ?, ?)
-            ON CONFLICT(file_id, kind, provider, model, version)
-            DO UPDATE SET dims=excluded.dims, vector_blob=excluded.vector_blob, created_at=excluded.created_at
-            """,
-            (row["file_id"], model_name, len(vector), packed, utc_now()),
+    embedded_count = 0
+    dimensions = 0
+    batch_rows: list[Any] = []
+    batch_texts: list[str] = []
+    batch_bytes = 0
+
+    def flush() -> None:
+        nonlocal embedded_count, dimensions, batch_rows, batch_texts, batch_bytes
+        if not batch_rows:
+            return
+        vectors = model.encode(
+            batch_texts, normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False
         )
-    ledger.connection.commit()
-    return {"embedded_count": len(rows), "model": model_name, "device": device, "dimensions": len(vectors[0])}
+        for row, vector in zip(batch_rows, vectors, strict=True):
+            packed = array("f", (float(value) for value in vector)).tobytes()
+            dimensions = len(vector)
+            with ledger.transaction() as connection:
+                artifact_id = put_artifact(
+                    ledger, file_id=row["file_id"], kind="embedding.text",
+                    provider="sentence-transformers", model=model_name, version="1",
+                    payload={"dimensions": dimensions, "dtype": "float32", "normalization": "l2"},
+                    config={"model": model_name, "device": device},
+                    content_scope=bool(row["content_sha256"]),
+                    result_hash=stable_hash({"model": model_name, "vector_sha256": stable_hash(packed.hex())}),
+                )
+                connection.execute(
+                    """
+                    INSERT OR IGNORE INTO vector_artifacts(
+                        vector_id, artifact_id, dims, dtype, normalization, vector_blob, created_at
+                    ) VALUES(?, ?, ?, 'float32', 'l2', ?, ?)
+                    """,
+                    (str(uuid.uuid4()), artifact_id, dimensions, packed, utc_now()),
+                )
+            embedded_count += 1
+        batch_rows, batch_texts, batch_bytes = [], [], 0
+
+    for row in _selected_rows(ledger, selection_id=selection_id, root_id=root_id, limit=limit):
+        text = _text_for_file(ledger, row)
+        size = len(text.encode("utf-8"))
+        if batch_rows and (len(batch_rows) >= 32 or batch_bytes + size > 2_000_000):
+            flush()
+        batch_rows.append(row)
+        batch_texts.append(text)
+        batch_bytes += size
+    flush()
+    return {"embedded_count": embedded_count, "model": model_name, "device": device, "dimensions": dimensions}
 
 
 def semantic_search(
@@ -113,22 +142,29 @@ def semantic_search(
     query_vector = [float(value) for value in model.encode([query], normalize_embeddings=True)[0]]
     params: list[Any] = [model_name]
     sql = """
-        SELECT v.*, f.relative_path, f.byte_size, f.mime_type, r.path AS root_path
-        FROM vectors v JOIN files f ON f.file_id=v.file_id JOIN roots r ON r.root_id=f.root_id
-        WHERE v.kind='text' AND v.provider='sentence-transformers' AND v.model=? AND f.status='active'
+        SELECT v.*, a.file_id, f.relative_path, f.byte_size, f.mime_type, r.path AS root_path
+        FROM vector_artifacts v JOIN artifacts a ON a.artifact_id=v.artifact_id
+        JOIN files f ON f.file_id=a.file_id JOIN roots r ON r.root_id=f.root_id
+        WHERE a.kind='embedding.text' AND a.provider='sentence-transformers'
+          AND a.model=? AND a.status='completed' AND f.status='active'
     """
     if root_id:
         sql += " AND f.root_id=?"
         params.append(root_id)
-    scored: list[tuple[float, Any]] = []
-    for row in ledger.connection.execute(sql, params).fetchall():
+    result_limit = max(1, min(limit, 200))
+    scored: list[tuple[float, str, dict[str, Any]]] = []
+    for row in ledger.connection.execute(sql, params):
         vector = array("f")
         vector.frombytes(row["vector_blob"])
         if len(vector) != len(query_vector):
             continue
         score = math.fsum(a * b for a, b in zip(query_vector, vector, strict=True))
-        scored.append((score, row))
-    scored.sort(key=lambda item: item[0], reverse=True)
+        entry = (score, row["artifact_id"], dict(row))
+        if len(scored) < result_limit:
+            heapq.heappush(scored, entry)
+        elif entry[:2] > scored[0][:2]:
+            heapq.heapreplace(scored, entry)
+    scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
     items = [
         {
             "file_id": row["file_id"],
@@ -137,7 +173,7 @@ def semantic_search(
             "score": score,
             "why": f"text embedding similarity via {model_name}",
         }
-        for score, row in scored[: max(1, min(limit, 200))]
+        for score, _, row in scored
     ]
     return {"query": query, "model": model_name, "device": device, "count": len(items), "items": items}
 
@@ -282,4 +318,3 @@ def run_sensitive_media_pipeline(
         "counts": counts,
         "ambiguous_selection": ambiguous_selection,
     }
-

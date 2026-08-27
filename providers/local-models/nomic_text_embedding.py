@@ -45,7 +45,7 @@ def main() -> None:
         vector = vector / norm
     json.dump(
         {
-            "status": "completed", "confidence": 1.0, "model": args.model,
+            "schema_version": 1, "status": "completed", "confidence": 1.0, "model": args.model,
             "version": args.revision,
             "payload": {
                 "embedding": [float(value) for value in vector], "dtype": "float32",

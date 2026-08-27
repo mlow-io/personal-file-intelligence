@@ -12,6 +12,11 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Added paged hashing, pre/post-read identity validation, idempotent hash reuse, bounded audit rehashing, and stale-input rejection.
 - Added schema v10 durable pipeline runs, fixed stage records, append-only attempt history, stable child handles, and the resumable `pfi index` / `pfi run-show` surface.
 - Added the complete baseline sequence for catalog, SHA-256, deterministic media fingerprints, exact/near relationships, and compact summary, with unchanged-work reuse and explicit media/comparison refusal ceilings.
+- Added schema v11–v14 immutable workflow/provider releases, content-level evidence identity, append-only artifact generations, SQLite immutability triggers, and migration of legacy vectors into artifact-bound vector records.
+- Added repository-owned JSON Schemas and a shared valid/invalid fixture corpus for provider, workflow, evaluation, review, query, organization, and RunSpec boundaries.
+- Added atomic provider completion, stale-input revalidation, duplicate-byte evidence reuse, resource profiles/admission, image/PDF/text expansion limits, and bounded-memory vector top-k search metrics.
+- Added a supervised framed-JSONL persistent worker with ready/heartbeat/result/shutdown frames and a no-download fixture provider.
+- Added durable multi-root `runspec-run` baseline/workflow orchestration and cursor/byte-bounded `summary` views for jobs, selections, evidence coverage, and duplicate groups.
 
 ### Changed
 
@@ -22,6 +27,7 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Consolidated overlapping phase and implementation ledgers into one active release-candidate plan and one concise status document; Git and the changelog remain the detailed historical record.
 - Replaced whole-run seen-file lists with generation-based disappearance reconciliation; only a complete traversal may mark unseen occurrences missing.
 - Promoted Pillow and NumPy to core dependencies because deterministic thumbnails and perceptual hashes are part of baseline indexing rather than optional model enrichment.
+- Replaced the legacy mutable vector read/write path with immutable artifact-bound vectors and made portable ledger export streaming and vector-payload-free.
 
 ## 0.2.0 - 2026-08-25
 

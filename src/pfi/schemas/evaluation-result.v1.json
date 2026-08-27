@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pfi.local/schemas/evaluation-result.v1.json",
+  "title": "PFI Evaluation Result v1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schema_version", "eval_run_id", "eval_item_id", "state"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "eval_run_id": {"type": "string", "minLength": 1},
+    "eval_item_id": {"type": "string", "minLength": 1},
+    "state": {"enum": ["completed", "failed"]},
+    "prediction": {"type": ["object", "null"]},
+    "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "latency_ms": {"type": ["number", "null"], "minimum": 0},
+    "peak_memory_bytes": {"type": ["integer", "null"], "minimum": 0},
+    "input_tokens": {"type": ["integer", "null"], "minimum": 0},
+    "output_tokens": {"type": ["integer", "null"], "minimum": 0},
+    "api_cost_usd": {"type": ["number", "null"], "minimum": 0},
+    "bytes_uploaded": {"type": ["integer", "null"], "minimum": 0},
+    "privacy": {"type": "object"},
+    "error": {"type": ["string", "null"]}
+  }
+}

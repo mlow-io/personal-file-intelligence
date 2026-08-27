@@ -48,7 +48,7 @@ def main() -> None:
     values = vector.detach().to("cpu", dtype=torch.float32).tolist()
     json.dump(
         {
-            "status": "completed", "confidence": 1.0, "model": args.model,
+            "schema_version": 1, "status": "completed", "confidence": 1.0, "model": args.model,
             "version": args.revision,
             "payload": {
                 "embedding": values, "dtype": "float32", "normalization": "l2",

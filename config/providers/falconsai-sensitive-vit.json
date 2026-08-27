@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "provider_id": "falconsai-sensitive-vit",
   "display_name": "Falconsai NSFW ViT (local lazy download candidate)",
   "adapter": "command-json",
@@ -9,5 +10,10 @@
     "timeout_seconds": 600,
     "download_policy": "lazy",
     "image_processor": "slow-pinned-for-reproducibility"
+  },
+  "resources": {
+    "resource_class": "local_model", "supports_batch": false, "max_batch_items": 1,
+    "max_batch_input_bytes": 67108864, "estimated_model_bytes": 500000000,
+    "estimated_peak_item_bytes": 268435456, "exclusive_resources": ["gpu-heavy"], "privacy": "local"
   }
 }

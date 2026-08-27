@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "provider_id": "siglip2-base-224",
   "display_name": "SigLIP2 Base 224 visual embedding (local lazy download)",
   "adapter": "command-json",
@@ -8,5 +9,10 @@
     "repository_relative": true,
     "timeout_seconds": 600,
     "download_policy": "lazy"
+  },
+  "resources": {
+    "resource_class": "local_model", "supports_batch": false, "max_batch_items": 1,
+    "max_batch_input_bytes": 67108864, "estimated_model_bytes": 1600000000,
+    "estimated_peak_item_bytes": 536870912, "exclusive_resources": ["gpu-heavy"], "privacy": "local"
   }
 }

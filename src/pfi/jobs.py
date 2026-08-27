@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import uuid
 from array import array
@@ -9,16 +10,19 @@ from pathlib import Path
 from typing import Any
 
 from .db import Ledger
-from .evidence import extract_text, put_artifact
+from .contracts import validate_contract
+from .evidence import extract_text, put_artifact, reuse_content_evidence
 from .knowledge import evidence_coverage
 from .media import process_media
+from .resources import ResourceAdmissionError, admit, normalize_resources
 from .sensitive import consensus_result
 from .util import canonical_json, stable_hash, utc_now
+from .worker import PersistentJSONLWorker
 
 
 VALID_ADAPTERS = {
     "builtin-text", "builtin-media", "builtin-sensitive-consensus",
-    "command-json", "external-agent",
+    "command-json", "external-agent", "persistent-jsonl",
 }
 TERMINAL_ITEM_STATES = {"completed", "failed", "cancelled"}
 
@@ -30,7 +34,7 @@ def _load_json(source: str | Path | dict[str, Any]) -> dict[str, Any]:
 
 
 def register_provider(ledger: Ledger, source: str | Path | dict[str, Any]) -> dict[str, Any]:
-    spec = _load_json(source)
+    spec = dict(validate_contract("provider-manifest", _load_json(source)))
     provider_id = str(spec["provider_id"]).strip()
     adapter = str(spec["adapter"]).strip()
     capabilities = spec.get("capabilities")
@@ -39,31 +43,62 @@ def register_provider(ledger: Ledger, source: str | Path | dict[str, Any]) -> di
         raise ValueError(f"provider adapter must be one of {sorted(VALID_ADAPTERS)}")
     if not isinstance(capabilities, list) or not capabilities:
         raise ValueError("provider capabilities must be a non-empty list")
-    if adapter == "command-json":
+    if adapter in {"command-json", "persistent-jsonl"}:
         command = config.get("command")
         if not isinstance(command, list) or not command or not all(isinstance(value, str) for value in command):
-            raise ValueError("command-json provider config requires a non-empty command string list")
+            raise ValueError(f"{adapter} provider config requires a non-empty command string list")
+    spec["resources"] = normalize_resources(adapter, spec.get("resources"))
     now = utc_now()
-    ledger.connection.execute(
-        """
-        INSERT INTO providers(
-            provider_id, display_name, adapter, capabilities_json, config_json,
-            config_hash, enabled, created_at, updated_at
-        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(provider_id) DO UPDATE SET
-            display_name=excluded.display_name, adapter=excluded.adapter,
-            capabilities_json=excluded.capabilities_json, config_json=excluded.config_json,
-            config_hash=excluded.config_hash, enabled=excluded.enabled,
-            updated_at=excluded.updated_at
-        """,
-        (
-            provider_id, spec.get("display_name", provider_id), adapter,
-            canonical_json(capabilities), canonical_json(config), stable_hash(config),
-            int(spec.get("enabled", True)), now, now,
-        ),
-    )
-    ledger.connection.commit()
-    return {"provider_id": provider_id, "adapter": adapter, "capabilities": capabilities}
+    manifest_hash = stable_hash(spec)
+    release = ledger.connection.execute(
+        "SELECT * FROM provider_releases WHERE manifest_hash=?", (manifest_hash,)
+    ).fetchone()
+    provider_release_id = release["provider_release_id"] if release else str(uuid.uuid4())
+    with ledger.transaction() as connection:
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO provider_releases(
+                provider_release_id, provider_id, adapter, capabilities_json, config_json,
+                config_hash, manifest_json, manifest_hash, created_at
+            ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                provider_release_id,
+                provider_id,
+                adapter,
+                canonical_json(capabilities),
+                canonical_json(config),
+                stable_hash(config),
+                canonical_json(spec),
+                manifest_hash,
+                now,
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO providers(
+                provider_id, display_name, adapter, capabilities_json, config_json,
+                config_hash, enabled, created_at, updated_at, current_release_id
+            ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(provider_id) DO UPDATE SET
+                display_name=excluded.display_name, adapter=excluded.adapter,
+                capabilities_json=excluded.capabilities_json, config_json=excluded.config_json,
+                config_hash=excluded.config_hash, enabled=excluded.enabled,
+                updated_at=excluded.updated_at, current_release_id=excluded.current_release_id
+            """,
+            (
+                provider_id, spec.get("display_name", provider_id), adapter,
+                canonical_json(capabilities), canonical_json(config), stable_hash(config),
+                int(spec.get("enabled", True)), now, now, provider_release_id,
+            ),
+        )
+    return {
+        "provider_id": provider_id,
+        "provider_release_id": provider_release_id,
+        "manifest_hash": manifest_hash,
+        "adapter": adapter,
+        "capabilities": capabilities,
+    }
 
 
 def list_providers(ledger: Ledger) -> dict[str, Any]:
@@ -193,23 +228,35 @@ def create_evidence_job(
         selection_id=selection_id, root_id=root_id,
     )
     policy_row = _policy_row(ledger, policy)
+    if not coverage.get("workflow_release_id"):
+        raise ValueError(
+            f"workflow {coverage['workflow']}@{coverage['version']} must be registered as an immutable release"
+        )
     definition = json.loads(policy_row["definition_json"])
     prepared: list[tuple[dict[str, Any], list[dict[str, Any]]]] = []
     for need in coverage["needs"]:
         tiers = _matching_tiers(definition, need["kind"], need.get("provider"))
         if not tiers:
             raise ValueError(f"policy has no tier for evidence kind {need['kind']}")
+        resolved_tiers: list[dict[str, Any]] = []
         for tier in tiers:
             provider = ledger.connection.execute(
-                "SELECT enabled, capabilities_json FROM providers WHERE provider_id=?", (tier["provider"],)
+                """
+                SELECT enabled, capabilities_json, current_release_id
+                FROM providers WHERE provider_id=?
+                """,
+                (tier["provider"],),
             ).fetchone()
-            if provider is None or not provider["enabled"]:
+            if provider is None or not provider["enabled"] or not provider["current_release_id"]:
                 raise ValueError(f"policy references missing or disabled provider: {tier['provider']}")
             capabilities = json.loads(provider["capabilities_json"])
             supported = {capability.get("kind") for capability in capabilities}
             if need["kind"] not in supported and "*" not in supported:
                 raise ValueError(f"provider {tier['provider']} does not advertise {need['kind']}")
-        prepared.append((need, tiers))
+            resolved_tiers.append(
+                {**tier, "provider_release_id": provider["current_release_id"]}
+            )
+        prepared.append((need, resolved_tiers))
     job_id = job_id or str(uuid.uuid4())
     if ledger.connection.execute(
         "SELECT 1 FROM jobs WHERE job_id=?", (job_id,)
@@ -219,6 +266,7 @@ def create_evidence_job(
     request = {
         "workflow": workflow,
         "workflow_version": coverage["version"],
+        "workflow_release_id": coverage["workflow_release_id"],
         "selection_id": selection_id,
         "root_id": root_id,
         "policy": f"{policy_row['name']}@{policy_row['version']}",
@@ -230,11 +278,21 @@ def create_evidence_job(
             INSERT INTO jobs(
                 job_id, kind, provider, model, state, request_json, total_items,
                 completed_items, failed_items, created_at, workflow, workflow_version,
-                policy_id, completed_at
-            ) VALUES(?, 'evidence-enrichment', 'escalation-policy', NULL, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?)
+                policy_id, completed_at, workflow_release_id
+            ) VALUES(?, 'evidence-enrichment', 'escalation-policy', NULL, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?)
             """,
-            (job_id, initial_state, canonical_json(request), len(prepared), now, workflow,
-             coverage["version"], policy_row["policy_id"], now if not prepared else None),
+            (
+                job_id,
+                initial_state,
+                canonical_json(request),
+                len(prepared),
+                now,
+                workflow,
+                coverage["version"],
+                policy_row["policy_id"],
+                now if not prepared else None,
+                coverage["workflow_release_id"],
+            ),
         )
         for need, tiers in prepared:
             first = tiers[0]
@@ -244,12 +302,13 @@ def create_evidence_job(
                 """
                 INSERT INTO job_items(
                     item_id, job_id, file_id, kind, state, tier_index, provider_id,
-                    max_attempts, requirement_json, created_at, updated_at
-                ) VALUES(?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+                    max_attempts, requirement_json, created_at, updated_at,
+                    provider_release_id
+                ) VALUES(?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)
                 """,
                 (str(uuid.uuid4()), job_id, need["file_id"], need["kind"], item_state,
                  first["provider"], int(first.get("max_attempts", 1)),
-                 canonical_json(requirement), now, now),
+                 canonical_json(requirement), now, now, first["provider_release_id"]),
             )
     return {"job_id": job_id, "state": initial_state, "item_count": len(prepared), "coverage": coverage}
 
@@ -277,8 +336,41 @@ def recover_expired_leases(ledger: Ledger, job_id: str | None = None) -> int:
 
 def _claim_item(ledger: Ledger, job_id: str, worker_id: str, lease_seconds: int) -> dict[str, Any] | None:
     recover_expired_leases(ledger, job_id)
+    reusable = ledger.connection.execute(
+        """
+        SELECT * FROM job_items
+        WHERE job_id=? AND state IN ('pending', 'blocked_dependency')
+        ORDER BY created_at, item_id LIMIT 128
+        """,
+        (job_id,),
+    ).fetchall()
+    for candidate in reusable:
+        requirement = json.loads(candidate["requirement_json"])
+        if requirement.get("config", {}).get("evidence_scope") != "content":
+            continue
+        with ledger.transaction() as connection:
+            artifact_id = reuse_content_evidence(
+                ledger,
+                file_id=candidate["file_id"],
+                kind=candidate["kind"],
+                provider=candidate["provider_id"],
+                provider_release_id=candidate["provider_release_id"],
+            )
+            if artifact_id is not None:
+                now = utc_now()
+                connection.execute(
+                    """
+                    UPDATE job_items SET state='completed', artifact_id=?, completed_at=?,
+                        updated_at=?, lease_owner=NULL, lease_expires_at=NULL
+                    WHERE item_id=? AND state IN ('pending', 'blocked_dependency')
+                    """,
+                    (artifact_id, now, now, candidate["item_id"]),
+                )
     blocked = ledger.connection.execute(
-        "SELECT item_id, file_id, requirement_json FROM job_items WHERE job_id=? AND state='blocked_dependency'",
+        """
+        SELECT item_id, file_id, requirement_json FROM job_items
+        WHERE job_id=? AND state='blocked_dependency' ORDER BY created_at, item_id LIMIT 128
+        """,
         (job_id,),
     ).fetchall()
     for item in blocked:
@@ -313,11 +405,20 @@ def _claim_item(ledger: Ledger, job_id: str, worker_id: str, lease_seconds: int)
             """
             INSERT INTO job_attempts(
                 attempt_id, item_id, attempt_number, tier_index, provider_id,
-                worker_id, state, request_json, started_at
-            ) VALUES(?, ?, ?, ?, ?, ?, 'running', ?, ?)
+                worker_id, state, request_json, started_at, provider_release_id
+            ) VALUES(?, ?, ?, ?, ?, ?, 'running', ?, ?, ?)
             """,
-            (attempt_id, row["item_id"], attempt_number, row["tier_index"], row["provider_id"],
-             worker_id, canonical_json(request), utc_now()),
+            (
+                attempt_id,
+                row["item_id"],
+                attempt_number,
+                row["tier_index"],
+                row["provider_id"],
+                worker_id,
+                canonical_json(request),
+                utc_now(),
+                row["provider_release_id"],
+            ),
         )
         result = dict(row)
         result.update({"attempt_id": attempt_id, "attempt_number": attempt_number})
@@ -348,66 +449,166 @@ def _file_request(ledger: Ledger, item: dict[str, Any]) -> dict[str, Any]:
                 "version": artifact["version"], "payload": json.loads(artifact["payload_json"]),
             }
         )
+    path = Path(row["root_path"]) / row["relative_path"]
+    stat = path.stat()
+    input_identity = {
+        "device": stat.st_dev,
+        "inode": stat.st_ino,
+        "byte_size": stat.st_size,
+        "mtime_ns": stat.st_mtime_ns,
+        "content_sha256": row["content_sha256"],
+    }
+    catalog_identity = {
+        "device": row["device"],
+        "inode": row["inode"],
+        "byte_size": row["byte_size"],
+        "mtime_ns": row["mtime_ns"],
+        "content_sha256": row["content_sha256"],
+    }
+    if input_identity != catalog_identity:
+        raise ValueError(f"stale catalog identity for file {row['file_id']}; rescan before enrichment")
     return {
+        "schema_version": 1,
+        "request_id": item["item_id"],
         "job_item_id": item["item_id"],
         "file_id": row["file_id"],
-        "absolute_path": str(Path(row["root_path"]) / row["relative_path"]),
+        "absolute_path": str(path),
         "relative_path": row["relative_path"],
         "mime_type": row["mime_type"],
         "byte_size": row["byte_size"],
         "content_sha256": row["content_sha256"],
+        "input_identity": input_identity,
         "kind": item["kind"],
         "requirement": requirement,
         "evidence_inputs": evidence_inputs,
     }
 
 
-def _execute_provider(ledger: Ledger, item: dict[str, Any]) -> dict[str, Any]:
+def _execute_provider(
+    ledger: Ledger,
+    item: dict[str, Any],
+    *,
+    resource_profile: str = "balanced",
+    resource_limits: dict[str, int] | None = None,
+    worker_runtimes: dict[str, PersistentJSONLWorker] | None = None,
+) -> dict[str, Any]:
     request = _file_request(ledger, item)
-    return execute_provider_request(ledger, item["provider_id"], request)
+    item["input_identity"] = request["input_identity"]
+    item["provider_request"] = request
+    return execute_provider_request(
+        ledger,
+        item["provider_id"],
+        request,
+        provider_release_id=item.get("provider_release_id"),
+        resource_profile=resource_profile,
+        resource_limits=resource_limits,
+        worker_runtimes=worker_runtimes,
+    )
 
 
 def execute_provider_request(
-    ledger: Ledger, provider_id: str, request: dict[str, Any]
+    ledger: Ledger,
+    provider_id: str,
+    request: dict[str, Any],
+    *,
+    provider_release_id: str | None = None,
+    resource_profile: str = "balanced",
+    resource_limits: dict[str, int] | None = None,
+    worker_runtimes: dict[str, PersistentJSONLWorker] | None = None,
 ) -> dict[str, Any]:
     """Execute one provider without granting it access to the ledger.
 
     Evaluation and enrichment share this adapter boundary. Providers receive only
     the explicit JSON request assembled by their caller.
     """
+    validate_contract("provider-request", request)
+    enabled = ledger.connection.execute(
+        "SELECT enabled, current_release_id FROM providers WHERE provider_id=?", (provider_id,)
+    ).fetchone()
+    if enabled is None or not enabled["enabled"]:
+        raise ValueError(f"provider unavailable: {provider_id}")
+    release_id = provider_release_id or enabled["current_release_id"]
     provider = ledger.connection.execute(
-        "SELECT * FROM providers WHERE provider_id=? AND enabled=1", (provider_id,)
+        """
+        SELECT * FROM provider_releases
+        WHERE provider_release_id=? AND provider_id=?
+        """,
+        (release_id, provider_id),
     ).fetchone()
     if provider is None:
-        raise ValueError(f"provider unavailable: {provider_id}")
+        raise ValueError(f"provider release unavailable: {provider_id}@{release_id}")
+    supported = {value.get("kind") for value in json.loads(provider["capabilities_json"])}
+    if request["kind"] not in supported and "*" not in supported:
+        raise ValueError(f"provider release {provider_id}@{release_id} does not advertise {request['kind']}")
     config = json.loads(provider["config_json"])
+    manifest = json.loads(provider["manifest_json"])
+    admission = admit(
+        normalize_resources(provider["adapter"], manifest.get("resources")),
+        input_bytes=int(request.get("byte_size") or 0),
+        profile=resource_profile,
+        limits=resource_limits,
+    )
     if provider["adapter"] == "external-agent":
         return {"awaiting_external": True, "request": request}
+    if provider["adapter"] == "persistent-jsonl":
+        resources = normalize_resources(provider["adapter"], manifest.get("resources"))
+        owns_runtime = worker_runtimes is None
+        runtimes = worker_runtimes if worker_runtimes is not None else {}
+        runtime = runtimes.get(release_id)
+        if runtime is None:
+            runtime = PersistentJSONLWorker(
+                list(config["command"]),
+                timeout_seconds=int(config.get("timeout_seconds", 120)),
+                repository_relative=bool(config.get("repository_relative", False)),
+            )
+            runtimes[release_id] = runtime
+        try:
+            result = runtime.execute(
+                [request],
+                max_batch_items=resources["max_batch_items"],
+                max_batch_bytes=resources["max_batch_input_bytes"],
+            )[0]
+        finally:
+            if owns_runtime:
+                runtime.close()
+        measurements = dict(result.get("measurements", {}))
+        measurements["resource_admission"] = admission
+        result["measurements"] = measurements
+        return validate_contract("provider-result", result)
     if provider["adapter"] == "builtin-text":
-        text, extractor = extract_text(Path(request["absolute_path"]))
-        return {
-            "status": "completed", "confidence": 1.0, "model": "native", "version": "1",
+        text, extractor = extract_text(
+            Path(request["absolute_path"]),
+            max_bytes=int(config.get("max_extracted_bytes", 2_000_000)),
+            max_pdf_pages=int(config.get("max_pdf_pages", 100)),
+        )
+        result = {
+            "schema_version": 1, "status": "completed", "confidence": 1.0,
+            "model": "native", "version": "1",
             "payload": {"text": text, "character_count": len(text), "extractor": extractor},
         }
-    if provider["adapter"] == "builtin-media":
-        return process_media(
+    elif provider["adapter"] == "builtin-media":
+        result = process_media(
             Path(request["absolute_path"]), str(request["kind"]),
             ledger.path.parent / "derived", request.get("content_sha256"),
+            max_pixels=int(config.get("max_image_pixels", 40_000_000)),
         )
-    if provider["adapter"] == "builtin-sensitive-consensus":
-        return consensus_result(request)
-    command = list(config["command"])
-    if config.get("repository_relative"):
-        executable = Path(__file__).resolve().parents[2] / command[0]
-        command[0] = str(executable)
-    completed = subprocess.run(
-        command, input=canonical_json(request), text=True, capture_output=True,
-        timeout=int(config.get("timeout_seconds", 120)), check=True,
-    )
-    result = json.loads(completed.stdout)
-    if not isinstance(result.get("payload"), dict):
-        raise ValueError("command-json provider must return an object with payload")
-    return result
+    elif provider["adapter"] == "builtin-sensitive-consensus":
+        result = consensus_result(request)
+    else:
+        command = list(config["command"])
+        if config.get("repository_relative"):
+            executable = Path(__file__).resolve().parents[2] / command[0]
+            command[0] = str(executable)
+        completed = subprocess.run(
+            command, input=canonical_json(request), text=True, capture_output=True,
+            timeout=int(config.get("timeout_seconds", 120)), check=True,
+        )
+        result = json.loads(completed.stdout)
+    validated = validate_contract("provider-result", result)
+    measurements = dict(validated.get("measurements", {}))
+    measurements["resource_admission"] = admission
+    validated["measurements"] = measurements
+    return validate_contract("provider-result", validated)
 
 
 def _tier_for_item(item: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -416,19 +617,58 @@ def _tier_for_item(item: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     return tiers[item["tier_index"]], tiers
 
 
+def _completion_checkpoint(_name: str) -> None:
+    """Test seam used to prove that partial completion writes roll back."""
+
+
+def _assert_input_identity(ledger: Ledger, item: dict[str, Any]) -> None:
+    expected = item.get("input_identity")
+    request = item.get("provider_request")
+    if not expected or not request:
+        raise ValueError("provider input identity was not retained for completion")
+    row = ledger.connection.execute(
+        "SELECT device, inode, byte_size, mtime_ns, content_sha256, status FROM files WHERE file_id=?",
+        (item["file_id"],),
+    ).fetchone()
+    if row is None or row["status"] != "active":
+        raise ValueError(f"file is no longer active: {item['file_id']}")
+    catalog = {key: row[key] for key in expected}
+    try:
+        stat = os.stat(request["absolute_path"])
+    except OSError as exc:
+        raise ValueError(f"provider input disappeared before commit: {item['file_id']}") from exc
+    disk = {
+        "device": stat.st_dev,
+        "inode": stat.st_ino,
+        "byte_size": stat.st_size,
+        "mtime_ns": stat.st_mtime_ns,
+        "content_sha256": row["content_sha256"],
+    }
+    if catalog != expected or disk != expected:
+        raise ValueError(f"provider input changed before commit: {item['file_id']}")
+
+
 def _finish_result(ledger: Ledger, item: dict[str, Any], result: dict[str, Any]) -> str:
     tier, tiers = _tier_for_item(item)
-    request = _file_request(ledger, item)
+    request = item.get("provider_request")
+    if request is None:
+        raise ValueError("provider request missing at completion")
     confidence = result.get("confidence")
     minimum = tier.get("minimum_confidence")
     ambiguous = result.get("status") == "ambiguous" or result.get("payload", {}).get("decision") == "ambiguous"
-    accepted = (bool(tier.get("accept_ambiguous")) or not ambiguous) and (
+    accepted = result.get("status") != "failed" and (bool(tier.get("accept_ambiguous")) or not ambiguous) and (
         minimum is None or (confidence is not None and float(confidence) >= float(minimum))
     )
     provider_row = ledger.connection.execute(
-        "SELECT config_json FROM providers WHERE provider_id=?", (item["provider_id"],)
+        "SELECT config_json FROM provider_releases WHERE provider_release_id=? AND provider_id=?",
+        (item["provider_release_id"], item["provider_id"]),
     ).fetchone()
-    provider_config = json.loads(provider_row["config_json"]) if provider_row else {}
+    if provider_row is None:
+        raise ValueError(f"pinned provider release is missing: {item['provider_release_id']}")
+    provider_config = json.loads(provider_row["config_json"])
+    result_hash = stable_hash({
+        key: result.get(key) for key in ("status", "confidence", "model", "version", "payload")
+    })
     payload = dict(result["payload"])
     embedding = payload.pop("embedding", None)
     if embedding is not None:
@@ -441,50 +681,6 @@ def _finish_result(ledger: Ledger, item: dict[str, Any], result: dict[str, Any])
         payload["dimensions"] = len(embedding)
         payload.setdefault("dtype", "float32")
         payload.setdefault("normalization", "l2")
-    artifact_id = put_artifact(
-        ledger, file_id=item["file_id"], kind=item["kind"], provider=item["provider_id"],
-        model=str(result.get("model", item["provider_id"])), version=str(result.get("version", "1")),
-        payload=payload, confidence=confidence, config=provider_config,
-        status=str(result.get("status", "completed")),
-    )
-    if embedding is not None:
-        ledger.connection.execute(
-            """
-            INSERT INTO vector_artifacts(
-                vector_id, artifact_id, dims, dtype, normalization, vector_blob, created_at
-            ) VALUES(?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(artifact_id) DO UPDATE SET dims=excluded.dims, dtype=excluded.dtype,
-                normalization=excluded.normalization, vector_blob=excluded.vector_blob,
-                created_at=excluded.created_at
-            """,
-            (
-                str(uuid.uuid4()), artifact_id, len(embedding), str(payload["dtype"]),
-                str(payload["normalization"]), packed_embedding, utc_now(),
-            ),
-        )
-    for evidence_input in request.get("evidence_inputs", []):
-        role = f"evidence:{evidence_input['kind']}"
-        input_row = ledger.connection.execute(
-            "SELECT input_hash FROM artifacts WHERE artifact_id=?", (evidence_input["artifact_id"],)
-        ).fetchone()
-        ledger.connection.execute(
-            """
-            DELETE FROM artifact_inputs WHERE artifact_id=? AND role=?
-                AND input_artifact_id=? AND input_file_id IS NULL
-            """,
-            (artifact_id, role, evidence_input["artifact_id"]),
-        )
-        ledger.connection.execute(
-            """
-            INSERT INTO artifact_inputs(
-                artifact_id, input_artifact_id, input_file_id, role, input_hash, created_at
-            ) VALUES(?, ?, NULL, ?, ?, ?)
-            """,
-            (
-                artifact_id, evidence_input["artifact_id"], role,
-                input_row["input_hash"], utc_now(),
-            ),
-        )
     now = utc_now()
     if accepted:
         state, next_provider, next_tier = "completed", item["provider_id"], item["tier_index"]
@@ -494,21 +690,74 @@ def _finish_result(ledger: Ledger, item: dict[str, Any], result: dict[str, Any])
         state = "pending"
     else:
         state, next_provider, next_tier = "failed", item["provider_id"], item["tier_index"]
-    ledger.connection.execute(
-        """
-        UPDATE job_items SET state=?, provider_id=?, tier_index=?, artifact_id=?,
-            max_attempts=?, lease_owner=NULL, lease_expires_at=NULL, updated_at=?,
-            completed_at=? WHERE item_id=?
-        """,
-        (state, next_provider, next_tier, artifact_id,
-         int(tiers[next_tier].get("max_attempts", 1)), now,
-         now if state in TERMINAL_ITEM_STATES else None, item["item_id"]),
-    )
-    ledger.connection.execute(
-        "UPDATE job_attempts SET state=?, result_json=?, completed_at=? WHERE attempt_id=?",
-        ("completed" if accepted else "escalated", canonical_json(result), now, item["attempt_id"]),
-    )
-    ledger.connection.commit()
+    next_release = tiers[next_tier]["provider_release_id"]
+    requirement = json.loads(item["requirement_json"])
+    content_scope = requirement.get("config", {}).get("evidence_scope") == "content"
+    _assert_input_identity(ledger, item)
+    with ledger.transaction() as connection:
+        artifact_id = put_artifact(
+            ledger, file_id=item["file_id"], kind=item["kind"], provider=item["provider_id"],
+            model=str(result.get("model", item["provider_id"])), version=str(result.get("version", "1")),
+            payload=payload, confidence=confidence, config=provider_config,
+            status=str(result.get("status", "completed")),
+            provider_release_id=item["provider_release_id"], content_scope=content_scope,
+            result_hash=result_hash,
+        )
+        _completion_checkpoint("artifact")
+        if embedding is not None:
+            connection.execute(
+                """
+                INSERT INTO vector_artifacts(
+                    vector_id, artifact_id, dims, dtype, normalization, vector_blob, created_at
+                ) VALUES(?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(artifact_id) DO NOTHING
+                """,
+                (
+                    str(uuid.uuid4()), artifact_id, len(embedding), str(payload["dtype"]),
+                    str(payload["normalization"]), packed_embedding, now,
+                ),
+            )
+        _completion_checkpoint("vector")
+        for evidence_input in request.get("evidence_inputs", []):
+            role = f"evidence:{evidence_input['kind']}"
+            input_row = connection.execute(
+                "SELECT input_hash FROM artifacts WHERE artifact_id=?", (evidence_input["artifact_id"],)
+            ).fetchone()
+            if input_row is None:
+                raise ValueError(f"input artifact disappeared: {evidence_input['artifact_id']}")
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO artifact_inputs(
+                    artifact_id, input_artifact_id, input_file_id, role, input_hash, created_at
+                ) VALUES(?, ?, NULL, ?, ?, ?)
+                """,
+                (artifact_id, evidence_input["artifact_id"], role, input_row["input_hash"], now),
+            )
+        _completion_checkpoint("provenance")
+        connection.execute(
+            """
+            UPDATE job_items SET state=?, provider_id=?, tier_index=?, artifact_id=?,
+                provider_release_id=?, max_attempts=?, lease_owner=NULL, lease_expires_at=NULL,
+                updated_at=?, completed_at=? WHERE item_id=?
+            """,
+            (
+                state, next_provider, next_tier, artifact_id, next_release,
+                int(tiers[next_tier].get("max_attempts", 1)), now,
+                now if state in TERMINAL_ITEM_STATES else None, item["item_id"],
+            ),
+        )
+        _completion_checkpoint("item")
+        connection.execute(
+            """
+            UPDATE job_attempts SET state=?, result_json=?, measurements_json=?, completed_at=?
+            WHERE attempt_id=?
+            """,
+            (
+                "completed" if accepted else "escalated", canonical_json(result),
+                canonical_json(result.get("measurements", {})), now, item["attempt_id"],
+            ),
+        )
+        _completion_checkpoint("attempt")
     return state
 
 
@@ -522,22 +771,43 @@ def _finish_error(ledger: Ledger, item: dict[str, Any], error: Exception) -> str
         state = "pending"
     else:
         state, next_tier, next_provider = "failed", item["tier_index"], item["provider_id"]
+    next_release = tiers[next_tier]["provider_release_id"]
     now = utc_now()
-    ledger.connection.execute(
-        """
-        UPDATE job_items SET state=?, provider_id=?, tier_index=?, max_attempts=?,
-            lease_owner=NULL, lease_expires_at=NULL, last_error=?, updated_at=?, completed_at=?
-        WHERE item_id=?
-        """,
-        (state, next_provider, next_tier, int(tiers[next_tier].get("max_attempts", 1)),
-         str(error), now, now if state == "failed" else None, item["item_id"]),
-    )
-    ledger.connection.execute(
-        "UPDATE job_attempts SET state='failed', error=?, completed_at=? WHERE attempt_id=?",
-        (str(error), now, item["attempt_id"]),
-    )
-    ledger.connection.commit()
+    with ledger.transaction() as connection:
+        connection.execute(
+            """
+            UPDATE job_items SET state=?, provider_id=?, tier_index=?, max_attempts=?,
+                provider_release_id=?, lease_owner=NULL, lease_expires_at=NULL,
+                last_error=?, updated_at=?, completed_at=?
+            WHERE item_id=?
+            """,
+            (state, next_provider, next_tier, int(tiers[next_tier].get("max_attempts", 1)),
+             next_release, str(error), now, now if state == "failed" else None, item["item_id"]),
+        )
+        connection.execute(
+            "UPDATE job_attempts SET state='failed', error=?, completed_at=? WHERE attempt_id=?",
+            (str(error), now, item["attempt_id"]),
+        )
     return state
+
+
+def _pause_for_resources(ledger: Ledger, item: dict[str, Any], error: Exception) -> None:
+    now = utc_now()
+    with ledger.transaction() as connection:
+        connection.execute(
+            """
+            UPDATE job_items SET state='pending', lease_owner=NULL, lease_expires_at=NULL,
+                last_error=?, updated_at=? WHERE item_id=?
+            """,
+            (str(error), now, item["item_id"]),
+        )
+        connection.execute(
+            """
+            UPDATE job_attempts SET state='paused_resource', error=?, completed_at=?
+            WHERE attempt_id=?
+            """,
+            (str(error), now, item["attempt_id"]),
+        )
 
 
 def _refresh_job(ledger: Ledger, job_id: str) -> dict[str, Any]:
@@ -575,18 +845,25 @@ def _refresh_job(ledger: Ledger, job_id: str) -> dict[str, Any]:
 
 
 def run_job(
-    ledger: Ledger, job_id: str, *, worker_id: str, limit: int | None = None, lease_seconds: int = 300
+    ledger: Ledger, job_id: str, *, worker_id: str, limit: int | None = None,
+    lease_seconds: int = 300, resource_profile: str = "balanced",
+    resource_limits: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     if ledger.connection.execute("SELECT 1 FROM jobs WHERE job_id=?", (job_id,)).fetchone() is None:
         raise ValueError(f"unknown job: {job_id}")
     processed = 0
     external_requests: list[dict[str, Any]] = []
+    resource_pause: dict[str, Any] | None = None
+    worker_runtimes: dict[str, PersistentJSONLWorker] = {}
     while limit is None or processed < limit:
         item = _claim_item(ledger, job_id, worker_id, lease_seconds)
         if item is None:
             break
         try:
-            result = _execute_provider(ledger, item)
+            result = _execute_provider(
+                ledger, item, resource_profile=resource_profile, resource_limits=resource_limits
+                , worker_runtimes=worker_runtimes
+            )
             if result.get("awaiting_external"):
                 now = utc_now()
                 ledger.connection.execute(
@@ -604,11 +881,22 @@ def run_job(
                 external_requests.append(result["request"])
             else:
                 _finish_result(ledger, item, result)
+        except ResourceAdmissionError as exc:
+            if exc.retryable:
+                _pause_for_resources(ledger, item, exc)
+                resource_pause = {"item_id": item["item_id"], "reason": str(exc)}
+                break
+            _finish_error(ledger, item, exc)
         except (OSError, ValueError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
             _finish_error(ledger, item, exc)
         processed += 1
+    for runtime in worker_runtimes.values():
+        runtime.close()
     status = _refresh_job(ledger, job_id)
-    return {**status, "processed": processed, "external_requests": external_requests}
+    return {
+        **status, "processed": processed, "external_requests": external_requests,
+        "resource_pause": resource_pause,
+    }
 
 
 def import_external_results(ledger: Ledger, source: str | Path) -> dict[str, Any]:
@@ -620,18 +908,27 @@ def import_external_results(ledger: Ledger, source: str | Path) -> dict[str, Any
         if not line.strip():
             continue
         try:
-            result = json.loads(line)
+            result = validate_contract("review-result", json.loads(line))
             item = ledger.connection.execute(
                 "SELECT * FROM job_items WHERE item_id=? AND state='awaiting_external'", (result["job_item_id"],)
             ).fetchone()
             if item is None:
                 raise ValueError("job item is not awaiting an external result")
             attempt = ledger.connection.execute(
-                "SELECT attempt_id, attempt_number FROM job_attempts WHERE item_id=? ORDER BY attempt_number DESC LIMIT 1",
+                """
+                SELECT attempt_id, attempt_number, result_json FROM job_attempts
+                WHERE item_id=? ORDER BY attempt_number DESC LIMIT 1
+                """,
                 (item["item_id"],),
             ).fetchone()
             mutable = dict(item)
-            mutable.update({"attempt_id": attempt["attempt_id"], "attempt_number": attempt["attempt_number"]})
+            provider_request = json.loads(attempt["result_json"])
+            mutable.update({
+                "attempt_id": attempt["attempt_id"],
+                "attempt_number": attempt["attempt_number"],
+                "provider_request": provider_request,
+                "input_identity": provider_request.get("input_identity"),
+            })
             _finish_result(ledger, mutable, result)
             imported += 1
             affected_jobs.add(item["job_id"])

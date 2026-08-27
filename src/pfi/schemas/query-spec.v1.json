@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pfi.local/schemas/query-spec.v1.json",
+  "title": "PFI QuerySpec v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "root": {"type": ["string", "null"]},
+    "include_mode": {"enum": ["all", "any"]},
+    "include": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/predicate"}},
+    "exclude": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/predicate"}},
+    "limit": {"type": "integer", "minimum": 1, "maximum": 100000}
+  },
+  "$defs": {
+    "predicate": {
+      "type": "object", "required": ["op"], "additionalProperties": true,
+      "properties": {"op": {"enum": ["extension_in", "mime_prefix", "path_glob", "lexical", "size_between", "modified_between", "evidence", "relationship"]}}
+    }
+  }
+}

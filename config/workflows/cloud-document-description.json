@@ -1,4 +1,5 @@
 {
+  "schema_version": 1,
   "name": "cloud-document-description",
   "version": "1",
   "requirements": [
@@ -8,7 +9,8 @@
       "required": true,
       "applies_to": {"extensions": [".pdf", ".png", ".jpg", ".jpeg", ".heic"]},
       "config": {
-        "prompt": "Describe and classify this document for personal search and organization. Return concise JSON with summary, labels, document_type, dates, and ambiguous_fields. Do not infer sensitive attributes about people."
+        "prompt": "Describe and classify this document for personal search and organization. Return concise JSON with summary, labels, document_type, dates, and ambiguous_fields. Do not infer sensitive attributes about people.",
+        "evidence_scope": "content"
       }
     }
   ]

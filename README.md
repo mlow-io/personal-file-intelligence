@@ -34,12 +34,17 @@ The kit maintains one SQLite ledger containing file identity, content hashes, ex
 - Native Swift Apple Vision structured OCR with a legacy fallback
 - Dependency-aware evidence pipelines and artifact-bound vectors
 - Lazy, revision-pinned Nomic text and SigLIP2 visual/text embedding candidates with vector search
+- Repository-owned JSON Schemas shared by Python, Swift, command, review, evaluation, query, organization, and RunSpec boundaries
+- Immutable provider/workflow releases, atomic append-only evidence completion, and duplicate-byte evidence reuse
+- Interactive/balanced/overnight resource admission with decode, memory, output, and complexity ceilings
+- A supervised persistent JSONL worker protocol and lightweight no-download fixture
+- Bounded multi-root `runspec-run` orchestration plus cursor/byte-bounded `summary` inspection
 
 There is deliberately no raw delete command, overwrite mode, autonomous purge, cross-volume move, whole-Mac scan, or UI.
 
 ## Start on disposable data
 
-The RC1 baseline is usable now on disposable or deliberately bounded roots. Broader personal-folder enrichment still waits for contract and resource hardening. Exercise the current surface with:
+The hardened baseline and generic enrichment runtime are usable now on disposable or deliberately bounded roots. Broader personal-folder use still waits for the RC5 stress and acceptance pass. Exercise the current surface with:
 
 ```sh
 cd ~/personal-file-intelligence
@@ -50,6 +55,7 @@ bin/pfi init
 bin/pfi index /tmp/pfi-demo
 bin/pfi extract-text --root /tmp/pfi-demo
 bin/pfi search receipt --root /tmp/pfi-demo --save-selection
+bin/pfi summary duplicates --root /tmp/pfi-demo
 bin/pfi doctor
 ```
 

@@ -18,7 +18,8 @@ if not text:
 length = float(len(text))
 json.dump(
     {
-        "model": "example-evidence-embedding", "version": "1", "status": "completed",
+        "schema_version": 1, "model": "example-evidence-embedding",
+        "version": "1", "status": "completed",
         "confidence": 1.0,
         "payload": {"embedding": [length / max(length, 1), 0.0, 0.0], "normalization": "l2"},
     },

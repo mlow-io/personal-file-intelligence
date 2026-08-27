@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import math
+import heapq
+import time
 from array import array
 from pathlib import Path
 from typing import Any
@@ -37,7 +39,16 @@ def vector_search(
     release = _release(ledger, release_value)
     response = execute_provider_request(
         ledger, release["provider_id"],
-        {"kind": kind, "text": query, "task": "search_query"},
+        {
+            "schema_version": 1,
+            "request_id": f"vector-query:{release['release_id']}",
+            "kind": kind,
+            "text": query,
+            "task": "search_query",
+            "requirement": {},
+            "evidence_inputs": [],
+        },
+        provider_release_id=release["provider_release_id"],
     )
     embedding = response.get("payload", {}).get("embedding")
     if not isinstance(embedding, list) or not embedding:
@@ -55,15 +66,25 @@ def vector_search(
     if root_id:
         sql += " AND f.root_id=?"
         params.append(root_id)
-    scored = []
-    for row in ledger.connection.execute(sql, params).fetchall():
+    started = time.perf_counter()
+    requested_limit = max(1, min(limit, 200))
+    scored: list[tuple[float, str, dict[str, Any]]] = []
+    candidate_count = 0
+    vector_bytes = 0
+    for row in ledger.connection.execute(sql, params):
+        candidate_count += 1
+        vector_bytes += len(row["vector_blob"])
         candidate = array("f")
         candidate.frombytes(row["vector_blob"])
         if len(candidate) != len(query_vector):
             continue
         score = math.fsum(left * right for left, right in zip(query_vector, candidate, strict=True))
-        scored.append((score, row))
-    scored.sort(key=lambda item: item[0], reverse=True)
+        entry = (score, row["artifact_id"], dict(row))
+        if len(scored) < requested_limit:
+            heapq.heappush(scored, entry)
+        elif entry[:2] > scored[0][:2]:
+            heapq.heapreplace(scored, entry)
+    scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
     items = [
         {
             "file_id": row["file_id"], "artifact_id": row["artifact_id"],
@@ -73,11 +94,18 @@ def vector_search(
             "score": score,
             "why": f"cosine similarity via pinned {release['name']}@{release['version']}",
         }
-        for score, row in scored[: max(1, min(limit, 200))]
+        for score, _, row in scored
     ]
     result: dict[str, Any] = {
         "query": query, "kind": kind, "release_id": release["release_id"],
         "release_hash": release["release_hash"], "count": len(items), "items": items,
+        "scan_metrics": {
+            "strategy": "bounded-linear-top-k",
+            "candidate_count": candidate_count,
+            "dimensions": len(query_vector),
+            "vector_bytes_read": vector_bytes,
+            "latency_ms": (time.perf_counter() - started) * 1000,
+        },
     }
     if save_selection and items:
         result["selection"] = create_selection(

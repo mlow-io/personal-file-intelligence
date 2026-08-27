@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .db import Ledger
+from .contracts import validate_contract
 from .util import canonical_json, stable_hash, utc_now
 from .media import hamming_distance
 
@@ -22,22 +23,78 @@ def _load_json(source: str | Path | dict[str, Any]) -> dict[str, Any]:
 
 
 def register_workflow(ledger: Ledger, source: str | Path | dict[str, Any]) -> dict[str, Any]:
-    spec = _load_json(source)
+    spec = validate_contract("workflow-release", _load_json(source))
     name = str(spec["name"]).strip()
     version = str(spec.get("version", "1")).strip()
     requirements = spec.get("requirements")
     if not name or not isinstance(requirements, list) or not requirements:
         raise ValueError("workflow requires a name and non-empty requirements list")
     seen: set[tuple[str, str | None]] = set()
+    normalized_requirements: list[dict[str, Any]] = []
+    for item in requirements:
+        normalized = {
+            "kind": str(item["kind"]).strip(),
+            "required": bool(item.get("required", True)),
+            "provider": item.get("provider"),
+            "applies_to": item.get("applies_to", {}),
+            "config": item.get("config", {}),
+        }
+        if item.get("max_age_seconds") is not None:
+            normalized["max_age_seconds"] = int(item["max_age_seconds"])
+        if item.get("minimum_confidence") is not None:
+            normalized["minimum_confidence"] = float(item["minimum_confidence"])
+        normalized_requirements.append(normalized)
+    definition = {
+        "schema_version": 1,
+        "name": name,
+        "version": version,
+        "requirements": normalized_requirements,
+    }
+    if spec.get("description"):
+        definition["description"] = str(spec["description"])
+    definition_hash = stable_hash(definition)
+    existing_release = ledger.connection.execute(
+        "SELECT * FROM workflow_releases WHERE name=? AND version=?", (name, version)
+    ).fetchone()
+    if existing_release is not None:
+        if existing_release["definition_hash"] != definition_hash:
+            raise ValueError(
+                f"workflow {name}@{version} already exists with different content"
+            )
+        return {
+            "workflow_release_id": existing_release["workflow_release_id"],
+            "workflow": name,
+            "version": version,
+            "definition_hash": definition_hash,
+            "requirement_count": len(requirements),
+        }
+    workflow_release_id = str(uuid.uuid4())
     now = utc_now()
     with ledger.transaction() as connection:
+        connection.execute(
+            """
+            INSERT INTO workflow_releases(
+                workflow_release_id, name, version, definition_json, definition_hash, created_at
+            ) VALUES(?, ?, ?, ?, ?, ?)
+            """,
+            (
+                workflow_release_id,
+                name,
+                version,
+                canonical_json(definition),
+                definition_hash,
+                now,
+            ),
+        )
+        # A pre-v11 ledger may have mutable rows without a release identity. The
+        # first validated registration adopts them into this immutable release.
         connection.execute(
             "DELETE FROM evidence_requirements WHERE workflow=? AND workflow_version=?",
             (name, version),
         )
-        for item in requirements:
-            kind = str(item["kind"]).strip()
-            provider = item.get("provider")
+        for item in normalized_requirements:
+            kind = item["kind"]
+            provider = item["provider"]
             key = (kind, provider)
             if not kind or key in seen:
                 raise ValueError(f"duplicate or empty requirement: {key}")
@@ -56,27 +113,37 @@ def register_workflow(ledger: Ledger, source: str | Path | dict[str, Any]) -> di
                 INSERT INTO evidence_requirements(
                     requirement_id, workflow, workflow_version, kind, required,
                     max_age_seconds, minimum_confidence, provider, applies_to_json,
-                    config_json, created_at
-                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    config_json, created_at, workflow_release_id
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     requirement_id, name, version, kind, int(item.get("required", True)),
                     int(max_age) if max_age is not None else None,
                     float(minimum) if minimum is not None else None,
                     provider, canonical_json(applies_to), canonical_json(config), now,
+                    workflow_release_id,
                 ),
             )
-    return {"workflow": name, "version": version, "requirement_count": len(requirements)}
+    return {
+        "workflow_release_id": workflow_release_id,
+        "workflow": name,
+        "version": version,
+        "definition_hash": definition_hash,
+        "requirement_count": len(requirements),
+    }
 
 
 def list_workflows(ledger: Ledger) -> dict[str, Any]:
     rows = ledger.connection.execute(
         """
-        SELECT workflow, workflow_version, COUNT(*) AS requirement_count,
-               MAX(created_at) AS registered_at
-        FROM evidence_requirements
-        GROUP BY workflow, workflow_version
-        ORDER BY workflow, workflow_version
+        SELECT wr.workflow_release_id, wr.name AS workflow, wr.version AS workflow_version,
+               wr.definition_hash, wr.created_at AS registered_at,
+               COUNT(er.requirement_id) AS requirement_count
+        FROM workflow_releases wr
+        LEFT JOIN evidence_requirements er
+          ON er.workflow_release_id=wr.workflow_release_id
+        GROUP BY wr.workflow_release_id
+        ORDER BY wr.name, wr.version
         """
     ).fetchall()
     return {"workflows": [dict(row) for row in rows]}
@@ -122,15 +189,22 @@ def evidence_coverage(
     workflow_version: str | None = None,
     selection_id: str | None = None,
     root_id: str | None = None,
+    include_files: bool = True,
+    need_limit: int | None = None,
+    need_after: str | None = None,
 ) -> dict[str, Any]:
     if workflow_version is None:
         row = ledger.connection.execute(
-            "SELECT workflow_version FROM evidence_requirements WHERE workflow=? ORDER BY created_at DESC LIMIT 1",
+            "SELECT version AS workflow_version FROM workflow_releases WHERE name=? ORDER BY created_at DESC LIMIT 1",
             (workflow,),
         ).fetchone()
         if row is None:
             raise ValueError(f"unknown workflow: {workflow}")
         workflow_version = row["workflow_version"]
+    release = ledger.connection.execute(
+        "SELECT * FROM workflow_releases WHERE name=? AND version=?",
+        (workflow, workflow_version),
+    ).fetchone()
     requirements = ledger.connection.execute(
         "SELECT * FROM evidence_requirements WHERE workflow=? AND workflow_version=? ORDER BY kind, provider",
         (workflow, workflow_version),
@@ -151,13 +225,17 @@ def evidence_coverage(
             sql += " AND root_id=?"
             params.append(root_id)
         sql += " ORDER BY relative_path"
-    files = ledger.connection.execute(sql, params).fetchall()
+    files = ledger.connection.execute(sql, params)
 
     needs: list[dict[str, Any]] = []
+    need_count = 0
+    paged_need_count = 0
+    file_count = 0
     ready_files = 0
     state_counts: dict[str, int] = {}
     file_results: list[dict[str, Any]] = []
     for file_row in files:
+        file_count += 1
         checks: list[dict[str, Any]] = []
         file_ready = True
         for requirement in requirements:
@@ -211,29 +289,45 @@ def evidence_coverage(
             state_counts[state] = state_counts.get(state, 0) + 1
             if requirement["required"] and state not in {"ready", "corrected", "inapplicable"}:
                 file_ready = False
-                needs.append({
-                    "file_id": file_row["file_id"],
-                    "relative_path": file_row["relative_path"],
-                    **check,
-                    "config": json.loads(requirement["config_json"]),
-                })
+                need_count += 1
+                need_cursor_key = (
+                    file_row["relative_path"] + "\0" + requirement["kind"] + "\0" + (requirement["provider"] or "")
+                )
+                if need_after is None or need_cursor_key > need_after:
+                    paged_need_count += 1
+                if (need_after is None or need_cursor_key > need_after) and (
+                    need_limit is None or len(needs) < need_limit
+                ):
+                    need_item = {
+                        "file_id": file_row["file_id"],
+                        "relative_path": file_row["relative_path"],
+                        **check,
+                        "config": json.loads(requirement["config_json"]),
+                    }
+                    if need_limit is not None or need_after is not None:
+                        need_item["cursor_key"] = need_cursor_key
+                    needs.append(need_item)
         if file_ready:
             ready_files += 1
-        file_results.append({
-            "file_id": file_row["file_id"],
-            "relative_path": file_row["relative_path"],
-            "ready": file_ready,
-            "requirements": checks,
-        })
+        if include_files:
+            file_results.append({
+                "file_id": file_row["file_id"],
+                "relative_path": file_row["relative_path"],
+                "ready": file_ready,
+                "requirements": checks,
+            })
     return {
         "workflow": workflow,
         "version": workflow_version,
+        "workflow_release_id": release["workflow_release_id"] if release else None,
         "selection_id": selection_id,
-        "file_count": len(files),
+        "file_count": file_count,
         "ready_file_count": ready_files,
-        "ready": ready_files == len(files),
+        "ready": ready_files == file_count,
         "state_counts": state_counts,
         "needs": needs,
+        "need_count": need_count,
+        "needs_truncated": paged_need_count > len(needs),
         "files": file_results,
     }
 
@@ -527,15 +621,7 @@ def link_artifact_input(
     with ledger.transaction() as connection:
         connection.execute(
             """
-            DELETE FROM artifact_inputs
-            WHERE artifact_id=? AND role=?
-              AND input_artifact_id IS ? AND input_file_id IS ?
-            """,
-            (artifact_id, role, input_artifact_id, input_file_id),
-        )
-        connection.execute(
-            """
-            INSERT INTO artifact_inputs(
+            INSERT OR IGNORE INTO artifact_inputs(
                 artifact_id, input_artifact_id, input_file_id, role, input_hash, created_at
             ) VALUES(?, ?, ?, ?, ?, ?)
             """,

@@ -61,6 +61,7 @@ from .plans import (
     undo_transaction,
 )
 from .pipeline import baseline_index, pipeline_run_details
+from .runs import run_spec
 from .scanner import (
     HYDRATION_POLICIES,
     exact_duplicate_groups,
@@ -73,6 +74,7 @@ from .search import create_selection, resolve_root_id, search_files, selection_d
 from .util import canonical_json
 from .util import utc_now
 from .vectors import vector_search
+from .summaries import duplicate_summary, evidence_summary, job_summary, selection_summary
 
 
 def _emit(value: Any) -> None:
@@ -159,6 +161,23 @@ def build_parser() -> argparse.ArgumentParser:
     run_show = commands.add_parser("run-show", help="Inspect a durable pipeline run")
     run_show.add_argument("run_id")
     run_show.add_argument("--attempt-limit", type=int, default=100)
+
+    run_spec_command = commands.add_parser(
+        "runspec-run", help="Compile and run a bounded multi-root agent RunSpec"
+    )
+    run_spec_command.add_argument("spec", nargs="?")
+    run_spec_command.add_argument("--resume", dest="resume_run_id")
+    run_spec_command.add_argument("--worker-id", default="pfi-runspec")
+
+    summary = commands.add_parser("summary", help="Return a bounded agent-facing ledger summary")
+    summary.add_argument("kind", choices=["job", "selection", "duplicates", "evidence"])
+    summary.add_argument("identifier", nargs="?")
+    summary.add_argument("--root")
+    summary.add_argument("--version")
+    summary.add_argument("--selection")
+    summary.add_argument("--cursor")
+    summary.add_argument("--limit", type=int, default=50)
+    summary.add_argument("--max-bytes", type=int, default=131072)
 
     hash_command = commands.add_parser("hash", help="Hash active files that lack content identity")
     hash_command.add_argument("--root")
@@ -319,6 +338,10 @@ def build_parser() -> argparse.ArgumentParser:
     job_run.add_argument("--worker-id", default="pfi-cli")
     job_run.add_argument("--limit", type=int)
     job_run.add_argument("--lease-seconds", type=int, default=300)
+    job_run.add_argument(
+        "--resource-profile", choices=["interactive", "balanced", "overnight"],
+        default="balanced",
+    )
     job_show = commands.add_parser("job-show", help="Inspect a job and all item states")
     job_show.add_argument("job_id")
     job_cancel = commands.add_parser("job-cancel", help="Cancel unfinished items in a job")
@@ -503,6 +526,37 @@ def dispatch(args: argparse.Namespace) -> Any:
         if args.command == "run-show":
             return pipeline_run_details(
                 ledger, args.run_id, attempt_limit=args.attempt_limit
+            )
+        if args.command == "runspec-run":
+            return run_spec(
+                ledger, args.spec, resume_run_id=args.resume_run_id, worker_id=args.worker_id
+            )
+        if args.command == "summary":
+            if args.kind == "job":
+                if not args.identifier:
+                    raise ValueError("job summary requires a job ID")
+                return job_summary(
+                    ledger, args.identifier, cursor=args.cursor,
+                    limit=args.limit, max_bytes=args.max_bytes,
+                )
+            if args.kind == "selection":
+                if not args.identifier:
+                    raise ValueError("selection summary requires a selection ID")
+                return selection_summary(
+                    ledger, args.identifier, cursor=args.cursor,
+                    limit=args.limit, max_bytes=args.max_bytes,
+                )
+            if args.kind == "duplicates":
+                return duplicate_summary(
+                    ledger, root_id=resolve_root_id(ledger, args.root), cursor=args.cursor,
+                    limit=args.limit, max_bytes=args.max_bytes,
+                )
+            if not args.identifier:
+                raise ValueError("evidence summary requires a workflow name")
+            return evidence_summary(
+                ledger, args.identifier, workflow_version=args.version,
+                root_id=resolve_root_id(ledger, args.root), selection_id=args.selection,
+                cursor=args.cursor, limit=args.limit, max_bytes=args.max_bytes,
             )
         if args.command == "hash":
             return hash_files(
@@ -708,6 +762,7 @@ def dispatch(args: argparse.Namespace) -> Any:
             return run_job(
                 ledger, args.job_id, worker_id=args.worker_id,
                 limit=args.limit, lease_seconds=args.lease_seconds,
+                resource_profile=args.resource_profile,
             )
         if args.command == "job-show":
             return job_details(ledger, args.job_id)

@@ -18,6 +18,7 @@ else:
 
 json.dump(
     {
+        "schema_version": 1,
         "model": "example-keyword-document-classifier",
         "version": "1",
         "status": "completed",

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pfi.local/schemas/organization-spec.v1.json",
+  "title": "PFI OrganizationSpec v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "selection_id", "rules"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "selection_id": {"type": "string", "minLength": 1},
+    "summary": {"type": "string", "maxLength": 4000},
+    "ambiguity_policy": {"enum": ["first_match", "error"]},
+    "unmatched_policy": {"enum": ["leave", "error"]},
+    "rules": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"type": "object"}}
+  }
+}

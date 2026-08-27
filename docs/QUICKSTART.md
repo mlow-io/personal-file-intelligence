@@ -1,6 +1,6 @@
 # Immediate Personal Quick Start
 
-**Release-candidate note:** RC1 baseline indexing is complete. Use it on disposable or deliberately bounded roots while provider-contract and resource hardening continue; broad personal-folder model enrichment still waits for later acceptance gates in [`current/PLAN.md`](current/PLAN.md).
+**Release-candidate note:** the baseline, provider contracts, resource governor, persistent-worker fixture, and bounded RunSpec/summary surface are implemented. Use them on disposable or deliberately bounded roots while RC5 stress and acceptance checks continue; broad personal-folder model enrichment still waits for those gates in [`current/PLAN.md`](current/PLAN.md).
 
 ```sh
 cd ~/personal-file-intelligence
@@ -12,6 +12,20 @@ bin/pfi doctor
 ```
 
 `index` registers only the deterministic media components it needs and does not download model weights. It returns a durable run handle. Use `bin/pfi run-show RUN_ID` to inspect stage/attempt history and `bin/pfi index --resume RUN_ID` after interruption. Run `bootstrap` separately before using the broader optional workflow/model catalog; bootstrap itself is idempotent and does not download weights.
+
+For a compact agent-facing view, use `bin/pfi summary duplicates --root /absolute/root`, `summary job JOB_ID`, `summary selection SELECTION_ID`, or `summary evidence WORKFLOW --root /absolute/root`. Every summary reports row/byte counts, truncation, and a continuation cursor.
+
+## Bounded composite runs
+
+Create a RunSpec containing one or more roots, optional registered workflows with policies, a resource profile, hard limits, failure policy, and `"stop_before": "approval"`, then run:
+
+```sh
+bin/pfi runspec-run /absolute/run-spec.json
+bin/pfi run-show RUN_ID
+bin/pfi runspec-run --resume RUN_ID
+```
+
+This composes the existing durable baseline and workflow jobs. It does not execute organization mutations or download optional models on its own.
 
 ## Cheap media fingerprints
 
@@ -26,7 +40,7 @@ This creates SHA-256 identity, local normalized thumbnails, dHash/pHash evidence
 
 ```sh
 bin/pfi job-create scanned-document-ocr --root /absolute/scanned-documents --policy local-document-ocr
-bin/pfi job-run JOB_ID --worker-id codex
+bin/pfi job-run JOB_ID --worker-id codex --resource-profile interactive
 ```
 
 The first run builds the checked-in Swift provider. It uses structured Apple Vision document recognition on macOS 26+ and stays on-device.

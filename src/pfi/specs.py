@@ -8,6 +8,7 @@ from typing import Any
 
 from .db import Ledger
 from .plans import create_proposal
+from .contracts import validate_contract
 from .search import create_selection, resolve_root_id, selection_details
 from .util import canonical_json, ensure_relative_destination, fts_expression, stable_hash, utc_now
 
@@ -27,6 +28,7 @@ def _load_json(source: str | Path | dict[str, Any]) -> dict[str, Any]:
 
 
 def validate_query_spec(spec: dict[str, Any]) -> dict[str, Any]:
+    validate_contract("query-spec", spec)
     if spec.get("schema_version") != QUERY_SCHEMA_VERSION:
         raise ValueError(f"QuerySpec schema_version must be {QUERY_SCHEMA_VERSION}")
     include = spec.get("include", [])
@@ -249,6 +251,7 @@ def run_query_spec(ledger: Ledger, source: str | Path | dict[str, Any]) -> dict[
 
 
 def validate_organization_spec(spec: dict[str, Any]) -> dict[str, Any]:
+    validate_contract("organization-spec", spec)
     if spec.get("schema_version") != ORGANIZATION_SCHEMA_VERSION:
         raise ValueError(f"OrganizationSpec schema_version must be {ORGANIZATION_SCHEMA_VERSION}")
     if not isinstance(spec.get("selection_id"), str):

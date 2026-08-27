@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pfi.local/schemas/provider-request.v1.json",
+  "title": "PFI Provider Request v1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schema_version", "request_id", "kind", "requirement", "evidence_inputs"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "request_id": {"type": "string", "minLength": 1},
+    "job_item_id": {"type": "string", "minLength": 1},
+    "eval_item_id": {"type": "string", "minLength": 1},
+    "file_id": {"type": ["string", "null"], "minLength": 1},
+    "absolute_path": {"type": "string", "minLength": 1, "maxLength": 4096},
+    "relative_path": {"type": "string", "minLength": 1, "maxLength": 4096},
+    "mime_type": {"type": "string", "minLength": 1, "maxLength": 200},
+    "byte_size": {"type": ["integer", "null"], "minimum": 0},
+    "content_sha256": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"},
+    "kind": {"type": "string", "minLength": 1, "maxLength": 200},
+    "requirement": {"type": "object"},
+    "evidence_inputs": {"type": "array", "maxItems": 128, "items": {"type": "object"}}
+  }
+}

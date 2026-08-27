@@ -42,16 +42,16 @@ Acceptance:
 
 ## RC2 — Contracts, immutable evidence, and content reuse
 
-- [ ] Add repository-owned JSON Schemas and shared valid/invalid fixtures for provider manifests, requests/results, workflows, `RunSpec`, `QuerySpec`, `OrganizationSpec`, review, and evaluation boundaries
-- [ ] Validate external/provider payload versions, evidence kinds, sizes, finite numbers, and required fields before persistence
-- [ ] Make workflow releases immutable and bind jobs/runs to resolved workflow, provider/model release, configuration, and input identities
-- [ ] Route canonical writes through engine services; providers never open SQLite
-- [ ] Commit artifact, vector, provenance, measurements, attempt, and item completion in one explicit transaction
-- [ ] Make completed artifacts append-only; exact retries reuse identity and changed results create new generations
-- [ ] Add canonical content identities and reuse byte-derived evidence across identical occurrences
-- [ ] Keep path, filesystem, correction, selection, and organization context occurrence-scoped
-- [ ] Consolidate legacy vector storage into artifact-bound vectors and keep derived indexes rebuildable
-- [ ] Test malformed providers, atomic rollback at every completion step, immutable releases, content reuse, and ledger export
+- [x] Add repository-owned JSON Schemas and shared valid/invalid fixtures for provider manifests, requests/results, workflows, `RunSpec`, `QuerySpec`, `OrganizationSpec`, review, and evaluation boundaries
+- [x] Validate external/provider payload versions, evidence kinds, sizes, finite numbers, and required fields before persistence
+- [x] Make workflow releases immutable and bind jobs/runs to resolved workflow, provider/model release, configuration, and input identities
+- [x] Route canonical writes through engine services; providers never open SQLite
+- [x] Commit artifact, vector, provenance, measurements, attempt, and item completion in one explicit transaction
+- [x] Make completed artifacts append-only; exact retries reuse identity and changed results create new generations
+- [x] Add canonical content identities and reuse byte-derived evidence across identical occurrences
+- [x] Keep path, filesystem, correction, selection, and organization context occurrence-scoped
+- [x] Consolidate legacy vector storage into artifact-bound vectors and keep derived indexes rebuildable
+- [x] Test malformed providers, atomic rollback at every completion step, immutable releases, content reuse, and ledger export
 
 Acceptance:
 
@@ -61,15 +61,15 @@ Acceptance:
 
 ## RC3 — Resource and complexity governance
 
-- [ ] Add resource classes for catalog, disk stream, image decode, local model, native ANE/Core ML, cloud, and database writer
-- [ ] Add `interactive`, `balanced`, and `overnight` budget profiles
-- [ ] Bound work queues by item count and estimated bytes
-- [ ] Admit work using declared and observed peak memory, with memory-pressure, thermal, and low-power refusal/pause hooks
-- [ ] Keep SQLite writes serialized and transactions short; keep file/model/network work outside transactions
-- [ ] Bound image pixels, PDF pages, extracted bytes, archive expansion, provider output, and review export
+- [x] Add resource classes for catalog, disk stream, image decode, local model, native ANE/Core ML, cloud, and database writer
+- [x] Add `interactive`, `balanced`, and `overnight` budget profiles
+- [x] Bound synchronous/persistent-worker queues by item count and estimated bytes
+- [x] Admit work using declared peak memory, available-memory, thermal, and low-power refusal/pause hooks; persist observed worker memory
+- [x] Keep SQLite writes serialized and transactions short; keep file/model/network work outside transactions
+- [x] Bound image pixels, PDF pages, extracted bytes, DOCX expansion, provider output, and review rows
 - [ ] Replace file-count-only pHash matching with an explicit comparison budget and bounded candidate generation
-- [ ] Add vector count/byte/latency measurement and retain linear search until an ANN threshold is actually exceeded
-- [ ] Test resource refusal, backpressure, queue bounds, oversized media/documents, and pairwise complexity limits
+- [x] Add vector count/byte/latency measurement and retain a bounded-memory linear top-k search until an ANN threshold is actually exceeded
+- [x] Test resource refusal, backpressure, queue bounds, oversized media/documents, and pairwise complexity limits
 
 Acceptance:
 
@@ -78,14 +78,14 @@ Acceptance:
 
 ## RC4 — Persistent workers and agent orchestration
 
-- [ ] Add a supervised framed-JSONL worker protocol that loads one pinned model release once
-- [ ] Support bounded batches, per-item results, heartbeat, timeout, restart, unload, and observed resource reporting
-- [ ] Prove the protocol with a lightweight deterministic/stub provider; do not download large weights
-- [ ] Add a versioned `RunSpec` with roots, index profile, workflows, resource profile, limits, failure policy, and `stop_before`
+- [x] Add a supervised framed-JSONL worker protocol that loads one pinned model release once
+- [x] Support bounded batches, per-item results, heartbeat, timeout, restart-on-next-work, unload, and observed resource reporting
+- [x] Prove the protocol with a lightweight deterministic/stub provider; do not download large weights
+- [x] Add a versioned `RunSpec` with roots, index profile, workflows, resource profile, limits, failure policy, and `stop_before`
 - [ ] Compile `RunSpec` into existing durable scan/job/evaluation/selection/proposal handles without general DAG features
-- [ ] Keep multi-root parent runs read-only and each organization proposal single-root
-- [ ] Add summary/cursor commands for run state, evidence coverage, facets, duplicate groups, failures, and representative samples
-- [ ] Enforce row/byte limits, explicit truncation, stable cursors, and artifact handles for large exports
+- [x] Keep multi-root parent runs read-only and each organization proposal single-root
+- [x] Add summary/cursor commands for job state, evidence coverage, selection facets, duplicate groups, failures, and representative samples
+- [x] Enforce row/byte limits, explicit truncation, stable cursors, compact artifact handles, and streaming portable export
 - [ ] Update repository skills to use the composite index, run orchestration, and summary-first inspection
 
 Acceptance:
@@ -93,6 +93,8 @@ Acceptance:
 - One bounded `RunSpec` can drive several dependent workflows and stop before approval.
 - Worker death and lease expiry resume without repeating completed items.
 - Agent-facing responses remain bounded while preserving drill-down through stable handles.
+
+**RC2–RC4 checkpoint:** schema v14 now enforces immutable releases/evidence, content-level reuse, artifact-bound vectors, resource admission, a persistent JSONL fixture runtime, bounded summaries, and baseline/workflow `RunSpec` composition. Broader evaluation/query/proposal compilation remains intentionally unchecked above until RC5 acceptance proves the exact composition needed.
 
 ## RC5 — Release-candidate acceptance
 

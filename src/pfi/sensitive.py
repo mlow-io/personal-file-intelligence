@@ -23,6 +23,7 @@ def consensus_result(request: dict[str, Any]) -> dict[str, Any]:
             confidence_values.append(float(value))
     confidence = min(confidence_values) if agreed and confidence_values else (1.0 if agreed else None)
     return {
+        "schema_version": 1,
         "status": "completed" if agreed else "ambiguous", "confidence": confidence,
         "model": "independent-local-agreement", "version": "1",
         "payload": {

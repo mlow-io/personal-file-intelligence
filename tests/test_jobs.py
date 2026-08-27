@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
+import pytest
+
+import pfi.jobs as jobs_module
 from pfi.db import Ledger
 from pfi.jobs import (
     create_evidence_job,
@@ -38,11 +42,11 @@ def test_builtin_provider_job_is_resumable_and_completes(tmp_path: Path) -> None
         _, selection_id = _fixture(ledger, root)
         register_workflow(
             ledger,
-            {"name": "text-only", "version": "1", "requirements": [{"kind": "text.extract"}]},
+            {"schema_version": 1, "name": "text-only", "version": "1", "requirements": [{"kind": "text.extract"}]},
         )
         register_provider(
             ledger,
-            {"provider_id": "native", "adapter": "builtin-text", "capabilities": [{"kind": "text.extract"}]},
+            {"schema_version": 1, "provider_id": "native", "adapter": "builtin-text", "capabilities": [{"kind": "text.extract"}], "config": {}},
         )
         register_policy(
             ledger,
@@ -61,6 +65,189 @@ def test_builtin_provider_job_is_resumable_and_completes(tmp_path: Path) -> None
         assert run_job(ledger, job["job_id"], worker_id="pytest")["processed"] == 0
 
 
+def test_job_remains_pinned_to_provider_release_after_current_provider_changes(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "note.txt").write_text("pinned provider", encoding="utf-8")
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        _, selection_id = _fixture(ledger, root)
+        register_workflow(ledger, {
+            "schema_version": 1, "name": "pin", "version": "1",
+            "requirements": [{"kind": "text.extract"}],
+        })
+        first = register_provider(ledger, {
+            "schema_version": 1, "provider_id": "native", "adapter": "builtin-text",
+            "capabilities": [{"kind": "text.extract"}], "config": {"release": 1},
+        })
+        register_policy(ledger, {
+            "name": "pin", "version": "1",
+            "tiers": [{"provider": "native", "kinds": ["text.extract"]}],
+        })
+        job = create_evidence_job(ledger, workflow="pin", policy="pin", selection_id=selection_id)
+        second = register_provider(ledger, {
+            "schema_version": 1, "provider_id": "native", "adapter": "builtin-text",
+            "capabilities": [{"kind": "text.extract"}], "config": {"release": 2},
+        })
+        assert first["provider_release_id"] != second["provider_release_id"]
+        assert run_job(ledger, job["job_id"], worker_id="pytest")["state"] == "completed"
+        artifact = ledger.connection.execute("SELECT provider_release_id FROM artifacts").fetchone()
+        assert artifact["provider_release_id"] == first["provider_release_id"]
+
+
+def test_resource_pressure_pauses_and_hard_byte_limit_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "note.txt").write_text("resource budget", encoding="utf-8")
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        _, selection_id = _fixture(ledger, root)
+        register_workflow(ledger, {
+            "schema_version": 1, "name": "resource", "version": "1",
+            "requirements": [{"kind": "text.extract"}],
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "native", "adapter": "builtin-text",
+            "capabilities": [{"kind": "text.extract"}], "config": {},
+            "resources": {"estimated_peak_item_bytes": 1024},
+        })
+        register_policy(ledger, {
+            "name": "resource", "version": "1",
+            "tiers": [{"provider": "native", "kinds": ["text.extract"]}],
+        })
+        paused_job = create_evidence_job(
+            ledger, workflow="resource", policy="resource", selection_id=selection_id
+        )
+        monkeypatch.setenv("PFI_TEST_AVAILABLE_MEMORY_BYTES", "1")
+        paused = run_job(ledger, paused_job["job_id"], worker_id="pytest")
+        assert paused["state"] == "pending"
+        assert paused["resource_pause"] is not None
+        assert ledger.connection.execute("SELECT state FROM job_attempts").fetchone()["state"] == "paused_resource"
+        assert ledger.connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 0
+
+        monkeypatch.delenv("PFI_TEST_AVAILABLE_MEMORY_BYTES")
+        refused = run_job(
+            ledger, paused_job["job_id"], worker_id="pytest",
+            resource_limits={"max_item_input_bytes": 1},
+        )
+        assert refused["state"] == "failed"
+        assert ledger.connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 0
+
+
+def test_persistent_worker_loads_once_for_multiple_durable_items(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "one.txt").write_text("one", encoding="utf-8")
+    (root / "two.txt").write_text("two", encoding="utf-8")
+    stub = Path(__file__).parents[1] / "examples" / "providers" / "persistent_stub.py"
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        scan = scan_root(ledger, root, hash_all=True)
+        register_workflow(ledger, {
+            "schema_version": 1, "name": "persistent", "version": "1",
+            "requirements": [{"kind": "fixture.persistent"}],
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "persistent", "adapter": "persistent-jsonl",
+            "capabilities": [{"kind": "fixture.persistent"}],
+            "config": {"command": [sys.executable, str(stub)], "timeout_seconds": 5},
+            "resources": {
+                "max_batch_items": 4, "max_batch_input_bytes": 1048576,
+                "estimated_model_bytes": 1, "estimated_peak_item_bytes": 1,
+            },
+        })
+        register_policy(ledger, {
+            "name": "persistent", "version": "1",
+            "tiers": [{"provider": "persistent", "kinds": ["fixture.persistent"]}],
+        })
+        job = create_evidence_job(
+            ledger, workflow="persistent", policy="persistent", root_id=scan["root_id"]
+        )
+        result = run_job(ledger, job["job_id"], worker_id="pytest")
+        assert result["state"] == "completed"
+        assert result["processed"] == 2
+        attempts = [json.loads(row["measurements_json"]) for row in ledger.connection.execute(
+            "SELECT measurements_json FROM job_attempts ORDER BY attempt_number, attempt_id"
+        )]
+        assert [item["persistent_worker_start_count"] for item in attempts] == [1, 1]
+        assert all(item["persistent_worker_heartbeats"] == 1 for item in attempts)
+
+def test_content_scoped_evidence_runs_once_for_duplicate_bytes(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "one.txt").write_text("same bytes", encoding="utf-8")
+    (root / "two.txt").write_text("same bytes", encoding="utf-8")
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        scan = scan_root(ledger, root, hash_all=True)
+        file_ids = [row["file_id"] for row in ledger.connection.execute(
+            "SELECT file_id FROM files ORDER BY relative_path"
+        )]
+        selection = create_selection(
+            ledger, file_ids=file_ids, query={"reason": "duplicate content"}, root_id=scan["root_id"]
+        )
+        register_workflow(ledger, {
+            "schema_version": 1, "name": "content-text", "version": "1",
+            "requirements": [{"kind": "text.extract", "config": {"evidence_scope": "content"}}],
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "native", "adapter": "builtin-text",
+            "capabilities": [{"kind": "text.extract"}], "config": {},
+        })
+        register_policy(ledger, {
+            "name": "local", "version": "1",
+            "tiers": [{"provider": "native", "kinds": ["text.extract"]}],
+        })
+        job = create_evidence_job(
+            ledger, workflow="content-text", policy="local", selection_id=selection["selection_id"]
+        )
+        result = run_job(ledger, job["job_id"], worker_id="pytest")
+        assert result["state"] == "completed"
+        assert result["processed"] == 1
+        assert ledger.connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 2
+        assert ledger.connection.execute("SELECT COUNT(*) FROM content_evidence").fetchone()[0] == 1
+        assert ledger.connection.execute("SELECT SUM(attempt_count) FROM job_items").fetchone()[0] == 1
+        assert {row["relative_path"] for row in ledger.connection.execute(
+            "SELECT relative_path FROM files"
+        )} == {"one.txt", "two.txt"}
+
+
+@pytest.mark.parametrize("checkpoint", ["artifact", "vector", "provenance", "item", "attempt"])
+def test_completion_is_atomic_at_every_write_boundary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, checkpoint: str
+) -> None:
+    root = tmp_path / checkpoint
+    root.mkdir()
+    (root / "note.txt").write_text("atomic result", encoding="utf-8")
+    with Ledger(tmp_path / f"{checkpoint}.sqlite3") as ledger:
+        _, selection_id = _fixture(ledger, root)
+        register_workflow(ledger, {
+            "schema_version": 1, "name": "atomic", "version": "1",
+            "requirements": [{"kind": "text.extract", "config": {"evidence_scope": "content"}}],
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "native", "adapter": "builtin-text",
+            "capabilities": [{"kind": "text.extract"}], "config": {},
+        })
+        register_policy(ledger, {
+            "name": "once", "version": "1",
+            "tiers": [{"provider": "native", "kinds": ["text.extract"]}],
+        })
+        job = create_evidence_job(ledger, workflow="atomic", policy="once", selection_id=selection_id)
+
+        def fail_at(name: str) -> None:
+            if name == checkpoint:
+                raise ValueError(f"injected failure at {name}")
+
+        monkeypatch.setattr(jobs_module, "_completion_checkpoint", fail_at)
+        result = run_job(ledger, job["job_id"], worker_id="pytest")
+        assert result["state"] == "failed"
+        assert ledger.connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 0
+        assert ledger.connection.execute("SELECT COUNT(*) FROM content_evidence").fetchone()[0] == 0
+        assert ledger.connection.execute("SELECT COUNT(*) FROM vector_artifacts").fetchone()[0] == 0
+        attempt = ledger.connection.execute("SELECT state, result_json FROM job_attempts").fetchone()
+        assert attempt["state"] == "failed"
+        assert attempt["result_json"] is None
+
+
 def test_external_agent_result_and_expired_lease_recovery(tmp_path: Path) -> None:
     root = tmp_path / "root"
     root.mkdir()
@@ -69,11 +256,11 @@ def test_external_agent_result_and_expired_lease_recovery(tmp_path: Path) -> Non
         _, selection_id = _fixture(ledger, root)
         register_workflow(
             ledger,
-            {"name": "classify", "version": "1", "requirements": [{"kind": "classification.document", "minimum_confidence": 0.8}]},
+            {"schema_version": 1, "name": "classify", "version": "1", "requirements": [{"kind": "classification.document", "minimum_confidence": 0.8}]},
         )
         register_provider(
             ledger,
-            {"provider_id": "review", "adapter": "external-agent", "capabilities": [{"kind": "*"}]},
+            {"schema_version": 1, "provider_id": "review", "adapter": "external-agent", "capabilities": [{"kind": "*"}], "config": {}},
         )
         register_policy(
             ledger,
@@ -88,7 +275,9 @@ def test_external_agent_result_and_expired_lease_recovery(tmp_path: Path) -> Non
         result_file = tmp_path / "results.jsonl"
         result_file.write_text(
             json.dumps({
+                "schema_version": 1,
                 "job_item_id": request["job_item_id"],
+                "status": "completed",
                 "model": "pytest-agent",
                 "version": "1",
                 "confidence": 0.95,
@@ -120,13 +309,13 @@ def test_command_json_provider_add_in_contract(tmp_path: Path) -> None:
         _, selection_id = _fixture(ledger, root)
         register_workflow(
             ledger,
-            {"name": "command-classify", "version": "1", "requirements": [
+            {"schema_version": 1, "name": "command-classify", "version": "1", "requirements": [
                 {"kind": "classification.document", "minimum_confidence": 0.8}
             ]},
         )
         register_provider(
             ledger,
-            {"provider_id": "keyword", "adapter": "command-json",
+            {"schema_version": 1, "provider_id": "keyword", "adapter": "command-json",
              "capabilities": [{"kind": "classification.document"}],
              "config": {"command": ["/usr/bin/python3", str(worker)], "timeout_seconds": 10}},
         )
@@ -147,6 +336,45 @@ def test_command_json_provider_add_in_contract(tmp_path: Path) -> None:
         assert json.loads(artifact["payload_json"])["label"] == "receipt"
 
 
+@pytest.mark.parametrize("mode", ["missing_schema", "non_finite", "oversized"])
+def test_malformed_provider_results_fail_without_persisting_evidence(
+    tmp_path: Path, mode: str
+) -> None:
+    root = tmp_path / mode
+    root.mkdir()
+    (root / "note.txt").write_text("malformed provider", encoding="utf-8")
+    worker = tmp_path / f"{mode}.py"
+    if mode == "missing_schema":
+        output = "{'status':'completed','model':'bad','version':'1','payload':{}}"
+    elif mode == "non_finite":
+        output = "{'schema_version':1,'status':'completed','model':'bad','version':'1','confidence':float('nan'),'payload':{}}"
+    else:
+        output = "{'schema_version':1,'status':'completed','model':'bad','version':'1','payload':{'text':'x'*1100000}}"
+    worker.write_text(
+        "import json\n" + f"print(json.dumps({output}))\n",
+        encoding="utf-8",
+    )
+    with Ledger(tmp_path / f"{mode}.sqlite3") as ledger:
+        _, selection_id = _fixture(ledger, root)
+        register_workflow(ledger, {
+            "schema_version": 1, "name": mode, "version": "1",
+            "requirements": [{"kind": "text.extract"}],
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "bad", "adapter": "command-json",
+            "capabilities": [{"kind": "text.extract"}],
+            "config": {"command": ["/usr/bin/python3", str(worker)]},
+        })
+        register_policy(ledger, {
+            "name": mode, "version": "1", "tiers": [{"provider": "bad", "kinds": ["text.extract"]}],
+        })
+        job = create_evidence_job(ledger, workflow=mode, policy=mode, selection_id=selection_id)
+        result = run_job(ledger, job["job_id"], worker_id="pytest")
+        assert result["state"] == "failed"
+        assert ledger.connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 0
+        assert ledger.connection.execute("SELECT state FROM job_attempts").fetchone()["state"] == "failed"
+
+
 def test_evidence_dependency_unblocks_and_records_vector_provenance(tmp_path: Path) -> None:
     root = tmp_path / "root"
     root.mkdir()
@@ -157,7 +385,7 @@ def test_evidence_dependency_unblocks_and_records_vector_provenance(tmp_path: Pa
         register_workflow(
             ledger,
             {
-                "name": "chained", "version": "1",
+                "schema_version": 1, "name": "chained", "version": "1",
                 "requirements": [
                     {"kind": "text.extract"},
                     {"kind": "embedding.text", "config": {"input_evidence": ["text.extract"]}},
@@ -166,12 +394,12 @@ def test_evidence_dependency_unblocks_and_records_vector_provenance(tmp_path: Pa
         )
         register_provider(
             ledger,
-            {"provider_id": "native", "adapter": "builtin-text", "capabilities": [{"kind": "text.extract"}]},
+            {"schema_version": 1, "provider_id": "native", "adapter": "builtin-text", "capabilities": [{"kind": "text.extract"}], "config": {}},
         )
         register_provider(
             ledger,
             {
-                "provider_id": "embedding", "adapter": "command-json",
+                "schema_version": 1, "provider_id": "embedding", "adapter": "command-json",
                 "capabilities": [{"kind": "embedding.text"}],
                 "config": {"command": ["/usr/bin/python3", str(worker)]},
             },
@@ -226,11 +454,20 @@ def test_sensitive_consensus_requires_two_independent_agreeing_inputs(tmp_path: 
         register_provider(
             ledger,
             {
-                "provider_id": "consensus", "adapter": "builtin-sensitive-consensus",
+                "schema_version": 1, "provider_id": "consensus", "adapter": "builtin-sensitive-consensus",
                 "capabilities": [{"kind": "classification.sensitive"}],
+                "config": {},
             },
         )
         base = {
+            "schema_version": 1,
+            "request_id": "fixture-item",
+            "job_item_id": "fixture-item",
+            "file_id": "fixture-file",
+            "relative_path": "fixture.jpg",
+            "mime_type": "image/jpeg",
+            "byte_size": 1,
+            "requirement": {},
             "kind": "classification.sensitive",
             "evidence_inputs": [
                 {"artifact_id": "apple", "kind": "classification.sensitive.apple", "payload": {"decision": "safe"}},

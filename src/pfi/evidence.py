@@ -25,35 +25,68 @@ def _file_path(ledger: Ledger, row: Any) -> Path:
 
 
 def _read_plain(path: Path, max_bytes: int) -> str:
-    data = path.read_bytes()[:max_bytes]
+    with path.open("rb") as handle:
+        data = handle.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(f"text input exceeds extraction ceiling {max_bytes} bytes")
     return data.decode("utf-8", errors="replace")
 
 
-def _read_pdf(path: Path, timeout: int) -> str:
-    completed = subprocess.run(
-        ["pdftotext", "-layout", str(path), "-"],
-        check=True,
-        capture_output=True,
-        timeout=timeout,
+def _read_pdf(path: Path, timeout: int, max_bytes: int, max_pages: int) -> str:
+    info = subprocess.run(
+        ["pdfinfo", str(path)], check=True, capture_output=True, text=True, timeout=timeout
     )
-    return completed.stdout.decode("utf-8", errors="replace")
+    pages = next(
+        (int(line.split(":", 1)[1].strip()) for line in info.stdout.splitlines() if line.startswith("Pages:")),
+        None,
+    )
+    if pages is None:
+        raise ValueError("pdfinfo did not report a page count")
+    if pages > max_pages:
+        raise ValueError(f"PDF has {pages} pages, above extraction ceiling {max_pages}")
+    process = subprocess.Popen(
+        ["pdftotext", "-layout", str(path), "-"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        assert process.stdout is not None
+        output = process.stdout.read(max_bytes + 1)
+        if len(output) > max_bytes:
+            process.kill()
+            raise ValueError(f"PDF text exceeds extraction ceiling {max_bytes} bytes")
+        return_code = process.wait(timeout=timeout)
+        if return_code != 0:
+            raise subprocess.CalledProcessError(return_code, process.args)
+    except Exception:
+        if process.poll() is None:
+            process.kill()
+        process.wait()
+        raise
+    return output.decode("utf-8", errors="replace")
 
 
-def _read_docx(path: Path) -> str:
+def _read_docx(path: Path, max_bytes: int) -> str:
     with zipfile.ZipFile(path) as archive:
+        info = archive.getinfo("word/document.xml")
+        if info.file_size > max_bytes:
+            raise ValueError(f"DOCX XML exceeds extraction ceiling {max_bytes} bytes")
         document = archive.read("word/document.xml")
     root = ElementTree.fromstring(document)
     return " ".join(text.strip() for text in root.itertext() if text.strip())
 
 
-def extract_text(path: Path, *, max_bytes: int = 2_000_000, timeout: int = 45) -> tuple[str, str]:
+def extract_text(
+    path: Path, *, max_bytes: int = 2_000_000, timeout: int = 45,
+    max_pdf_pages: int = 100,
+) -> tuple[str, str]:
     extension = path.suffix.lower()
     if extension in PLAIN_TEXT_EXTENSIONS:
         return _read_plain(path, max_bytes), "builtin-text"
     if extension == ".pdf":
-        return _read_pdf(path, timeout)[:max_bytes], "pdftotext"
+        return _read_pdf(path, timeout, max_bytes, max_pdf_pages), "pdftotext"
     if extension == ".docx":
-        return _read_docx(path)[:max_bytes], "builtin-docx"
+        return _read_docx(path, max_bytes), "builtin-docx"
     raise ValueError(f"no text extractor for {extension or 'extensionless file'}")
 
 
@@ -68,39 +101,162 @@ def put_artifact(
     payload: dict[str, Any],
     confidence: float | None = None,
     config: dict[str, Any] | None = None,
+    config_hash: str | None = None,
     input_hash: str | None = None,
     status: str = "completed",
+    provider_release_id: str | None = None,
+    content_scope: bool = False,
+    result_hash: str | None = None,
 ) -> str:
     row = ledger.connection.execute("SELECT * FROM files WHERE file_id=?", (file_id,)).fetchone()
     if row is None:
         raise ValueError(f"unknown file_id: {file_id}")
-    config_hash = stable_hash(config or {})
+    effective_config_hash = config_hash or stable_hash(config or {})
     effective_input_hash = input_hash or row["content_sha256"] or stable_hash(
         {"size": row["byte_size"], "mtime_ns": row["mtime_ns"]}
     )
+    payload_json = canonical_json(payload)
+    effective_result_hash = result_hash or stable_hash(
+        {
+            "status": status,
+            "confidence": confidence,
+            "payload": payload,
+        }
+    )
+    content_evidence_id = None
+    if content_scope:
+        if not row["content_sha256"]:
+            raise ValueError("content-scoped evidence requires SHA-256 content identity")
+        existing_content = ledger.connection.execute(
+            """
+            SELECT content_evidence_id FROM content_evidence
+            WHERE content_sha256=? AND kind=? AND provider=? AND model=? AND version=?
+              AND config_hash=? AND input_hash=? AND result_hash=?
+            """,
+            (
+                row["content_sha256"], kind, provider, model, version,
+                effective_config_hash, effective_input_hash, effective_result_hash,
+            ),
+        ).fetchone()
+        content_evidence_id = (
+            existing_content["content_evidence_id"] if existing_content else str(uuid.uuid4())
+        )
+        ledger.connection.execute(
+            """
+            INSERT OR IGNORE INTO content_evidence(
+                content_evidence_id, content_sha256, kind, provider, provider_release_id,
+                model, version, config_hash, input_hash, status, confidence,
+                payload_json, result_hash, created_at
+            ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                content_evidence_id, row["content_sha256"], kind, provider,
+                provider_release_id, model, version, effective_config_hash,
+                effective_input_hash, status, confidence, payload_json,
+                effective_result_hash, utc_now(),
+            ),
+        )
     existing = ledger.connection.execute(
         """
         SELECT artifact_id FROM artifacts
-        WHERE file_id=? AND kind=? AND provider=? AND model=? AND version=? AND config_hash=? AND input_hash=?
+        WHERE file_id=? AND kind=? AND provider=? AND model=? AND version=?
+          AND config_hash=? AND input_hash=? AND result_hash=?
         """,
-        (file_id, kind, provider, model, version, config_hash, effective_input_hash),
+        (
+            file_id, kind, provider, model, version, effective_config_hash,
+            effective_input_hash, effective_result_hash,
+        ),
     ).fetchone()
-    artifact_id = existing["artifact_id"] if existing else str(uuid.uuid4())
+    if existing:
+        return existing["artifact_id"]
+    generation = ledger.connection.execute(
+        """
+        SELECT COALESCE(MAX(generation), 0) + 1 FROM artifacts
+        WHERE file_id=? AND kind=? AND provider=? AND model=? AND version=?
+          AND config_hash=? AND input_hash=?
+        """,
+        (file_id, kind, provider, model, version, effective_config_hash, effective_input_hash),
+    ).fetchone()[0]
+    artifact_id = str(uuid.uuid4())
     ledger.connection.execute(
         """
         INSERT INTO artifacts(
-            artifact_id, file_id, content_sha256, kind, provider, model, version,
-            config_hash, input_hash, status, confidence, payload_json, created_at
-        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(file_id, kind, provider, model, version, config_hash, input_hash)
-        DO UPDATE SET status=excluded.status, confidence=excluded.confidence,
-                      payload_json=excluded.payload_json, created_at=excluded.created_at
+            artifact_id, file_id, content_sha256, kind, provider, provider_release_id,
+            model, version, config_hash, input_hash, status, confidence, payload_json,
+            result_hash, generation, content_evidence_id, created_at
+        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
-            artifact_id, file_id, row["content_sha256"], kind, provider, model, version,
-            config_hash, effective_input_hash, status, confidence, canonical_json(payload), utc_now(),
+            artifact_id, file_id, row["content_sha256"], kind, provider,
+            provider_release_id, model, version, effective_config_hash,
+            effective_input_hash, status, confidence, payload_json,
+            effective_result_hash, generation, content_evidence_id, utc_now(),
         ),
     )
+    return artifact_id
+
+
+def reuse_content_evidence(
+    ledger: Ledger,
+    *,
+    file_id: str,
+    kind: str,
+    provider: str,
+    provider_release_id: str,
+) -> str | None:
+    """Materialize immutable byte-derived evidence for another file occurrence."""
+    file_row = ledger.connection.execute(
+        "SELECT content_sha256 FROM files WHERE file_id=? AND status='active'", (file_id,)
+    ).fetchone()
+    if file_row is None or not file_row["content_sha256"]:
+        return None
+    evidence = ledger.connection.execute(
+        """
+        SELECT * FROM content_evidence
+        WHERE content_sha256=? AND kind=? AND provider=? AND provider_release_id=?
+          AND status='completed'
+        ORDER BY created_at DESC LIMIT 1
+        """,
+        (file_row["content_sha256"], kind, provider, provider_release_id),
+    ).fetchone()
+    if evidence is None:
+        return None
+    artifact_id = put_artifact(
+        ledger,
+        file_id=file_id,
+        kind=evidence["kind"],
+        provider=evidence["provider"],
+        provider_release_id=evidence["provider_release_id"],
+        model=evidence["model"],
+        version=evidence["version"],
+        payload=json.loads(evidence["payload_json"]),
+        confidence=evidence["confidence"],
+        config_hash=evidence["config_hash"],
+        input_hash=evidence["input_hash"],
+        status=evidence["status"],
+        content_scope=True,
+        result_hash=evidence["result_hash"],
+    )
+    source_vector = ledger.connection.execute(
+        """
+        SELECT v.* FROM vector_artifacts v
+        JOIN artifacts a ON a.artifact_id=v.artifact_id
+        WHERE a.content_evidence_id=? ORDER BY a.created_at LIMIT 1
+        """,
+        (evidence["content_evidence_id"],),
+    ).fetchone()
+    if source_vector is not None:
+        ledger.connection.execute(
+            """
+            INSERT OR IGNORE INTO vector_artifacts(
+                vector_id, artifact_id, dims, dtype, normalization, vector_blob, created_at
+            ) VALUES(?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                str(uuid.uuid4()), artifact_id, source_vector["dims"], source_vector["dtype"],
+                source_vector["normalization"], source_vector["vector_blob"], utc_now(),
+            ),
+        )
     return artifact_id
 
 

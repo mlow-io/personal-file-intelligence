@@ -70,29 +70,30 @@ A workflow declares evidence requirements independently of a particular worker. 
 
 User corrections are a separate authority layer and preserve the model record they override. Taxonomies are immutable by name and version. Relationships retain type, authority, provider/model version, confidence, review status, payload, and optional supporting artifact. Exact and inferred claims therefore cannot be accidentally conflated.
 
-Completed evidence is append-only. An identical retry may reuse identity; changed output, input, release, or configuration creates another generation. Workflow releases resolve immutable provider/model/configuration identities before execution. Current-value projections are derived conveniences rather than rewritten history.
+Schema v14 makes completed evidence append-only in both code and SQLite triggers. An identical retry reuses identity; changed output, input, release, or configuration creates another generation. Immutable content evidence is keyed by SHA-256 and can be materialized for several file occurrences, while paths, corrections, selections, and organization decisions remain occurrence-scoped. Workflow and provider releases resolve before job creation, and every item stays pinned even if the current provider later changes.
 
 ## Resumable execution and providers
 
 Coverage needs become durable `job_items`; each processing attempt records its provider, worker, tier, request, result or error, and time. A worker claims one item with an expiring lease. Completed items are never repeated when the job resumes, while an expired lease can be explicitly returned to the queue.
 
-Providers advertise capabilities and use one of three adapters:
+Providers advertise capabilities and use one of four adapters:
 
 - `builtin-text` for the bundled deterministic extractors.
 - `command-json` for a trusted local executable receiving one JSON request on standard input and returning one evidence result.
 - `external-agent` for bounded work exported to Codex, Claude, a VLM, or another reviewer and later imported as JSONL.
+- `persistent-jsonl` for a supervised local process that loads once, announces readiness and memory, accepts bounded batch frames, emits heartbeats and per-item results, and unloads at the run boundary.
 
 Versioned escalation policies choose eligible providers by evidence kind and advance on ambiguity, low confidence, or exhausted retries. Eligibility does not itself grant concurrency. A resource governor admits work according to resource class, budget profile, item/byte/memory/complexity ceilings, measured peak usage, and host pressure.
 
 Providers never write SQLite. They accept schema-validated JSON and return a schema-validated result envelope. The engine performs I/O and inference outside database transactions, then atomically commits the artifact, vector, provenance, attempt, measurements, and terminal job-item state through one writer path. Cheap catalog rows use bounded microbatches; expensive provider results checkpoint per item or small batch.
 
-Persistent supervised local-model workers may keep one pinned release loaded and process bounded batches through framed JSONL. Heartbeats, timeouts, restart, and unload behavior remain part of the durable job contract. Python, Swift/Vision/Core ML, and cloud adapters share this boundary; only the engine owns canonical state.
+Persistent supervised local-model workers keep one pinned release loaded across a bounded job run and process framed JSONL. The implemented supervisor validates a ready frame, caps item and byte counts, accepts heartbeats, times out idle workers, restarts a dead worker on subsequent work, and unloads at the run boundary. The checked-in stub proves the protocol without downloading weights. Python, Swift/Vision/Core ML, and cloud adapters share the same provider-result contract; only the engine owns canonical state.
 
 ## Resource and complexity bounds
 
-Initial resource classes separate catalog enumeration, disk streaming, image decode, local model, native ANE/Core ML, cloud, and database writes. Interactive, balanced, and overnight profiles vary throughput without removing hard limits. Queues are bounded by both items and bytes, and new work pauses under unsafe memory pressure or thermal state.
+Resource classes separate catalog enumeration, disk streaming, image decode, local model, native ANE/Core ML, cloud, external review, and database writes. Interactive, balanced, and overnight profiles vary item/byte/declared-peak ceilings without removing hard limits. The current synchronous executor retains at most one expensive item outside SQLite; persistent workers additionally enforce declared batch-item and batch-byte limits. New work pauses without losing completed evidence under unsafe available-memory, thermal, or low-power state, while impossible byte/peak declarations fail explicitly.
 
-Potentially superlinear work declares its estimate before execution. Perceptual-hash matching now refuses work above an explicit comparison count as its first guard; bounded candidate generation before exact Hamming checks remains RC3 work. Vector search remains a measured linear baseline until a rebuildable ANN index is justified. Image pixels, PDF pages, extracted bytes, archive expansion, and report output ceilings remain RC3 work.
+Potentially superlinear work declares its estimate before execution. Perceptual-hash matching refuses work above an explicit comparison count; bounded candidate generation before exact Hamming checks remains a later scale optimization. Vector search streams vectors through an O(k)-memory top-k heap and reports candidate count, dimensions, bytes read, and latency until a rebuildable ANN index is justified. Image pixels, PDF pages, extracted bytes, DOCX XML expansion, provider frames, summary rows, and summary bytes have explicit ceilings.
 
 ## Typed intent compiler
 
@@ -102,7 +103,7 @@ Agents translate niche natural-language requests into versioned data contracts; 
 
 ## Typed run orchestration
 
-A small versioned `RunSpec` lets an agent request baseline indexing and several workflows across bounded roots with one resource profile, hard limits, and failure policy. It compiles into existing stage, job, evaluation, selection, and proposal IDs. Dependencies remain sequential; the governor may batch eligible independent work. Multi-root parent runs are allowed, but organization proposals stay single-root and all runs stop before approval.
+A small versioned `RunSpec` lets an agent request baseline indexing and several registered workflows across bounded roots with one resource profile, hard limits, and failure policy. The implemented compiler records a durable parent run and stable child baseline-run/job handles, resumes those handles, and never crosses the declared stop-before boundary. Evaluation, query, and organization compilation remain explicit typed commands until acceptance evidence justifies adding them to the compiler. Multi-root parent runs are read-only; organization proposals remain single-root and always stop before approval.
 
 PFI does not need a general DAG language in M8.
 
