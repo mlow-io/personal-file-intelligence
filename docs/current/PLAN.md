@@ -29,7 +29,7 @@ This is the repository’s only active implementation checklist. [`M8_EXECUTION_
 - [x] Page hash candidates and checkpoint without loading the whole candidate set
 - [x] Compare pre/post fingerprints around every content read and reject stale results
 - [x] Preserve SHA/evidence reuse for unchanged bytes and support bounded audit rehashing
-- [ ] Add one resumable baseline-index command covering scan, hash, media fingerprints, duplicate relationships, and summary
+- [x] Add one resumable baseline-index command covering scan, hash, media fingerprints, duplicate relationships, and summary
 - [x] Test incomplete traversal, cancellation, file mutation, idempotent rerun, restart, and migration from schema v8
 
 Acceptance:
@@ -37,6 +37,8 @@ Acceptance:
 - A partial traversal cannot make unseen files missing.
 - An unchanged rerun performs no duplicate expensive work.
 - The composite command resumes durable stages and returns stable stage/run handles.
+
+**RC1 result:** schema v10 persists bounded pipeline runs, stages, and attempt history. `pfi index ROOT` composes catalog, paged hashing, deterministic media fingerprints, exact/near relationships, and a compact summary; `pfi index --resume RUN_ID` retries only incomplete work. Media applicability and pairwise work have explicit refusal ceilings.
 
 ## RC2 — Contracts, immutable evidence, and content reuse
 

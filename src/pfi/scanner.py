@@ -253,6 +253,7 @@ def scan_root(
     cancel_check: Callable[[], bool] | None = None,
     worker_id: str | None = None,
     lease_seconds: int = 300,
+    scan_id: str | None = None,
 ) -> dict[str, Any]:
     hydration_policy = _validate_hydration_policy(hydration_policy)
     if audit_rehash_limit < 0:
@@ -275,7 +276,11 @@ def scan_root(
             f"root already has running scan {active_scan['scan_id']} leased to "
             f"{active_scan['lease_owner'] or 'unknown'} until {active_scan['lease_expires_at'] or 'unknown'}"
         )
-    scan_id = str(uuid.uuid4())
+    scan_id = scan_id or str(uuid.uuid4())
+    if ledger.connection.execute(
+        "SELECT 1 FROM scans WHERE scan_id=?", (scan_id,)
+    ).fetchone() is not None:
+        raise ValueError(f"scan_id already exists: {scan_id}")
     started = utc_now()
     worker_id = worker_id or f"scan:{os.getpid()}"
     lease_expires_at = _lease_expiry(lease_seconds)

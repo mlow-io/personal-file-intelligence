@@ -60,6 +60,8 @@ The public baseline index is one operation composed from durable catalog, SHA-25
 
 Schema v9 implements a durable scan generation with terminal status, bounded checkpoints, worker lease, and explicit error details. Only a complete traversal may mark previously active occurrences missing through `last_scan_id`; permission/enumeration errors and cancellation retain prior catalog state. Expired scan leases can be recovered without discarding committed checkpoints.
 
+Schema v10 implements the parent baseline operation as six fixed stages: catalog, hash, exact relationships, media fingerprints, near relationships, and summary. Each run and stage has a stable handle, state, current child handle, and append-only attempt history. Resume preserves completed stages, adopts live scan/job handles, and retries an incomplete stage plus its downstream summaries. This is deliberately a fixed pipeline, not a general DAG.
+
 Hash candidates are keyset-paged. Every hash compares catalog identity before reading and filesystem identity before and after the streamed read. Unchanged hashes are reused, bounded audit rehashes are available, and stale reads never commit a digest. Materialization state and the `local_only`, `allow_download`, or `require_approval` policy prevent a catalog pass from silently hydrating an offline item.
 
 ## Evidence knowledge layer
@@ -90,7 +92,7 @@ Persistent supervised local-model workers may keep one pinned release loaded and
 
 Initial resource classes separate catalog enumeration, disk streaming, image decode, local model, native ANE/Core ML, cloud, and database writes. Interactive, balanced, and overnight profiles vary throughput without removing hard limits. Queues are bounded by both items and bytes, and new work pauses under unsafe memory pressure or thermal state.
 
-Potentially superlinear work declares its estimate before execution. Perceptual-hash matching is limited by comparison count rather than file count and should use bounded candidate generation before exact Hamming checks. Vector search remains a measured linear baseline until a rebuildable ANN index is justified. Image pixels, PDF pages, extracted bytes, archive expansion, and report output all have explicit ceilings.
+Potentially superlinear work declares its estimate before execution. Perceptual-hash matching now refuses work above an explicit comparison count as its first guard; bounded candidate generation before exact Hamming checks remains RC3 work. Vector search remains a measured linear baseline until a rebuildable ANN index is justified. Image pixels, PDF pages, extracted bytes, archive expansion, and report output ceilings remain RC3 work.
 
 ## Typed intent compiler
 

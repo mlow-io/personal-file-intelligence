@@ -92,6 +92,13 @@ def _applies(file_row: Any, specification: dict[str, Any]) -> bool:
     maximum = specification.get("maximum_bytes")
     if maximum is not None and file_row["byte_size"] > int(maximum):
         return False
+    materialization_states = {
+        str(value) for value in specification.get("materialization_states", [])
+    }
+    if materialization_states and file_row["materialization_state"] not in materialization_states:
+        return False
+    if specification.get("requires_content_sha256") and not file_row["content_sha256"]:
+        return False
     return True
 
 
@@ -419,10 +426,15 @@ def build_exact_duplicate_relationships(ledger: Ledger, root_id: str | None = No
 def build_near_duplicate_relationships(
     ledger: Ledger, root_id: str | None = None, *, phash_distance: int = 10,
     dhash_distance: int = 10, max_files: int = 10_000,
+    max_pairwise_comparisons: int = 2_000_000,
 ) -> dict[str, Any]:
     """Materialize reviewable visual similarity; never promote it to exact identity."""
     if not 0 <= phash_distance <= 64 or not 0 <= dhash_distance <= 64:
         raise ValueError("perceptual-hash distances must be between 0 and 64")
+    if max_files < 1:
+        raise ValueError("max_files must be positive")
+    if max_pairwise_comparisons < 0:
+        raise ValueError("max_pairwise_comparisons must be non-negative")
     params: list[Any] = []
     sql = """
         SELECT a.*, f.root_id, f.content_sha256 AS current_sha256
@@ -450,6 +462,13 @@ def build_near_duplicate_relationships(
             f"near-duplicate pairwise comparison is capped at {max_files} files; narrow the root or raise the explicit limit"
         )
     candidates = sorted(latest.items())
+    estimated_comparisons = len(candidates) * (len(candidates) - 1) // 2
+    if estimated_comparisons > max_pairwise_comparisons:
+        raise ValueError(
+            "near-duplicate pairwise comparison requires "
+            f"{estimated_comparisons} comparisons, above the explicit budget of "
+            f"{max_pairwise_comparisons}; narrow the root or raise the budget deliberately"
+        )
     created = 0
     comparisons = 0
     for index, (left_id, (left_row, left)) in enumerate(candidates):
@@ -479,6 +498,7 @@ def build_near_duplicate_relationships(
         "candidate_file_count": len(candidates), "comparison_count": comparisons,
         "relationship_count": created, "phash_distance": phash_distance,
         "dhash_distance": dhash_distance,
+        "comparison_budget": max_pairwise_comparisons,
     }
 
 

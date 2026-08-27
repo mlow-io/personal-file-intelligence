@@ -6,7 +6,7 @@
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** RC1 — Safe Baseline Indexing
+**Current cursor:** RC2 — Contracts, Immutable Evidence, and Content Reuse
 
 ## Authority map
 
@@ -28,7 +28,7 @@ This branch deliberately defers MCP, SwiftUI, managed-vault storage, whole-Mac u
 
 ## Working foundation
 
-- Schema v8 ledger with forward migrations, diagnostics, verified backup, and portable export
+- Schema v10 ledger with forward migrations, diagnostics, verified backup, and portable export
 - Selected-root scan, streamed SHA-256, text extraction, FTS5, and exact duplicates
 - Versioned artifacts, corrections, taxonomies, provenance, and typed relationships
 - Durable jobs, item attempts, leases, escalation policies, and external-agent import
@@ -52,25 +52,24 @@ This branch deliberately defers MCP, SwiftUI, managed-vault storage, whole-Mac u
 | Architecture audit | M8 hardening design and PDF committed at `294d7b8`; 22 tests, source compilation, four skill validations, and representative PDF rendering passed |
 | Documentation authority | One active plan and concise status replace overlapping phase/checklist documents; implementation RFC remains temporary until final architecture reconciliation |
 | RC1 safe-scan core | Schema v9 adds scan generations, leases, partial traversal safety, materialization policy, paged hashing, stable-read rejection, and audit rehashing; 30 tests include v8 migration and expired-worker recovery |
+| RC1 composite index | Schema v10 adds durable pipeline runs, stages, and attempt history; `pfi index` and `pfi index --resume` cover catalog, hash, deterministic media, relationships, and summary with reuse and refusal tests; 35 tests pass |
 
 ## Release-candidate work remaining
 
-1. Safe scan generations, partial traversal, incremental/stale reads, hydration policy, and composite baseline index
-2. Shared JSON Schemas, immutable workflow/evidence semantics, atomic completion, and content-scoped reuse
-3. Resource profiles, byte-bounded queues, decode/output limits, and complexity refusal
-4. Persistent worker protocol, compact summary/cursor tools, and minimal `RunSpec`
-5. Failure injection, stress fixtures, end-to-end acceptance, final architecture/PDF, and operations documentation
+1. Shared JSON Schemas, immutable workflow/evidence semantics, atomic completion, and content-scoped reuse
+2. Resource profiles, byte-bounded queues, decode/output limits, and complexity refusal
+3. Persistent worker protocol, compact summary/cursor tools, and minimal `RunSpec`
+4. Failure injection, stress fixtures, end-to-end acceptance, final architecture/PDF, and operations documentation
 
 The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Known implementation risks
 
-- The safe scanner is implemented, but the parent baseline-index run and its stage-resume record are not yet built.
 - Several query/evidence paths outside hashing still materialize full result sets.
 - Provider completion is not yet one explicit all-or-nothing transaction.
 - Workflow registration can replace an existing version, and completed artifact UPSERT semantics need tightening.
 - Byte-derived evidence is file-scoped, so duplicate occurrences can repeat OCR or embedding work.
-- Near-duplicate construction is pairwise; 10,000 inputs allow 49,995,000 comparisons.
+- Near-duplicate construction now refuses above an explicit comparison budget, but bounded candidate generation is not yet implemented.
 - Resource declarations, queue byte bounds, host-pressure admission, and persistent model workers are not implemented.
 - External review exports absolute paths; privacy-preserving contact sheets/redaction remain future work.
 - Trusted `command-json` executables are a plugin boundary, not a sandbox.
@@ -86,4 +85,4 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Finish RC1 by adding the persistent composite baseline-index run over the verified scan/hash core, deterministic media evidence, exact/near relationships, and a bounded summary. Prove stage resumption and repeated-run reuse before advancing to shared contracts.
+Start RC2 by making workflow/provider/result contracts immutable and schema-validated, then replace the current multi-commit provider completion path with one atomic engine-owned transaction.

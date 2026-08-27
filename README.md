@@ -12,6 +12,7 @@ The kit maintains one SQLite ledger containing file identity, content hashes, ex
 
 - Incremental directory inventory with best-effort rename continuity
 - Optional SHA-256 content identity and exact-duplicate foundations
+- One resumable `pfi index` operation with durable catalog, hash, media, relationship, and summary stages
 - Text extraction for plain text, PDF, and DOCX
 - SQLite FTS5 lexical/path search
 - Exact-duplicate reports after hashing
@@ -38,7 +39,7 @@ There is deliberately no raw delete command, overwrite mode, autonomous purge, c
 
 ## Start on disposable data
 
-The existing commands are usable now, but broad personal-folder enrichment intentionally waits for the M8.1 first usable checkpoint. Exercise the current surface against a disposable root:
+The RC1 baseline is usable now on disposable or deliberately bounded roots. Broader personal-folder enrichment still waits for contract and resource hardening. Exercise the current surface with:
 
 ```sh
 cd ~/personal-file-intelligence
@@ -46,12 +47,13 @@ mkdir -p /tmp/pfi-demo
 printf 'Example receipt' > /tmp/pfi-demo/receipt.txt
 export PFI_STATE_DIR=/tmp/pfi-state
 bin/pfi init
-bin/pfi bootstrap
-bin/pfi scan /tmp/pfi-demo --hash
+bin/pfi index /tmp/pfi-demo
 bin/pfi extract-text --root /tmp/pfi-demo
 bin/pfi search receipt --root /tmp/pfi-demo --save-selection
 bin/pfi doctor
 ```
+
+The index result contains a stable `run_id`. Inspect it with `bin/pfi run-show RUN_ID`; after interruption, resume the immutable run with `bin/pfi index --resume RUN_ID`. The default `local_only` hydration policy does not deliberately download cloud placeholders.
 
 Mutation is deliberately a separate step. After reviewing `proposal-show` and `proposal-preflight`, persist the exact authority and then execute it:
 

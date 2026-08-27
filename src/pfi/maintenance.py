@@ -52,6 +52,9 @@ EXPORT_TABLES = (
     "audit_events",
     "ledger_backups",
     "maintenance_runs",
+    "pipeline_runs",
+    "pipeline_steps",
+    "pipeline_step_attempts",
 )
 
 
@@ -192,6 +195,23 @@ def doctor(ledger: Ledger, *, verify_paths: bool = True) -> dict[str, Any]:
                 "warning",
                 "Jobs were left running and may require resume or cancellation",
                 jobs=[dict(row) for row in active_jobs],
+            )
+        )
+
+    active_pipeline_runs = ledger.connection.execute(
+        """
+        SELECT run_id, kind, state, started_at, updated_at
+        FROM pipeline_runs WHERE state='running' ORDER BY started_at
+        """
+    ).fetchall()
+    if active_pipeline_runs:
+        issues.append(
+            _issue(
+                "pipelineRunNeedsResume",
+                "warning",
+                "Pipeline runs are still active and can be inspected or resumed by stable handle",
+                runs=[dict(row) for row in active_pipeline_runs[:100]],
+                repair="pfi run-show RUN_ID; pfi index --resume RUN_ID",
             )
         )
 

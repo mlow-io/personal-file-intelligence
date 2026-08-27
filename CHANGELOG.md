@@ -10,6 +10,8 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Added accepted ADRs for the hardening gate, staged baseline indexing, one-writer/resource-governor execution, immutable language-neutral contracts, and bounded `RunSpec` orchestration.
 - Added schema v9 durable scan generations, worker leases/recovery, complete-versus-partial traversal state, materialization tracking, explicit hydration policy, bounded checkpoints, and migration coverage from schema v8.
 - Added paged hashing, pre/post-read identity validation, idempotent hash reuse, bounded audit rehashing, and stale-input rejection.
+- Added schema v10 durable pipeline runs, fixed stage records, append-only attempt history, stable child handles, and the resumable `pfi index` / `pfi run-show` surface.
+- Added the complete baseline sequence for catalog, SHA-256, deterministic media fingerprints, exact/near relationships, and compact summary, with unchanged-work reuse and explicit media/comparison refusal ceilings.
 
 ### Changed
 
@@ -19,6 +21,7 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Reconciled the README, quick start, North Star, phase, plan, implementation ledger, status, architecture, roadmap, and durable-agent read order with the M8.1 gate.
 - Consolidated overlapping phase and implementation ledgers into one active release-candidate plan and one concise status document; Git and the changelog remain the detailed historical record.
 - Replaced whole-run seen-file lists with generation-based disappearance reconciliation; only a complete traversal may mark unseen occurrences missing.
+- Promoted Pillow and NumPy to core dependencies because deterministic thumbnails and perceptual hashes are part of baseline indexing rather than optional model enrichment.
 
 ## 0.2.0 - 2026-08-25
 

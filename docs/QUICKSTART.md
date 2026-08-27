@@ -1,28 +1,26 @@
 # Immediate Personal Quick Start
 
-**Release-candidate note:** Use the current commands on disposable or deliberately bounded test roots while execution hardening is in progress. Broad personal-folder indexing and model enrichment begin after the safe baseline-index acceptance gate in [`current/PLAN.md`](current/PLAN.md).
+**Release-candidate note:** RC1 baseline indexing is complete. Use it on disposable or deliberately bounded roots while provider-contract and resource hardening continue; broad personal-folder model enrichment still waits for later acceptance gates in [`current/PLAN.md`](current/PLAN.md).
 
 ```sh
 cd ~/personal-file-intelligence
 mkdir -p /tmp/pfi-demo
 printf 'Example receipt' > /tmp/pfi-demo/receipt.txt
 export PFI_STATE_DIR=/tmp/pfi-state
-bin/pfi bootstrap
-bin/pfi scan /tmp/pfi-demo --hash
+bin/pfi index /tmp/pfi-demo
 bin/pfi doctor
 ```
 
-`bootstrap` loads bundled workflows, taxonomies, deterministic/native/optional-model providers, escalation policies, and pinned candidate releases. It is idempotent and does not download model weights.
+`index` registers only the deterministic media components it needs and does not download model weights. It returns a durable run handle. Use `bin/pfi run-show RUN_ID` to inspect stage/attempt history and `bin/pfi index --resume RUN_ID` after interruption. Run `bootstrap` separately before using the broader optional workflow/model catalog; bootstrap itself is idempotent and does not download weights.
 
 ## Cheap media fingerprints
 
 ```sh
-bin/pfi job-create media-fingerprints --root /absolute/bounded-root --policy personal-default@2
-bin/pfi job-run JOB_ID --worker-id codex
-bin/pfi relationships-build-near --root /absolute/bounded-root
+bin/pfi index /absolute/bounded-root \
+  --max-media-items 5000 --max-pairwise-comparisons 2000000
 ```
 
-This creates local normalized thumbnails and dHash/pHash evidence. Reported near duplicates remain inferred and unreviewed; SHA-256 identity remains the exact tier.
+This creates SHA-256 identity, local normalized thumbnails, dHash/pHash evidence, and exact/inferred duplicate relationships. Reported near duplicates remain inferred and unreviewed; SHA-256 remains the exact tier. Exceeding a declared media/comparison ceiling produces a resumable partial run instead of unbounded work.
 
 ## Native document OCR
 

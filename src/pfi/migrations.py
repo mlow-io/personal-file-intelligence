@@ -448,6 +448,63 @@ MIGRATIONS: tuple[Migration, ...] = (
             ON scans(root_id) WHERE state='running';
         """,
     ),
+    Migration(
+        version=10,
+        name="durable bounded pipeline runs and steps",
+        sql=r"""
+        CREATE TABLE IF NOT EXISTS pipeline_runs (
+            run_id TEXT PRIMARY KEY,
+            kind TEXT NOT NULL,
+            schema_version INTEGER NOT NULL,
+            root_ids_json TEXT NOT NULL,
+            spec_json TEXT NOT NULL,
+            spec_hash TEXT NOT NULL,
+            state TEXT NOT NULL,
+            started_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            completed_at TEXT,
+            error TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_pipeline_runs_kind_started
+            ON pipeline_runs(kind, started_at);
+
+        CREATE TABLE IF NOT EXISTS pipeline_steps (
+            step_id TEXT PRIMARY KEY,
+            run_id TEXT NOT NULL REFERENCES pipeline_runs(run_id) ON DELETE CASCADE,
+            ordinal INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            state TEXT NOT NULL,
+            attempt_count INTEGER NOT NULL DEFAULT 0,
+            handle_type TEXT,
+            handle_id TEXT,
+            result_json TEXT,
+            error TEXT,
+            started_at TEXT,
+            updated_at TEXT NOT NULL,
+            completed_at TEXT,
+            UNIQUE(run_id, ordinal),
+            UNIQUE(run_id, name)
+        );
+        CREATE INDEX IF NOT EXISTS idx_pipeline_steps_run_state
+            ON pipeline_steps(run_id, state, ordinal);
+
+        CREATE TABLE IF NOT EXISTS pipeline_step_attempts (
+            step_attempt_id TEXT PRIMARY KEY,
+            step_id TEXT NOT NULL REFERENCES pipeline_steps(step_id) ON DELETE CASCADE,
+            attempt_number INTEGER NOT NULL,
+            state TEXT NOT NULL,
+            handle_type TEXT,
+            handle_id TEXT,
+            result_json TEXT,
+            error TEXT,
+            started_at TEXT NOT NULL,
+            completed_at TEXT,
+            UNIQUE(step_id, attempt_number)
+        );
+        CREATE INDEX IF NOT EXISTS idx_pipeline_step_attempts_step
+            ON pipeline_step_attempts(step_id, attempt_number);
+        """,
+    ),
 )
 
 

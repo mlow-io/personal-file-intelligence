@@ -186,6 +186,7 @@ def create_evidence_job(
     workflow_version: str | None = None,
     selection_id: str | None = None,
     root_id: str | None = None,
+    job_id: str | None = None,
 ) -> dict[str, Any]:
     coverage = evidence_coverage(
         ledger, workflow=workflow, workflow_version=workflow_version,
@@ -209,7 +210,11 @@ def create_evidence_job(
             if need["kind"] not in supported and "*" not in supported:
                 raise ValueError(f"provider {tier['provider']} does not advertise {need['kind']}")
         prepared.append((need, tiers))
-    job_id = str(uuid.uuid4())
+    job_id = job_id or str(uuid.uuid4())
+    if ledger.connection.execute(
+        "SELECT 1 FROM jobs WHERE job_id=?", (job_id,)
+    ).fetchone() is not None:
+        raise ValueError(f"job_id already exists: {job_id}")
     now = utc_now()
     request = {
         "workflow": workflow,

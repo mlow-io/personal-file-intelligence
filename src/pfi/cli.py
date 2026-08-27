@@ -60,6 +60,7 @@ from .plans import (
     transaction_recovery,
     undo_transaction,
 )
+from .pipeline import baseline_index, pipeline_run_details
 from .scanner import (
     HYDRATION_POLICIES,
     exact_duplicate_groups,
@@ -134,6 +135,30 @@ def build_parser() -> argparse.ArgumentParser:
         "scan-recover", help="Mark expired running scans failed while retaining checkpoints"
     )
     scan_recover.add_argument("--root")
+
+    index = commands.add_parser(
+        "index", help="Run or resume the durable bounded baseline index"
+    )
+    index.add_argument("path", nargs="?")
+    index.add_argument("--resume", dest="resume_run_id")
+    index.add_argument("--include-hidden", action="store_true")
+    index.add_argument(
+        "--hydration-policy", choices=sorted(HYDRATION_POLICIES), default="local_only"
+    )
+    index.add_argument("--audit-rehash", type=int, default=0, dest="audit_rehash_limit")
+    index.add_argument("--catalog-batch-size", type=int, default=250)
+    index.add_argument("--hash-page-size", type=int, default=250)
+    index.add_argument("--worker-id", default="pfi-baseline")
+    index.add_argument("--lease-seconds", type=int, default=300)
+    index.add_argument("--phash-distance", type=int, default=10)
+    index.add_argument("--dhash-distance", type=int, default=10)
+    index.add_argument("--max-near-files", type=int, default=10_000)
+    index.add_argument("--max-pairwise-comparisons", type=int, default=2_000_000)
+    index.add_argument("--max-media-items", type=int, default=5_000)
+
+    run_show = commands.add_parser("run-show", help="Inspect a durable pipeline run")
+    run_show.add_argument("run_id")
+    run_show.add_argument("--attempt-limit", type=int, default=100)
 
     hash_command = commands.add_parser("hash", help="Hash active files that lack content identity")
     hash_command.add_argument("--root")
@@ -235,6 +260,7 @@ def build_parser() -> argparse.ArgumentParser:
     near_relationships.add_argument("--phash-distance", type=int, default=10)
     near_relationships.add_argument("--dhash-distance", type=int, default=10)
     near_relationships.add_argument("--max-files", type=int, default=10_000)
+    near_relationships.add_argument("--max-pairwise-comparisons", type=int, default=2_000_000)
 
     provenance_link = commands.add_parser("provenance-link", help="Link an artifact to a file or artifact input")
     provenance_link.add_argument("artifact_id")
@@ -411,7 +437,7 @@ def dispatch(args: argparse.Namespace) -> Any:
                 for table in (
                     "roots", "files", "content_objects", "artifacts", "vector_artifacts",
                     "providers", "model_releases", "eval_sets", "eval_runs", "jobs",
-                    "selections", "proposals", "transactions",
+                    "pipeline_runs", "selections", "proposals", "transactions",
                 )
             }
             active_files = ledger.connection.execute("SELECT COUNT(*) AS count FROM files WHERE status='active'").fetchone()["count"]
@@ -456,6 +482,28 @@ def dispatch(args: argparse.Namespace) -> Any:
                     ledger, root_id=resolve_root_id(ledger, args.root)
                 )
             }
+        if args.command == "index":
+            return baseline_index(
+                ledger,
+                args.path,
+                resume_run_id=args.resume_run_id,
+                include_hidden=args.include_hidden,
+                hydration_policy=args.hydration_policy,
+                audit_rehash_limit=args.audit_rehash_limit,
+                catalog_batch_size=args.catalog_batch_size,
+                hash_page_size=args.hash_page_size,
+                worker_id=args.worker_id,
+                lease_seconds=args.lease_seconds,
+                phash_distance=args.phash_distance,
+                dhash_distance=args.dhash_distance,
+                max_near_files=args.max_near_files,
+                max_pairwise_comparisons=args.max_pairwise_comparisons,
+                max_media_items=args.max_media_items,
+            )
+        if args.command == "run-show":
+            return pipeline_run_details(
+                ledger, args.run_id, attempt_limit=args.attempt_limit
+            )
         if args.command == "hash":
             return hash_files(
                 ledger,
@@ -589,6 +637,7 @@ def dispatch(args: argparse.Namespace) -> Any:
             return build_near_duplicate_relationships(
                 ledger, resolve_root_id(ledger, args.root), phash_distance=args.phash_distance,
                 dhash_distance=args.dhash_distance, max_files=args.max_files,
+                max_pairwise_comparisons=args.max_pairwise_comparisons,
             )
         if args.command == "provenance-link":
             return link_artifact_input(

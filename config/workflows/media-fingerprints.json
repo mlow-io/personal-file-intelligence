@@ -6,13 +6,21 @@
       "kind": "media.normalized-thumbnail",
       "required": true,
       "provider": "deterministic-media",
-      "applies_to": {"mime_prefixes": ["image/"]}
+      "applies_to": {
+        "mime_prefixes": ["image/"],
+        "materialization_states": ["local"],
+        "requires_content_sha256": true
+      }
     },
     {
       "kind": "media.perceptual-hash",
       "required": true,
       "provider": "deterministic-media",
-      "applies_to": {"mime_prefixes": ["image/"]}
+      "applies_to": {
+        "mime_prefixes": ["image/"],
+        "materialization_states": ["local"],
+        "requires_content_sha256": true
+      }
     }
   ]
 }
