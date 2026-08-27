@@ -1,6 +1,6 @@
 # Immediate Personal Quick Start
 
-**M8.1 note:** Use the current commands on disposable or deliberately bounded test roots while execution hardening is in progress. Broad personal-folder indexing and model enrichment begin after the first usable checkpoint in [`current/M8_IMPLEMENTATION.md`](current/M8_IMPLEMENTATION.md).
+**Release-candidate note:** Use the current commands on disposable or deliberately bounded test roots while execution hardening is in progress. Broad personal-folder indexing and model enrichment begin after the safe baseline-index acceptance gate in [`current/PLAN.md`](current/PLAN.md).
 
 ```sh
 cd ~/personal-file-intelligence

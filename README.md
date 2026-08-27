@@ -2,9 +2,9 @@
 
 A rapid, headless personal file-intelligence engine for Codex, Claude, scripts, and a future RoteOrganizerMac adapter.
 
-Current development is on the headless, Codex-operated M8.1 execution-hardening cursor. The completed v0.2 foundation remains on `main` at `35f7bc5`; see the [current phase declaration](docs/current/PHASE.md) and [canonical hardening design](docs/current/M8_EXECUTION_HARDENING.md).
+Current development is on the headless, Codex-operated release-candidate plan. The completed v0.2 foundation remains on `main` at `35f7bc5`; see the [active plan](docs/current/PLAN.md), [current status](docs/current/STATUS.md), and temporary [hardening design RFC](docs/current/M8_EXECUTION_HARDENING.md).
 
-M8 progress and blocked dependencies are tracked in the [implementation ledger](docs/current/M8_IMPLEMENTATION.md).
+`PLAN.md` is the only active implementation checklist. Git history and the changelog preserve completed milestone detail.
 
 The kit maintains one SQLite ledger containing file identity, content hashes, extracted text, model evidence, embeddings, jobs, immutable selections, proposals, transaction journals, and undo state. Agents call the JSON-first `pfi` CLI through workflow skills. They do not move files directly.
 
@@ -102,11 +102,9 @@ The future Rote integration should call the same domain contracts or import the 
 ## Documentation
 
 - [North Star](docs/current/NORTH_STAR.md)
-- [Current phase and branch demarcation](docs/current/PHASE.md)
 - [M8 execution-hardening design](docs/current/M8_EXECUTION_HARDENING.md) ([PDF](docs/current/M8_EXECUTION_HARDENING.pdf))
-- [M8 implementation ledger](docs/current/M8_IMPLEMENTATION.md)
 - [Immediate quick start](docs/QUICKSTART.md)
-- [Active build plan](docs/current/PLAN.md)
+- [Active release-candidate plan](docs/current/PLAN.md)
 - [Build status ledger](docs/current/STATUS.md)
 - [Architecture decisions](docs/current/DECISIONS.md)
 - [Changelog](CHANGELOG.md)

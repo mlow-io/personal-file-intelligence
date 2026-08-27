@@ -15,6 +15,7 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Clarified that M8 remains headless and directly Codex-operated while evaluation, provider pipelines, and model selection are built; MCP and SwiftUI are deferred.
 - Moved the active cursor to M8.1. Safe incremental indexing, atomic immutable evidence, resource and complexity bounds, and summary-first agent inspection now precede broad model downloads and the first personal-corpus enrichment run.
 - Reconciled the README, quick start, North Star, phase, plan, implementation ledger, status, architecture, roadmap, and durable-agent read order with the M8.1 gate.
+- Consolidated overlapping phase and implementation ledgers into one active release-candidate plan and one concise status document; Git and the changelog remain the detailed historical record.
 
 ## 0.2.0 - 2026-08-25
 

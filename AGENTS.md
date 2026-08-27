@@ -7,15 +7,14 @@ This repository is the rapid headless companion to RoteOrganizerMac. It is a per
 Read these before substantial work:
 
 - `docs/current/NORTH_STAR.md` - product purpose, boundaries, and end state
-- `docs/current/PHASE.md` - current branch demarcation and operating scope
 - `docs/current/M8_EXECUTION_HARDENING.md` - canonical resource, scan, contract, persistence, and orchestration design for M8
-- `docs/current/M8_IMPLEMENTATION.md` - active checked implementation and blocked-work ledger
-- `docs/current/PLAN.md` - active milestones and acceptance criteria
+- `docs/current/PLAN.md` - the only active implementation checklist and acceptance criteria
 - `docs/current/STATUS.md` - current cursor, completed work, validation, and known risks
 - `docs/current/DECISIONS.md` - append-only architecture decision ledger
+- `docs/ARCHITECTURE.md` - architecture implemented in code; reconcile it at release-candidate completion
 - `CHANGELOG.md` - user-visible implementation history
 
-Update `STATUS.md` and `CHANGELOG.md` with every completed implementation milestone. Add or supersede an ADR when an architectural invariant changes.
+Update `STATUS.md` and `CHANGELOG.md` at coherent implementation milestones, not after every command. Add or supersede an ADR only when an architectural invariant or expensive-to-reverse contract changes.
 
 ## Invariants
 

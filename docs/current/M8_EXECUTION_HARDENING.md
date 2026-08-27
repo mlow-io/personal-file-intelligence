@@ -4,7 +4,7 @@
 **Updated:** August 27, 2026\
 **Operating mode:** Headless, Codex-operated, selected-root only\
 **PFI:** Personal File Intelligence\
-**Implementation authority:** [`M8_IMPLEMENTATION.md`](M8_IMPLEMENTATION.md)
+**Implementation authority:** [`PLAN.md`](PLAN.md)
 
 ## Executive decision
 

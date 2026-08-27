@@ -1,103 +1,88 @@
-# Build Status Ledger
+# Release-Candidate Status
 
 **Updated:** August 27, 2026
-**Current cursor:** M8.1 - Execution and Contract Hardening
 
-## Baseline already complete
+**Branch:** `m8-headless-codex-pipeline-lab`
 
-- Standalone Git repository and JSON-first `pfi` CLI
-- SQLite ledger migrated through schema v8
-- Selected-root scanning and SHA-256 hashing
-- Plain text, PDF, and DOCX extraction
-- FTS5 search and optional MPS text embeddings
-- Versioned external evidence import
-- Exact duplicate reports
-- Sensitive-media tier scaffold and agent-review fallback
-- Immutable selections and plan hashes
-- Same-root no-overwrite move, journal, and undo
-- Four shared Codex/Claude skills
+**Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-Baseline commit: `f111c06 feat: add headless personal file intelligence kit`
+**Current cursor:** RC1 — Safe Baseline Indexing
 
-## Completed milestones
+## Authority map
 
-- M1 - Durable project state
-- M2 - Ledger lifecycle and diagnostics
-- M3 - Evidence graph, requirements, taxonomies, and relationships
-- M4 - Jobs, providers, and escalation
-- M5 - Query and organization compiler
-- M6 - Transaction expansion and capabilities
-- M7 - Agent surface and end-to-end acceptance
+- [`NORTH_STAR.md`](NORTH_STAR.md): purpose and invariants
+- [`M8_EXECUTION_HARDENING.md`](M8_EXECUTION_HARDENING.md): temporary implementation RFC
+- [`PLAN.md`](PLAN.md): only active checklist and acceptance criteria
+- [`STATUS.md`](STATUS.md): current cursor, validation, risks, and remaining external work
+- [`DECISIONS.md`](DECISIONS.md): consequential architecture decisions only
+- [`../ARCHITECTURE.md`](../ARCHITECTURE.md): implemented architecture, reconciled and rendered at release-candidate completion
+- [`../../CHANGELOG.md`](../../CHANGELOG.md): user-visible milestone history
 
-## Current milestone
+The former phase declaration and separate M8 checklist were merged into this authority set. Git history preserves their detail.
 
-The v0.2 foundation remains preserved on `main` at `35f7bc5`. M8 evaluation infrastructure and initial deterministic/local/cloud provider scaffolds are present. The current gate is now M8.1: harden incremental indexing, provider contracts, atomic evidence persistence, immutable releases, resource admission, complexity limits, local-model workers, and compact agent summaries before broad model downloads or a real-corpus enrichment run.
+## Operating boundary
 
-Canonical design: [`M8_EXECUTION_HARDENING.md`](M8_EXECUTION_HARDENING.md)
+PFI remains headless and directly operated by Codex or Claude through repository skills and `bin/pfi`. SQLite is canonical state. Providers produce evidence; they do not mutate files or own the ledger. Organization still requires immutable selection, exact proposal, live preflight, expiring capability, journaled execution, and unchanged-state undo.
 
-## Validation history
+This branch deliberately defers MCP, SwiftUI, managed-vault storage, whole-Mac unattended indexing, large model downloads, and paid cloud calls.
 
-- 2026-08-25: Four baseline tests passed.
-- 2026-08-25: Disposable scan, hash, text extraction, FTS search, saved selection, exact duplicate report, proposal, preflight, move, and undo passed.
-- 2026-08-25: Four skills validated and were linked into both `~/.codex/skills` and `~/.claude/skills`.
-- 2026-08-25: Existing default ledger migrated from schema v1 to v2 without data loss.
-- 2026-08-25: `doctor --no-paths` reported SQLite integrity OK and zero consistency issues.
-- 2026-08-25: Verified SQLite backup created and recorded with SHA-256.
-- 2026-08-25: Seven automated tests passed after migration and maintenance work.
-- 2026-08-25: Evidence coverage exercised missing, ready, stale, and corrected states.
-- 2026-08-25: Taxonomy immutability, artifact provenance, and exact duplicate relationships validated.
-- 2026-08-25: Nine automated tests passed after the evidence knowledge layer.
-- 2026-08-25: Built-in text jobs completed once and resumed without repeating successful items.
-- 2026-08-25: External-agent request/export/import and expired-lease recovery validated.
-- 2026-08-25: Eleven automated tests passed after provider and job orchestration.
-- 2026-08-25: Identical QuerySpec runs reused the same immutable selection; changed membership produced an explicit refresh diff.
-- 2026-08-25: Organization compilation produced stable plans and saved-rule shadow runs diffed projected actions.
-- 2026-08-25: Thirteen automated tests passed after typed intent compilation.
-- 2026-08-25: Plan-bound capabilities rejected effect mismatch and protected move/copy/quarantine execution.
-- 2026-08-25: Verified copy and private quarantine both completed and undid without altering the original bytes.
-- 2026-08-25: Fifteen automated tests passed after transaction expansion.
-- 2026-08-25: Four updated skills passed `quick_validate.py` and remained linked into both Codex and Claude.
-- 2026-08-25: Complete disposable index → needs → providers → external result → query → organization → capability → move → undo acceptance test passed.
-- 2026-08-25: Seventeen automated tests passed, including the trusted JSON-command provider skeleton; source compilation and diff checks passed.
-- 2026-08-25: Default ledger migrated to schema v6, bundled stack bootstrapped, and `doctor --no-paths` reported zero issues.
-- 2026-08-25: Post-bootstrap verified backup created at `ledger-20260825T093826_014695_0000.sqlite3` with SHA-256 `a5bd334a1b008f04997b36a883e3187c879ebd0c6312d123743bf84b9d35c2f5`.
-- 2026-08-25: Schema v7 added immutable model releases, hash-pinned evaluation sets, append-only annotation corrections, isolated predictions, resource/cost/privacy measurements, task metrics, and durable reports.
-- 2026-08-25: Nineteen automated tests passed, including command-provider evaluation, external-agent result import, calibration/cost accounting, correction history, and proof that benchmark predictions do not become production evidence.
-- 2026-08-25: Deterministic media provider added EXIF-aware normalized thumbnails, content-addressed derived storage, dHash/pHash evidence, and bounded inferred near-duplicate relationships.
-- 2026-08-25: Twenty automated tests passed after perceptual media processing; exact SHA identity remains distinct from reviewable visual similarity.
-- 2026-08-25: Native Swift Apple Vision provider compiled in release mode and successfully recognized a generated invoice image using macOS 26 structured document recognition; OCR remains local and reports structured content plus confidence.
-- 2026-08-25: Schema v8 bound binary vectors one-to-one to immutable evidence artifacts. Declared evidence dependencies now block downstream job items until current upstream artifacts exist, then record exact provenance.
-- 2026-08-25: Nomic 768d and SigLIP2 Base 224 local runners, provider manifests, workflows, policies, model releases, and exact Hugging Face commit locks were added without downloading weights.
-- 2026-08-25: Twenty-one automated tests passed, including dependency release, vector persistence, upstream provenance, and pinned-release vector search. Disposable schema-v8 bootstrap and diagnostics passed with zero issues.
-- 2026-08-25: Optional Gemini Embedding 2 and Gemini 3.7 Flash providers were added behind explicit environment credentials and cloud policy. No cloud request was made; credentialed evaluation remains pending.
-- 2026-08-25: Multi-release/repeated provider benchmarking, document/OCR/retrieval corpus templates, and a model-decision record template completed the first evaluation control plane. The updated enrichment skill passed validation and remains shared by Codex and Claude.
-- 2026-08-25: Sensitive-media consensus now combines separate Apple system and pinned ViT evidence, accepts only agreement, and escalates ambiguity to non-cloud review. The Swift provider compiled; live probing showed Apple analysis disabled by the current macOS policy setting.
-- 2026-08-25: Twenty-two tests passed; schema-v8 bootstrap registered 11 providers, eight workflows, seven policies, and seven model releases with zero diagnostic issues.
-- 2026-08-25: The default ledger was backed up to `ledger-20260825T101921_674480_0000.sqlite3` (SHA-256 `1f0997eff00fc9b71928422ec85bd817a52fb19a7042cf450f4343e81a964087`), bootstrapped with the complete M8 registry, and passed integrity/consistency diagnostics with zero issues.
-- 2026-08-25: The pinned Falconsai ViT loaded from the local cache on MPS and classified a synthetic safe landscape with unsafe score `0.00432`. Its slow image processor is now explicit to prevent a future Transformers default from silently changing benchmark output. Nomic and SigLIP2 weights remain intentionally undownloaded pending a bounded pilot corpus.
-- 2026-08-27: Audited the current scanner, hashing, media, relationship, vector, workflow, evidence, job, and export paths against the earlier Rote Organizer, Gemini Organizer, File Scanner, and MediaVault lessons.
-- 2026-08-27: Persisted the canonical M8.1 design for scan generations, partial traversal safety, iCloud hydration policy, content-scoped evidence, JSON Schema contracts, engine-owned atomic completion, resource profiles, byte-bounded queues, complexity ceilings, persistent model workers, summary-first agent tools, and minimal `RunSpec` orchestration.
-- 2026-08-27: Rendered the matching 11-page technical-memo PDF, verified its metadata and renderability, and visually inspected representative first, middle, and final pages.
-- 2026-08-27: Twenty-two automated tests passed; source compilation, diff checks, and all four repository skill validations passed after the documentation reconciliation.
+## Working foundation
 
-## Known risks
+- Schema v8 ledger with forward migrations, diagnostics, verified backup, and portable export
+- Selected-root scan, streamed SHA-256, text extraction, FTS5, and exact duplicates
+- Versioned artifacts, corrections, taxonomies, provenance, and typed relationships
+- Durable jobs, item attempts, leases, escalation policies, and external-agent import
+- Typed query and organization compilers with immutable selections and shadow rules
+- Capability-bound move/copy/quarantine, root locks, journal, recovery inspection, and undo
+- Evaluation sets, pinned model releases, metrics, reports, and isolated predictions
+- EXIF-normalized thumbnails, deterministic dHash/pHash, inferred visual relationships, and native Vision OCR
+- Optional pinned Nomic, SigLIP2, sensitive-media, Gemini embedding, and Gemini VLM provider scaffolds
+- Four repository-backed Codex/Claude skills sharing the CLI and ledger
 
-- Rename continuity is best effort.
-- Model IDs and sensitive-media thresholds are intentionally unselected.
-- External review exposes explicit local paths and needs redaction/contact-sheet privacy modes before broader distribution.
-- The bundled runner is synchronous; there is no launchd worker or background scheduling UI.
-- Partial transactions support inspection and safe undo/replan, not forward resume.
-- The scanner still materializes hash candidates and uses whole-run seen-file state; incomplete-traversal and iCloud-placeholder semantics need hardening before a broad scan.
-- Provider completion is not yet one explicit all-or-nothing transaction, and completed artifact UPSERT behavior needs to become immutable generation behavior.
-- Production workflow definitions can still be replaced under the same version and need immutable workflow releases.
-- Byte-derived evidence is still file-scoped, so exact duplicate occurrences can repeat OCR or embedding work.
-- Near-duplicate relationship building is pairwise and a 10,000-file cap still permits 49,995,000 comparisons.
-- Vector retrieval and some evidence/query paths materialize whole result sets; they remain personal-corpus prototypes until bounded summaries and measured thresholds land.
-- Resource declarations, byte-bounded queues, memory-pressure admission, and persistent model workers are not implemented.
-- Registered `command-json` providers are trusted local executables and are not sandboxed by PFI.
-- Perceptual hashes and Vision OCR exist; calibrated image embeddings and production sensitive-media thresholds remain evaluation work.
-- MCP and the native SwiftUI control plane are not implemented yet.
+## Milestone validation
+
+| Milestone | Evidence |
+|---|---|
+| v0.1 baseline | Disposable scan → hash → extract → search → selection → proposal → move → undo passed; baseline commit `f111c06` |
+| v0.2 foundation | Schema migrations, evidence graph, jobs, specs, capabilities, recovery, and complete disposable acceptance reached 17 tests; foundation commit `35f7bc5` |
+| M8 evaluation | Schema v7/v8 evaluation and artifact-vector controls, multi-provider reports, and model-release identity reached 22 tests |
+| Deterministic/native providers | Media fingerprints and near relationships passed fixtures; Swift Vision OCR compiled and recognized a generated invoice |
+| Optional providers | Nomic/SigLIP2 and Gemini runners were registered without weight downloads or cloud calls; cached Falconsai ViT executed only as a runtime probe |
+| Default ledger | Backed up, migrated to schema v8, bootstrapped with 11 providers/eight workflows/seven policies/seven releases, and passed integrity diagnostics |
+| Architecture audit | M8 hardening design and PDF committed at `294d7b8`; 22 tests, source compilation, four skill validations, and representative PDF rendering passed |
+| Documentation authority | One active plan and concise status replace overlapping phase/checklist documents; implementation RFC remains temporary until final architecture reconciliation |
+
+## Release-candidate work remaining
+
+1. Safe scan generations, partial traversal, incremental/stale reads, hydration policy, and composite baseline index
+2. Shared JSON Schemas, immutable workflow/evidence semantics, atomic completion, and content-scoped reuse
+3. Resource profiles, byte-bounded queues, decode/output limits, and complexity refusal
+4. Persistent worker protocol, compact summary/cursor tools, and minimal `RunSpec`
+5. Failure injection, stress fixtures, end-to-end acceptance, final architecture/PDF, and operations documentation
+
+The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
+
+## Known implementation risks
+
+- The current scanner keeps whole-run seen-file state and cannot yet distinguish a complete traversal from partial enumeration.
+- Hash candidates and several query/evidence paths materialize full result sets.
+- Provider completion is not yet one explicit all-or-nothing transaction.
+- Workflow registration can replace an existing version, and completed artifact UPSERT semantics need tightening.
+- Byte-derived evidence is file-scoped, so duplicate occurrences can repeat OCR or embedding work.
+- Near-duplicate construction is pairwise; 10,000 inputs allow 49,995,000 comparisons.
+- Resource declarations, queue byte bounds, host-pressure admission, and persistent model workers are not implemented.
+- External review exports absolute paths; privacy-preserving contact sheets/redaction remain future work.
+- Trusted `command-json` executables are a plugin boundary, not a sandbox.
+- Rename continuity and hard-link modeling remain best effort.
+
+## Model and external validation deliberately remaining
+
+- Download and benchmark Nomic and SigLIP2 only after the generic runtime is hardened.
+- Calibrate sensitive-media thresholds on an owner-labeled private corpus; Apple system analysis is disabled by current host policy.
+- Invoke Gemini challengers only with explicit credentials, privacy policy, and cost approval.
+- Convert measured winners to Core ML only when conversion improves the actual deployment path.
+- Run broader personal-folder pilots only after the disposable release-candidate acceptance suite passes.
 
 ## Next action
 
-Implement the M8.1 hardening sequence in `M8_IMPLEMENTATION.md`, beginning with scan generations/partial semantics and the shared JSON contract layer. Reach the first usable checkpoint—safe incremental indexing, atomic immutable evidence writes, resource/complexity bounds, bounded decoding, and summary output—on a disposable stress corpus. Then index one owner-selected bounded directory and intentionally download only the local candidates needed for its evaluation sets. Do not add a third sensitive model until the first two-candidate error analysis shows an independent failure mode worth covering.
+Implement RC1 in [`PLAN.md`](PLAN.md), starting with the schema migration and scanner model for durable scan generations. Prove complete-versus-partial behavior and idempotent incremental reuse on disposable fixtures before adding the composite baseline-index command.
