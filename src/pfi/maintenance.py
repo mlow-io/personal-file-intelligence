@@ -165,6 +165,23 @@ def doctor(ledger: Ledger, *, verify_paths: bool = True) -> dict[str, Any]:
             )
         )
 
+    interrupted_scans = ledger.connection.execute(
+        """
+        SELECT scan_id, root_id, state, started_at, heartbeat_at, lease_owner, lease_expires_at
+        FROM scans WHERE state='running' ORDER BY started_at
+        """
+    ).fetchall()
+    if interrupted_scans:
+        issues.append(
+            _issue(
+                "scanNeedsRecovery",
+                "warning",
+                "Scans are still marked running; expired leases can be recovered without discarding catalog checkpoints",
+                scans=[dict(row) for row in interrupted_scans[:100]],
+                repair="pfi scan-recover",
+            )
+        )
+
     active_jobs = ledger.connection.execute(
         "SELECT job_id, kind, state, started_at FROM jobs WHERE state='running'"
     ).fetchall()

@@ -407,6 +407,47 @@ MIGRATIONS: tuple[Migration, ...] = (
         );
         """,
     ),
+    Migration(
+        version=9,
+        name="durable scan generations and materialization state",
+        sql=r"""
+        ALTER TABLE roots ADD COLUMN last_complete_scan_id TEXT REFERENCES scans(scan_id);
+
+        ALTER TABLE scans ADD COLUMN hydration_policy TEXT NOT NULL DEFAULT 'local_only';
+        ALTER TABLE scans ADD COLUMN include_hidden INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE scans ADD COLUMN enumeration_complete INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE scans ADD COLUMN missing_count INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE scans ADD COLUMN skipped_hydration_count INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE scans ADD COLUMN stale_input_count INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE scans ADD COLUMN reused_hash_count INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE scans ADD COLUMN audit_rehash_count INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE scans ADD COLUMN errors_json TEXT NOT NULL DEFAULT '[]';
+        ALTER TABLE scans ADD COLUMN checkpoint_json TEXT NOT NULL DEFAULT '{}';
+        ALTER TABLE scans ADD COLUMN lease_owner TEXT;
+        ALTER TABLE scans ADD COLUMN lease_expires_at TEXT;
+        ALTER TABLE scans ADD COLUMN heartbeat_at TEXT;
+
+        ALTER TABLE files ADD COLUMN materialization_state TEXT NOT NULL DEFAULT 'unknown';
+        ALTER TABLE files ADD COLUMN materialization_checked_at TEXT;
+
+        UPDATE scans
+        SET state='complete', enumeration_complete=1
+        WHERE state='completed';
+
+        UPDATE scans
+        SET state='failed', completed_at=COALESCE(completed_at, CURRENT_TIMESTAMP),
+            enumeration_complete=0, error_count=error_count + 1,
+            errors_json='[{"kind":"migration_recovery","error":"running scan was interrupted before schema v9"}]'
+        WHERE state='running';
+
+        CREATE INDEX IF NOT EXISTS idx_files_root_scan_status
+            ON files(root_id, last_scan_id, status);
+        CREATE INDEX IF NOT EXISTS idx_scans_root_started
+            ON scans(root_id, started_at);
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_one_running_scan_per_root
+            ON scans(root_id) WHERE state='running';
+        """,
+    ),
 )
 
 

@@ -22,15 +22,15 @@ This is the repository’s only active implementation checklist. [`M8_EXECUTION_
 
 ## RC1 — Safe baseline indexing
 
-- [ ] Add durable scan generations with `running`, `complete`, `partial`, `failed`, and `cancelled` states
-- [ ] Track occurrences with `last_seen_scan_id`; remove whole-run `seen_ids` and large `NOT IN` disappearance updates
-- [ ] Mark unseen occurrences missing only after a complete traversal
-- [ ] Record materialization state and require `local_only`, `allow_download`, or `require_approval` hydration policy
-- [ ] Page hash candidates and checkpoint without loading the whole candidate set
-- [ ] Compare pre/post fingerprints around every content read and reject stale results
-- [ ] Preserve SHA/evidence reuse for unchanged bytes and support bounded audit rehashing
+- [x] Add durable scan generations with `running`, `complete`, `partial`, `failed`, and `cancelled` states
+- [x] Track occurrences with `last_seen_scan_id`; remove whole-run `seen_ids` and large `NOT IN` disappearance updates
+- [x] Mark unseen occurrences missing only after a complete traversal
+- [x] Record materialization state and require `local_only`, `allow_download`, or `require_approval` hydration policy
+- [x] Page hash candidates and checkpoint without loading the whole candidate set
+- [x] Compare pre/post fingerprints around every content read and reject stale results
+- [x] Preserve SHA/evidence reuse for unchanged bytes and support bounded audit rehashing
 - [ ] Add one resumable baseline-index command covering scan, hash, media fingerprints, duplicate relationships, and summary
-- [ ] Test incomplete traversal, cancellation, file mutation, idempotent rerun, restart, and migration from schema v8
+- [x] Test incomplete traversal, cancellation, file mutation, idempotent rerun, restart, and migration from schema v8
 
 Acceptance:
 

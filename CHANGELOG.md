@@ -8,6 +8,8 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 
 - Added the canonical M8 execution-hardening memo and matching PDF covering incremental baseline indexing, scan generations, iCloud hydration, evidence scope, cross-language contracts, atomic persistence, resource governance, complexity limits, persistent workers, compact agent tools, and typed run orchestration.
 - Added accepted ADRs for the hardening gate, staged baseline indexing, one-writer/resource-governor execution, immutable language-neutral contracts, and bounded `RunSpec` orchestration.
+- Added schema v9 durable scan generations, worker leases/recovery, complete-versus-partial traversal state, materialization tracking, explicit hydration policy, bounded checkpoints, and migration coverage from schema v8.
+- Added paged hashing, pre/post-read identity validation, idempotent hash reuse, bounded audit rehashing, and stale-input rejection.
 
 ### Changed
 
@@ -16,6 +18,7 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Moved the active cursor to M8.1. Safe incremental indexing, atomic immutable evidence, resource and complexity bounds, and summary-first agent inspection now precede broad model downloads and the first personal-corpus enrichment run.
 - Reconciled the README, quick start, North Star, phase, plan, implementation ledger, status, architecture, roadmap, and durable-agent read order with the M8.1 gate.
 - Consolidated overlapping phase and implementation ledgers into one active release-candidate plan and one concise status document; Git and the changelog remain the detailed historical record.
+- Replaced whole-run seen-file lists with generation-based disappearance reconciliation; only a complete traversal may mark unseen occurrences missing.
 
 ## 0.2.0 - 2026-08-25
 

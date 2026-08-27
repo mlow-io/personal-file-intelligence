@@ -60,7 +60,14 @@ from .plans import (
     transaction_recovery,
     undo_transaction,
 )
-from .scanner import exact_duplicate_groups, hash_files, register_root, scan_root
+from .scanner import (
+    HYDRATION_POLICIES,
+    exact_duplicate_groups,
+    hash_files,
+    recover_expired_scans,
+    register_root,
+    scan_root,
+)
 from .search import create_selection, resolve_root_id, search_files, selection_details
 from .util import canonical_json
 from .util import utc_now
@@ -117,10 +124,25 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("path")
     scan.add_argument("--hash", action="store_true", dest="hash_all")
     scan.add_argument("--include-hidden", action="store_true")
+    scan.add_argument(
+        "--hydration-policy", choices=sorted(HYDRATION_POLICIES), default="local_only"
+    )
+    scan.add_argument("--audit-rehash", type=int, default=0, dest="audit_rehash_limit")
+    scan.add_argument("--batch-size", type=int, default=250)
+
+    scan_recover = commands.add_parser(
+        "scan-recover", help="Mark expired running scans failed while retaining checkpoints"
+    )
+    scan_recover.add_argument("--root")
 
     hash_command = commands.add_parser("hash", help="Hash active files that lack content identity")
     hash_command.add_argument("--root")
     hash_command.add_argument("--limit", type=int)
+    hash_command.add_argument("--page-size", type=int, default=250)
+    hash_command.add_argument(
+        "--hydration-policy", choices=sorted(HYDRATION_POLICIES), default="local_only"
+    )
+    hash_command.add_argument("--audit-rehash", type=int, default=0, dest="audit_rehash_limit")
 
     duplicates = commands.add_parser("duplicates", help="Report exact duplicate groups from SHA-256 identity")
     duplicates.add_argument("--root")
@@ -419,9 +441,30 @@ def dispatch(args: argparse.Namespace) -> Any:
         if args.command == "root-add":
             return register_root(ledger, args.path)
         if args.command == "scan":
-            return scan_root(ledger, args.path, hash_all=args.hash_all, include_hidden=args.include_hidden)
+            return scan_root(
+                ledger,
+                args.path,
+                hash_all=args.hash_all,
+                include_hidden=args.include_hidden,
+                hydration_policy=args.hydration_policy,
+                audit_rehash_limit=args.audit_rehash_limit,
+                batch_size=args.batch_size,
+            )
+        if args.command == "scan-recover":
+            return {
+                "recovered_count": recover_expired_scans(
+                    ledger, root_id=resolve_root_id(ledger, args.root)
+                )
+            }
         if args.command == "hash":
-            return hash_files(ledger, root_id=resolve_root_id(ledger, args.root), limit=args.limit)
+            return hash_files(
+                ledger,
+                root_id=resolve_root_id(ledger, args.root),
+                limit=args.limit,
+                page_size=args.page_size,
+                hydration_policy=args.hydration_policy,
+                audit_rehash_limit=args.audit_rehash_limit,
+            )
         if args.command == "duplicates":
             return exact_duplicate_groups(
                 ledger, root_id=resolve_root_id(ledger, args.root), limit=args.limit

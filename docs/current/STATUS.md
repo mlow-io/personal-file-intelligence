@@ -51,6 +51,7 @@ This branch deliberately defers MCP, SwiftUI, managed-vault storage, whole-Mac u
 | Default ledger | Backed up, migrated to schema v8, bootstrapped with 11 providers/eight workflows/seven policies/seven releases, and passed integrity diagnostics |
 | Architecture audit | M8 hardening design and PDF committed at `294d7b8`; 22 tests, source compilation, four skill validations, and representative PDF rendering passed |
 | Documentation authority | One active plan and concise status replace overlapping phase/checklist documents; implementation RFC remains temporary until final architecture reconciliation |
+| RC1 safe-scan core | Schema v9 adds scan generations, leases, partial traversal safety, materialization policy, paged hashing, stable-read rejection, and audit rehashing; 30 tests include v8 migration and expired-worker recovery |
 
 ## Release-candidate work remaining
 
@@ -64,8 +65,8 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Known implementation risks
 
-- The current scanner keeps whole-run seen-file state and cannot yet distinguish a complete traversal from partial enumeration.
-- Hash candidates and several query/evidence paths materialize full result sets.
+- The safe scanner is implemented, but the parent baseline-index run and its stage-resume record are not yet built.
+- Several query/evidence paths outside hashing still materialize full result sets.
 - Provider completion is not yet one explicit all-or-nothing transaction.
 - Workflow registration can replace an existing version, and completed artifact UPSERT semantics need tightening.
 - Byte-derived evidence is file-scoped, so duplicate occurrences can repeat OCR or embedding work.
@@ -85,4 +86,4 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Implement RC1 in [`PLAN.md`](PLAN.md), starting with the schema migration and scanner model for durable scan generations. Prove complete-versus-partial behavior and idempotent incremental reuse on disposable fixtures before adding the composite baseline-index command.
+Finish RC1 by adding the persistent composite baseline-index run over the verified scan/hash core, deterministic media evidence, exact/near relationships, and a bounded summary. Prove stage resumption and repeated-run reuse before advancing to shared contracts.

@@ -58,7 +58,9 @@ Backups and exports are recovery tools, not alternate authorities.
 
 The public baseline index is one operation composed from durable catalog, SHA-256, normalized-thumbnail, dHash/pHash, relationship, and reporting stages. Unchanged metadata fingerprints normally reuse content identity and byte-derived evidence. Content reads compare pre- and post-read fingerprints so a changing file cannot produce evidence under the wrong input identity.
 
-Every traversal has a scan generation and terminal status. Only a complete traversal may mark previously active occurrences missing. Permission errors, cancellation, unavailable volumes, or unresolved iCloud placeholders make the scan partial instead. Hydration policy is explicit; catalog observation never silently downloads bytes.
+Schema v9 implements a durable scan generation with terminal status, bounded checkpoints, worker lease, and explicit error details. Only a complete traversal may mark previously active occurrences missing through `last_scan_id`; permission/enumeration errors and cancellation retain prior catalog state. Expired scan leases can be recovered without discarding committed checkpoints.
+
+Hash candidates are keyset-paged. Every hash compares catalog identity before reading and filesystem identity before and after the streamed read. Unchanged hashes are reused, bounded audit rehashes are available, and stale reads never commit a digest. Materialization state and the `local_only`, `allow_download`, or `require_approval` policy prevent a catalog pass from silently hydrating an offline item.
 
 ## Evidence knowledge layer
 
