@@ -1,12 +1,12 @@
 # Build Status Ledger
 
-**Updated:** August 25, 2026  
-**Current cursor:** M8 - Headless Codex-Operated Pipeline Lab
+**Updated:** August 27, 2026
+**Current cursor:** M8.1 - Execution and Contract Hardening
 
 ## Baseline already complete
 
 - Standalone Git repository and JSON-first `pfi` CLI
-- SQLite v1 ledger
+- SQLite ledger migrated through schema v8
 - Selected-root scanning and SHA-256 hashing
 - Plain text, PDF, and DOCX extraction
 - FTS5 search and optional MPS text embeddings
@@ -31,7 +31,9 @@ Baseline commit: `f111c06 feat: add headless personal file intelligence kit`
 
 ## Current milestone
 
-The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now builds evaluation infrastructure and interchangeable perceptual/model pipelines while Codex directly operates the system through terminal skills and CLI contracts.
+The v0.2 foundation remains preserved on `main` at `35f7bc5`. M8 evaluation infrastructure and initial deterministic/local/cloud provider scaffolds are present. The current gate is now M8.1: harden incremental indexing, provider contracts, atomic evidence persistence, immutable releases, resource admission, complexity limits, local-model workers, and compact agent summaries before broad model downloads or a real-corpus enrichment run.
+
+Canonical design: [`M8_EXECUTION_HARDENING.md`](M8_EXECUTION_HARDENING.md)
 
 ## Validation history
 
@@ -73,6 +75,10 @@ The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now bu
 - 2026-08-25: Twenty-two tests passed; schema-v8 bootstrap registered 11 providers, eight workflows, seven policies, and seven model releases with zero diagnostic issues.
 - 2026-08-25: The default ledger was backed up to `ledger-20260825T101921_674480_0000.sqlite3` (SHA-256 `1f0997eff00fc9b71928422ec85bd817a52fb19a7042cf450f4343e81a964087`), bootstrapped with the complete M8 registry, and passed integrity/consistency diagnostics with zero issues.
 - 2026-08-25: The pinned Falconsai ViT loaded from the local cache on MPS and classified a synthetic safe landscape with unsafe score `0.00432`. Its slow image processor is now explicit to prevent a future Transformers default from silently changing benchmark output. Nomic and SigLIP2 weights remain intentionally undownloaded pending a bounded pilot corpus.
+- 2026-08-27: Audited the current scanner, hashing, media, relationship, vector, workflow, evidence, job, and export paths against the earlier Rote Organizer, Gemini Organizer, File Scanner, and MediaVault lessons.
+- 2026-08-27: Persisted the canonical M8.1 design for scan generations, partial traversal safety, iCloud hydration policy, content-scoped evidence, JSON Schema contracts, engine-owned atomic completion, resource profiles, byte-bounded queues, complexity ceilings, persistent model workers, summary-first agent tools, and minimal `RunSpec` orchestration.
+- 2026-08-27: Rendered the matching 11-page technical-memo PDF, verified its metadata and renderability, and visually inspected representative first, middle, and final pages.
+- 2026-08-27: Twenty-two automated tests passed; source compilation, diff checks, and all four repository skill validations passed after the documentation reconciliation.
 
 ## Known risks
 
@@ -81,11 +87,17 @@ The v0.2 foundation remains preserved on `main` at `35f7bc5`. This branch now bu
 - External review exposes explicit local paths and needs redaction/contact-sheet privacy modes before broader distribution.
 - The bundled runner is synchronous; there is no launchd worker or background scheduling UI.
 - Partial transactions support inspection and safe undo/replan, not forward resume.
-- QuerySpec evaluation is optimized for personal corpora, not millions of files or server concurrency.
+- The scanner still materializes hash candidates and uses whole-run seen-file state; incomplete-traversal and iCloud-placeholder semantics need hardening before a broad scan.
+- Provider completion is not yet one explicit all-or-nothing transaction, and completed artifact UPSERT behavior needs to become immutable generation behavior.
+- Production workflow definitions can still be replaced under the same version and need immutable workflow releases.
+- Byte-derived evidence is still file-scoped, so exact duplicate occurrences can repeat OCR or embedding work.
+- Near-duplicate relationship building is pairwise and a 10,000-file cap still permits 49,995,000 comparisons.
+- Vector retrieval and some evidence/query paths materialize whole result sets; they remain personal-corpus prototypes until bounded summaries and measured thresholds land.
+- Resource declarations, byte-bounded queues, memory-pressure admission, and persistent model workers are not implemented.
 - Registered `command-json` providers are trusted local executables and are not sandboxed by PFI.
-- Perceptual hashes, calibrated image embeddings, Vision OCR, and production sensitive-media models remain provider work.
+- Perceptual hashes and Vision OCR exist; calibrated image embeddings and production sensitive-media thresholds remain evaluation work.
 - MCP and the native SwiftUI control plane are not implemented yet.
 
 ## Next action
 
-Create the first owner-labeled private corpus from a bounded folder, then intentionally download and benchmark only the relevant local candidates. Do not add a third sensitive model until the first two-candidate error analysis shows an independent failure mode worth covering.
+Implement the M8.1 hardening sequence in `M8_IMPLEMENTATION.md`, beginning with scan generations/partial semantics and the shared JSON contract layer. Reach the first usable checkpoint—safe incremental indexing, atomic immutable evidence writes, resource/complexity bounds, bounded decoding, and summary output—on a disposable stress corpus. Then index one owner-selected bounded directory and intentionally download only the local candidates needed for its evaluation sets. Do not add a third sensitive model until the first two-candidate error analysis shows an independent failure mode worth covering.

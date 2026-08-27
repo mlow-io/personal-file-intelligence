@@ -2,7 +2,7 @@
 
 A rapid, headless personal file-intelligence engine for Codex, Claude, scripts, and a future RoteOrganizerMac adapter.
 
-Current development is on the headless, Codex-operated M8 Pipeline Lab branch. The completed v0.2 foundation remains on `main` at `35f7bc5`; see the [current phase declaration](docs/current/PHASE.md).
+Current development is on the headless, Codex-operated M8.1 execution-hardening cursor. The completed v0.2 foundation remains on `main` at `35f7bc5`; see the [current phase declaration](docs/current/PHASE.md) and [canonical hardening design](docs/current/M8_EXECUTION_HARDENING.md).
 
 M8 progress and blocked dependencies are tracked in the [implementation ledger](docs/current/M8_IMPLEMENTATION.md).
 
@@ -36,25 +36,21 @@ The kit maintains one SQLite ledger containing file identity, content hashes, ex
 
 There is deliberately no raw delete command, overwrite mode, autonomous purge, cross-volume move, whole-Mac scan, or UI.
 
-## Start using it
+## Start on disposable data
+
+The existing commands are usable now, but broad personal-folder enrichment intentionally waits for the M8.1 first usable checkpoint. Exercise the current surface against a disposable root:
 
 ```sh
 cd ~/personal-file-intelligence
+mkdir -p /tmp/pfi-demo
+printf 'Example receipt' > /tmp/pfi-demo/receipt.txt
+export PFI_STATE_DIR=/tmp/pfi-state
 bin/pfi init
 bin/pfi bootstrap
-bin/pfi scan "$HOME/Desktop" --hash
-bin/pfi extract-text --root "$HOME/Desktop"
-bin/pfi search "receipt" --root "$HOME/Desktop" --save-selection
+bin/pfi scan /tmp/pfi-demo --hash
+bin/pfi extract-text --root /tmp/pfi-demo
+bin/pfi search receipt --root /tmp/pfi-demo --save-selection
 bin/pfi doctor
-bin/pfi ledger-backup
-bin/pfi workflow-load config/workflows/basic-document-organization.json
-bin/pfi taxonomy-load config/taxonomies/personal-documents.v1.json
-bin/pfi evidence-coverage basic-document-organization --root "$HOME/Desktop"
-bin/pfi provider-load config/providers/native-text.json
-bin/pfi provider-load config/providers/agent-review.json
-bin/pfi policy-load config/policies/personal-default.v1.json
-bin/pfi query-run examples/query-spec.example.json
-bin/pfi organization-compile examples/organization-spec.example.json --shadow
 ```
 
 Mutation is deliberately a separate step. After reviewing `proposal-show` and `proposal-preflight`, persist the exact authority and then execute it:
@@ -74,16 +70,6 @@ Install or refresh the repository-backed skills without duplicating them:
 python3 scripts/install_skills.py
 ```
 
-For a disposable first trial:
-
-```sh
-mkdir -p /tmp/pfi-demo
-printf 'Example receipt' > /tmp/pfi-demo/receipt.txt
-PFI_STATE_DIR=/tmp/pfi-state bin/pfi scan /tmp/pfi-demo --hash
-PFI_STATE_DIR=/tmp/pfi-state bin/pfi extract-text --root /tmp/pfi-demo
-PFI_STATE_DIR=/tmp/pfi-state bin/pfi search receipt --root /tmp/pfi-demo --save-selection
-```
-
 ## Optional local ML
 
 Create a virtual environment before installing the larger ML stack:
@@ -91,7 +77,7 @@ Create a virtual environment before installing the larger ML stack:
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install -e '.[ml,dev]'
-.venv/bin/pfi embed-text --root "$HOME/Desktop" --model MODEL_ID --device mps
+.venv/bin/pfi embed-text --root /path/to/bounded-root --model MODEL_ID --device mps
 ```
 
 The sensitive-media configuration intentionally contains placeholders. Model choice, labels, calibration, and false-negative tolerance must be benchmarked rather than hidden in the architecture.
@@ -117,6 +103,8 @@ The future Rote integration should call the same domain contracts or import the 
 
 - [North Star](docs/current/NORTH_STAR.md)
 - [Current phase and branch demarcation](docs/current/PHASE.md)
+- [M8 execution-hardening design](docs/current/M8_EXECUTION_HARDENING.md) ([PDF](docs/current/M8_EXECUTION_HARDENING.pdf))
+- [M8 implementation ledger](docs/current/M8_IMPLEMENTATION.md)
 - [Immediate quick start](docs/QUICKSTART.md)
 - [Active build plan](docs/current/PLAN.md)
 - [Build status ledger](docs/current/STATUS.md)

@@ -6,7 +6,7 @@
 
 ## Current operating strategy
 
-M8 remains headless and Codex-operated. Codex directly drives the JSON CLI and workflow skills from the terminal while model and deterministic components plug in through provider contracts. Evaluation and real pipeline use come before MCP, SwiftUI, or consumer product-shell work. See `docs/current/PHASE.md` for the branch demarcation and current scope.
+M8 remains headless and Codex-operated. Codex directly drives the JSON CLI and workflow skills from the terminal while model and deterministic components plug in through provider contracts. Resource-bounded execution and contract hardening now precede broad model evaluation or real-corpus enrichment. See `PHASE.md` for the branch demarcation and `M8_EXECUTION_HARDENING.md` for the active technical direction.
 
 ## Objective
 
@@ -58,6 +58,9 @@ Selected roots and managed import sources
 - Approval is bound to an exact plan, scope, allowed effects, limits, actor, and expiration.
 - No unjournaled mutation, silent overwrite, or raw permanent deletion.
 - Jobs survive process exits and expose item-level progress and failure.
+- Baseline indexing is incremental, checkpointed, and safe under incomplete scans or changing files.
+- Work is bounded by item, byte, memory, and complexity budgets; eligible tasks are not automatically parallel tasks.
+- Providers cannot write the canonical ledger; validated results enter through one engine-owned persistence path.
 - Skills, CLI, MCP, and a future native UI share one engine and ledger.
 - Platform and model components remain replaceable when their contracts are satisfied.
 
@@ -75,7 +78,7 @@ Imported originals enter protected content-addressed storage. Logical assets, re
 
 By the end of the current build horizon, a user or agent can:
 
-1. Register and reconcile one bounded directory.
+1. Register and reconcile one bounded directory through a resumable baseline index.
 2. Determine which evidence is current, missing, failed, or stale for a workflow.
 3. Queue and resume enrichment through registered providers.
 4. Search lexical, metadata, evidence, and optional semantic signals.
@@ -85,6 +88,7 @@ By the end of the current build horizon, a user or agent can:
 8. Apply an explicitly approved plan, inspect recovery state, and undo it.
 9. Use the same operations from Codex and Claude skills.
 10. Audit what happened without relying on conversation history.
+11. Remain responsive and retain completed progress when a scan, provider, or agent session is interrupted.
 
 ## Explicit non-goals for this horizon
 

@@ -4,10 +4,17 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 
 ## Unreleased - M8 Headless Pipeline Lab
 
+### Added
+
+- Added the canonical M8 execution-hardening memo and matching PDF covering incremental baseline indexing, scan generations, iCloud hydration, evidence scope, cross-language contracts, atomic persistence, resource governance, complexity limits, persistent workers, compact agent tools, and typed run orchestration.
+- Added accepted ADRs for the hardening gate, staged baseline indexing, one-writer/resource-governor execution, immutable language-neutral contracts, and bounded `RunSpec` orchestration.
+
 ### Changed
 
 - Established `main` at v0.2 commit `35f7bc5` as the reusable foundation and began `m8-headless-codex-pipeline-lab` as the explicit next-phase branch.
 - Clarified that M8 remains headless and directly Codex-operated while evaluation, provider pipelines, and model selection are built; MCP and SwiftUI are deferred.
+- Moved the active cursor to M8.1. Safe incremental indexing, atomic immutable evidence, resource and complexity bounds, and summary-first agent inspection now precede broad model downloads and the first personal-corpus enrichment run.
+- Reconciled the README, quick start, North Star, phase, plan, implementation ledger, status, architecture, roadmap, and durable-agent read order with the M8.1 gate.
 
 ## 0.2.0 - 2026-08-25
 

@@ -8,7 +8,9 @@
 
 **Foundation commit:** `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Implementation ledger:** `docs/current/M8_IMPLEMENTATION.md`
+**Implementation ledger:** [`M8_IMPLEMENTATION.md`](M8_IMPLEMENTATION.md)
+
+**Canonical hardening design:** [`M8_EXECUTION_HARDENING.md`](M8_EXECUTION_HARDENING.md) ([PDF](M8_EXECUTION_HARDENING.pdf))
 
 ## Demarcation
 
@@ -16,14 +18,16 @@ This branch is the deliberate break from the completed v0.2 foundation. `main` r
 
 The current goal is to remain headless and directly operated by Codex through repository skills, the JSON CLI, and terminal-visible artifacts. Codex is the orchestration and interpretation layer; PFI remains the deterministic ledger, provider, evaluation, specification, and transaction engine.
 
+The immediate implementation cursor is M8.1 execution hardening. Broad model downloads and a real-corpus enrichment run wait until indexing, provider contracts, persistence, resource admission, and agent-output bounds are safe enough to measure rather than distort model performance.
+
 ## Build now
 
-- Evaluation sets, runs, metrics, model releases, and decision scorecards
-- Hash, perceptual-hash, OCR, embedding, classifier, and VLM providers
-- Versioned pipeline manifests using existing workflows and escalation policies
-- Cost, latency, memory, privacy, accuracy, calibration, and retrieval benchmarks
-- Bounded personal pilots driven directly by Codex
-- Durable documentation for every selected model, threshold, and rejected alternative
+- One resumable baseline-index operation over scan, content hash, deterministic media evidence, and relationships
+- Scan generations, partial-scan safety, stale-read detection, and explicit iCloud hydration policy
+- Language-neutral JSON contracts, immutable releases, content-scoped evidence, and atomic engine-owned persistence
+- Resource profiles, bounded queues, complexity ceilings, and supervised local-model workers
+- Compact summary/cursor tools and a minimal typed `RunSpec` compiler
+- Then evaluation sets, model pipelines, benchmarks, and bounded personal pilots driven directly by Codex
 
 ## Explicitly defer
 
@@ -31,10 +35,11 @@ The current goal is to remain headless and directly operated by Codex through re
 - MCP as a prerequisite for use
 - Background product shell and consumer onboarding
 - Managed-vault expansion
+- A general DAG/workflow language, HTTP sidecar topology, or second ledger writer
 - Permanent model choices without a private evaluation corpus
 
 MCP and a native UI may later adapt the same contracts. They are not the control plane for this phase and must not slow pipeline proving.
 
 ## Completion condition
 
-Codex can take a bounded natural-language request, determine missing evidence, run the cheapest sufficient pipeline tiers, compare provider performance, persist attributable results, compile an inspectable organization proposal, and stop at the existing human capability boundary.
+Codex can take a bounded natural-language request, compile it into durable stages, reuse current evidence, run the cheapest sufficient tiers under explicit resource limits, persist each validated result atomically, compare provider performance, return compact inspectable summaries, compile an organization proposal, and stop at the existing human capability boundary.

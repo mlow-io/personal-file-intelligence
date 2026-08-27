@@ -1,9 +1,14 @@
 # Immediate Personal Quick Start
 
+**M8.1 note:** Use the current commands on disposable or deliberately bounded test roots while execution hardening is in progress. Broad personal-folder indexing and model enrichment begin after the first usable checkpoint in [`current/M8_IMPLEMENTATION.md`](current/M8_IMPLEMENTATION.md).
+
 ```sh
 cd ~/personal-file-intelligence
+mkdir -p /tmp/pfi-demo
+printf 'Example receipt' > /tmp/pfi-demo/receipt.txt
+export PFI_STATE_DIR=/tmp/pfi-state
 bin/pfi bootstrap
-bin/pfi scan "$HOME/Desktop" --hash
+bin/pfi scan /tmp/pfi-demo --hash
 bin/pfi doctor
 ```
 
@@ -12,9 +17,9 @@ bin/pfi doctor
 ## Cheap media fingerprints
 
 ```sh
-bin/pfi job-create media-fingerprints --root "$HOME/Desktop" --policy personal-default@2
+bin/pfi job-create media-fingerprints --root /absolute/bounded-root --policy personal-default@2
 bin/pfi job-run JOB_ID --worker-id codex
-bin/pfi relationships-build-near --root "$HOME/Desktop"
+bin/pfi relationships-build-near --root /absolute/bounded-root
 ```
 
 This creates local normalized thumbnails and dHash/pHash evidence. Reported near duplicates remain inferred and unreviewed; SHA-256 identity remains the exact tier.
@@ -82,8 +87,8 @@ It runs Apple’s system analyzer and a pinned local ViT as independent inputs. 
 ## Simple search
 
 ```sh
-bin/pfi extract-text --root "$HOME/Desktop"
-bin/pfi search "invoice receipt" --root "$HOME/Desktop" --save-selection
+bin/pfi extract-text --root /absolute/bounded-root
+bin/pfi search "invoice receipt" --root /absolute/bounded-root --save-selection
 ```
 
 ## Requirement-driven enrichment

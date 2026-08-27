@@ -173,3 +173,43 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 **Decision:** A model release pins the provider configuration hash present at its creation. Later provider-manifest changes require a new release version; reloading an old release manifest resolves against its stored provider hash rather than the provider’s current configuration.
 
 **Reason:** Bootstrap must remain idempotent while benchmark history remains reproducible. A runner/configuration improvement must not make an old release silently mean new code or prevent restoring the registry.
+
+## ADR-024 - Execution hardening precedes broad model expansion
+
+**Status:** Accepted
+
+**Decision:** M8.1 first hardens scan semantics, contracts, persistence, evidence scope, resource admission, complexity limits, worker recovery, and agent-output bounds. Broad model downloads and real-corpus enrichment begin only after the first usable hardening checkpoint passes on disposable data.
+
+**Reason:** Model comparisons are misleading when process startup, full-result materialization, unsafe scans, swapping, partial writes, or unbounded algorithms dominate reliability and performance. A modest model on a sound substrate is more useful than a stronger model in a fragile pipeline.
+
+## ADR-025 - Baseline indexing is one operation over durable incremental stages
+
+**Status:** Accepted
+
+**Decision:** The public baseline index composes catalog reconciliation, missing/changed SHA-256, applicable normalized thumbnails and deterministic dHash/pHash, relationship maintenance, and a final report. Internally each stage checkpoints independently. Scan generations distinguish complete, partial, failed, and cancelled traversal; only a complete traversal may mark unseen occurrences missing. Content reads use pre/post fingerprints, and cloud-placeholder hydration is always explicit.
+
+**Reason:** Hashes and perceptual hashes are universal low-cost primitives, but coupling all work into one in-memory procedure would sacrifice resumption and incremental reuse. Scan-generation semantics prevent permission, cancellation, or iCloud failures from looking like mass deletion.
+
+## ADR-026 - One writer and one resource governor control execution
+
+**Status:** Accepted
+
+**Decision:** Providers never write the canonical SQLite ledger. The engine claims work, computes outside a transaction, validates and rechecks input identity, then atomically commits artifact, vector, provenance, attempt, measurements, and terminal item state through one writer path. A resource governor admits eligible work by resource class, item/byte/memory/complexity budgets, observed peak use, and device pressure. Queues are bounded and expensive results are persisted continuously.
+
+**Reason:** Graph independence does not imply that simultaneous model loads, decodes, disk streams, or writes are safe on a unified-memory Mac. Central admission and short completion transactions preserve responsiveness, eliminate partial evidence, and make recovery deterministic without introducing service architecture.
+
+## ADR-027 - Contracts and completed evidence are immutable and language-neutral
+
+**Status:** Accepted
+
+**Decision:** Repository-owned JSON Schemas define every agent/provider process boundary. Python and Swift may use Pydantic/dataclasses or Codable internally, but must satisfy the same fixtures; SQL constraints remain the storage guard. Completed artifacts, workflow releases, and model releases are immutable. Byte-derived evidence may be content-scoped and reused across occurrences; path and organization context remains occurrence-scoped.
+
+**Reason:** JSON without validation permits silent schema drift, and language-specific objects would couple the engine to a runtime. Immutable releases preserve reproducibility, while separating content from occurrence avoids repeated OCR and embeddings without erasing where a file lives.
+
+## ADR-028 - Agent orchestration uses bounded RunSpecs and summary handles
+
+**Status:** Accepted
+
+**Decision:** An agent may submit one small versioned `RunSpec` naming roots, baseline profile, workflows, resource budget, hard limits, failure policy, and the stop-before-approval boundary. The engine compiles it into existing durable jobs and stable IDs; it does not implement a general DAG language. Agent-facing inspection returns bounded aggregates, cursors, representative samples, and artifact handles by default.
+
+**Reason:** Codex should not manually drive every provider, but a general workflow runtime would be premature. Typed composition plus summary-first retrieval reduces tool calls and tokens while preserving exact provenance and drill-down access.

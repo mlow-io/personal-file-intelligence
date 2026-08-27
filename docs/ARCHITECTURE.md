@@ -4,6 +4,8 @@
 
 This repository is the smallest useful implementation of the shared RoteOrganizerMac and MediaVault architecture. It optimizes for personal use through agents before investing in a native UI.
 
+The active target design is [`current/M8_EXECUTION_HARDENING.md`](current/M8_EXECUTION_HARDENING.md). Sections described there as target work are not yet implementation claims.
+
 ## Authority order
 
 1. SQLite ledger and transaction state
@@ -18,12 +20,14 @@ The filesystem remains the byte source. A model result never silently becomes fi
 ```text
 Skills: index | enrich | search | organize
                     ↓
-JSON CLI and stable IDs
+JSON CLI | stable IDs | bounded summaries | RunSpec
                     ↓
-Search | evidence | selection | plan | transaction services
+Durable stages/jobs → resource governor → validated providers
                     ↓
-SQLite: roots, files, content, artifacts, vectors, jobs,
-        selections, proposals, operations, audit events
+One engine-owned writer
+                    ↓
+SQLite: scan runs, roots, occurrences, content, artifacts,
+        vectors, jobs, runs, selections, proposals, operations
                     ↓
 Selected filesystem roots
 ```
@@ -35,6 +39,7 @@ Selected filesystem roots
 - `relative_path` is a location, not identity.
 - SHA-256 is byte-content identity.
 - Evidence keys include provider, model, version, configuration hash, and input hash.
+- Byte-derived evidence is reusable at content scope; path, filesystem, and organization context remains occurrence-scoped.
 
 This v0.1 does not yet provide the full media `asset → resources → objects → source occurrences` graph. That belongs in the managed-vault extension.
 
@@ -49,11 +54,19 @@ The database advances through contiguous, forward-only migrations recorded in `s
 
 Backups and exports are recovery tools, not alternate authorities.
 
+## Baseline indexing and reconciliation
+
+The public baseline index is one operation composed from durable catalog, SHA-256, normalized-thumbnail, dHash/pHash, relationship, and reporting stages. Unchanged metadata fingerprints normally reuse content identity and byte-derived evidence. Content reads compare pre- and post-read fingerprints so a changing file cannot produce evidence under the wrong input identity.
+
+Every traversal has a scan generation and terminal status. Only a complete traversal may mark previously active occurrences missing. Permission errors, cancellation, unavailable volumes, or unresolved iCloud placeholders make the scan partial instead. Hydration policy is explicit; catalog observation never silently downloads bytes.
+
 ## Evidence knowledge layer
 
 A workflow declares evidence requirements independently of a particular worker. Coverage compares each active file with those requirements using applicability, input identity, artifact status, age, confidence, and optional provider constraints. This produces an explicit work queue precursor rather than treating “some metadata exists” as readiness.
 
 User corrections are a separate authority layer and preserve the model record they override. Taxonomies are immutable by name and version. Relationships retain type, authority, provider/model version, confidence, review status, payload, and optional supporting artifact. Exact and inferred claims therefore cannot be accidentally conflated.
+
+Completed evidence is append-only. An identical retry may reuse identity; changed output, input, release, or configuration creates another generation. Workflow releases resolve immutable provider/model/configuration identities before execution. Current-value projections are derived conveniences rather than rewritten history.
 
 ## Resumable execution and providers
 
@@ -65,13 +78,29 @@ Providers advertise capabilities and use one of three adapters:
 - `command-json` for a trusted local executable receiving one JSON request on standard input and returning one evidence result.
 - `external-agent` for bounded work exported to Codex, Claude, a VLM, or another reviewer and later imported as JSONL.
 
-Versioned escalation policies choose eligible providers by evidence kind and advance on ambiguity, low confidence, or exhausted retries. Cost and privacy labels remain declared policy data; later schedulers can enforce budgets without changing evidence identity.
+Versioned escalation policies choose eligible providers by evidence kind and advance on ambiguity, low confidence, or exhausted retries. Eligibility does not itself grant concurrency. A resource governor admits work according to resource class, budget profile, item/byte/memory/complexity ceilings, measured peak usage, and host pressure.
+
+Providers never write SQLite. They accept schema-validated JSON and return a schema-validated result envelope. The engine performs I/O and inference outside database transactions, then atomically commits the artifact, vector, provenance, attempt, measurements, and terminal job-item state through one writer path. Cheap catalog rows use bounded microbatches; expensive provider results checkpoint per item or small batch.
+
+Persistent supervised local-model workers may keep one pinned release loaded and process bounded batches through framed JSONL. Heartbeats, timeouts, restart, and unload behavior remain part of the durable job contract. Python, Swift/Vision/Core ML, and cloud adapters share this boundary; only the engine owns canonical state.
+
+## Resource and complexity bounds
+
+Initial resource classes separate catalog enumeration, disk streaming, image decode, local model, native ANE/Core ML, cloud, and database writes. Interactive, balanced, and overnight profiles vary throughput without removing hard limits. Queues are bounded by both items and bytes, and new work pauses under unsafe memory pressure or thermal state.
+
+Potentially superlinear work declares its estimate before execution. Perceptual-hash matching is limited by comparison count rather than file count and should use bounded candidate generation before exact Hamming checks. Vector search remains a measured linear baseline until a rebuildable ANN index is justified. Image pixels, PDF pages, extracted bytes, archive expansion, and report output all have explicit ceilings.
 
 ## Typed intent compiler
 
 Agents translate niche natural-language requests into versioned data contracts; they do not assemble filesystem calls. `QuerySpec` evaluates explicit include/exclude predicates over paths, metadata, current evidence, corrections, and relationships. The resulting immutable selection is reused when both the normalized spec and filesystem snapshot are unchanged. A changed result creates a new selection and an inspectable added/removed diff.
 
 `OrganizationSpec` applies ordered destination rules to one selection with explicit ambiguity and unmatched policies. The compiler preserves the selection snapshot's expected file identity and produces the same plan hash for unchanged input. Saved rules bind both specs; shadow runs persist projected action diffs but never create a proposal or mutate files.
+
+## Typed run orchestration
+
+A small versioned `RunSpec` lets an agent request baseline indexing and several workflows across bounded roots with one resource profile, hard limits, and failure policy. It compiles into existing stage, job, evaluation, selection, and proposal IDs. Dependencies remain sequential; the governor may batch eligible independent work. Multi-root parent runs are allowed, but organization proposals stay single-root and all runs stop before approval.
+
+PFI does not need a general DAG language in M8.
 
 ## Mutation capabilities and recovery
 
@@ -85,6 +114,8 @@ The CLI follows the useful parts of Rote's tool contract:
 
 - compact JSON
 - stable handles
+- row/byte-bounded summaries with cursors and explicit truncation
+- deterministic aggregates, facets, and representative samples before item-level drill-down
 - read-heavy inspection
 - `NeedMoreContext` represented operationally as missing evidence or an ambiguous selection
 - model-generated proposals rather than model-executed mutations

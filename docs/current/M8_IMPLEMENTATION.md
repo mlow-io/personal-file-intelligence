@@ -12,23 +12,85 @@ This checklist is the implementation authority for M8. Update it when work lands
 
 Codex can operate PFI from the terminal to determine missing evidence, run the cheapest sufficient deterministic/local/cloud/review tiers, compare provider performance, persist attributable results, and compile reviewed organization proposals. PFI continues to stop at the human capability boundary.
 
-The immediate objective is not to declare one universally best model. It is to build the reproducible harness that selects the right model and threshold for each pipeline.
+The immediate objective is not to declare one universally best model. It is to harden the execution substrate, then use the reproducible harness to select the right model and threshold for each pipeline. The canonical hardening design is [`M8_EXECUTION_HARDENING.md`](M8_EXECUTION_HARDENING.md).
 
 ## Architecture
 
 ```text
 Codex / Claude
   └─ PFI skills and terminal commands
-       └─ Workflow + escalation engine
-            ├─ deterministic processors
-            ├─ local model providers
-            ├─ cloud model providers
-            └─ bounded agent/human review
-                 ↓
-          versioned evidence ledger
-                 ↓
-       QuerySpec → OrganizationSpec → reviewed transaction
+       └─ RunSpec compiler
+            └─ Workflow + escalation engine
+                 └─ resource governor
+                      ├─ deterministic processors
+                      ├─ local model providers
+                      ├─ cloud model providers
+                      └─ bounded agent/human review
+                           ↓
+                    versioned evidence ledger
+                           ↓
+          QuerySpec → OrganizationSpec → reviewed transaction
 ```
+
+## 0. M8.1 execution and contract hardening
+
+This is the current implementation gate. Do not broaden model downloads or begin a large corpus run until the first usable checkpoint below is complete.
+
+### 0.1 Baseline indexing and reconciliation
+
+- [ ] Add durable scan runs/generations with `complete`, `partial`, `failed`, and `cancelled` terminal states
+- [ ] Replace whole-run `seen_ids`/large `NOT IN` disappearance handling with `last_seen_scan_id`
+- [ ] Mark unseen occurrences missing only after a complete traversal
+- [ ] Paginate hashing and checkpoint progress instead of materializing all candidates
+- [ ] Revalidate file identity before and after hash/decode/extraction; discard stale results
+- [ ] Add explicit iCloud/materialization state and `local_only`, `allow_download`, and `require_approval` hydration policies
+- [ ] Compose catalog, hash, deterministic media, relationship, and report stages behind one baseline-index operation
+
+### 0.2 Contracts, releases, and evidence scope
+
+- [ ] Add canonical JSON Schemas and shared valid/invalid fixtures for every agent/provider process boundary
+- [ ] Require provider resource, batching, timeout, checkpoint, and privacy declarations
+- [ ] Validate provider output before any persistence and reserve standard output for framed results
+- [ ] Make workflow releases immutable and bind a run to resolved workflow/provider/model/configuration identities
+- [ ] Make completed evidence append-only; identical retries reuse identity and changed output creates a new generation
+- [ ] Add content-scoped byte evidence while retaining occurrence-scoped path and organization context
+- [ ] Consolidate legacy and artifact-bound vector paths; keep derived indexes rebuildable
+- [ ] Ensure portable ledger export omits binary vector payloads
+
+### 0.3 Persistence and recovery
+
+- [ ] Route all canonical writes through the engine; providers never open the ledger
+- [ ] Use bounded catalog write batches by item count and elapsed time
+- [ ] Commit artifact, vector, provenance, attempt, measurements, and item completion in one short explicit transaction
+- [ ] Add rollback tests for failure between every completion step
+- [ ] Keep file I/O, model inference, network access, and agent review outside SQLite transactions
+- [ ] Repair lease heartbeats and restart behavior for work that exceeds a default lease interval
+
+### 0.4 Resource and complexity control
+
+- [ ] Add resource classes for catalog, disk stream, image decode, local model, native ANE, cloud, and database writer
+- [ ] Add `interactive`, `balanced`, and `overnight` budget profiles
+- [ ] Bound queues by both item count and estimated bytes; prohibit unbounded task creation/result accumulation
+- [ ] Measure observed peak memory and allow it to override provider estimates
+- [ ] Pause new admission under memory pressure, thermal degradation, or low-power policy
+- [ ] Replace file-count-only near-duplicate limits with `max_pairwise_comparisons` and bounded candidate generation
+- [ ] Bound image pixels, document pages, extracted bytes, archive expansion, and provider result size
+- [ ] Benchmark vector count/bytes/latency before adding a rebuildable ANN index
+
+### 0.5 Agent surface and runtime
+
+- [ ] Add summary/cursor modes for run status, coverage, facets, duplicate groups, failures, and representative samples
+- [ ] Enforce output row and byte limits and disclose truncation/continuation cursors
+- [ ] Add a supervised persistent JSONL local-model worker with one pinned release loaded at a time
+- [ ] Add heartbeat, timeout, restart, unload, and per-item result semantics to the worker
+- [ ] Add a minimal `RunSpec` that compiles roots, index profile, workflows, budgets, limits, and failure policy into existing durable IDs
+- [ ] Keep each organization proposal single-root and stop every compiled run before approval
+
+### 0.6 First usable checkpoint
+
+- [ ] Sections 0.1–0.4 and bounded summary output have focused tests
+- [ ] One disposable stress corpus proves bounded memory, partial-scan safety, resumption, and idempotent reuse
+- [ ] Only then index one owner-selected bounded personal directory
 
 ## A. Evaluation substrate
 
@@ -154,3 +216,4 @@ Record unavailable downloads, missing credentials, framework incompatibilities, 
 | 2026-08-25 | Benchmark control plane | Implemented | `provider-benchmark` compares one immutable corpus across one or more releases/repeats without auto-selecting a winner; document/OCR/retrieval templates and model-decision template added; enrichment skill validated. |
 | 2026-08-25 | Sensitive local consensus | Implemented; calibration pending | Apple system analyzer and pinned Falconsai ViT produce separate evidence; deterministic consensus accepts only two-way safe/unsafe agreement and escalates disagreement/unavailable Apple policy to non-cloud review. Apple analyzer compiled but reported `analysis_policy=disabled` on this Mac. The cached ViT ran on MPS against a synthetic landscape and returned safe with unsafe score `0.00432`; this proves execution only, not calibration. |
 | 2026-08-25 | Default ledger | Ready | Verified backup created, full M8 registry bootstrapped (11 providers, eight workflows, seven policies, seven releases), schema v8 diagnostics clean. No roots/files are registered yet, so the first bounded pilot still requires an owner-selected directory. |
+| 2026-08-27 | M8.1 architecture audit | Direction persisted; implementation pending | Resource, memory, batching, scan-generation, atomicity, immutability, contract, content-scope, complexity, summary, and `RunSpec` requirements were consolidated in `M8_EXECUTION_HARDENING.md`. Broad model benchmarking is now gated behind the first usable hardening checkpoint. |

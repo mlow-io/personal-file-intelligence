@@ -1,8 +1,8 @@
 # Active Build Plan
 
-**Horizon:** Headless pipeline proving and model selection
+**Horizon:** Resource-bounded headless pipeline proving and model selection
 
-**Current milestone:** M8 - Headless Codex-Operated Pipeline Lab
+**Current milestone:** M8.1 - Execution and Contract Hardening
 
 ## M1 - Durable project state
 
@@ -115,17 +115,6 @@ Acceptance:
 - Skill validation and automated tests pass.
 - Index → evidence need → job → search → rule → proposal → approval → transaction → undo succeeds on disposable data.
 
-## Validation commands
-
-```sh
-PYTHONPATH=src python3 -m pytest -q
-python3 -m compileall -q src
-for skill in skills/*; do
-  python3 ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py "$skill"
-done
-git status --short
-```
-
 ## M8 - Headless Codex-operated pipeline lab
 
 Operating boundary:
@@ -153,3 +142,44 @@ Acceptance:
 - Duplicate, document, visual retrieval, and sensitive-media workflows each have measured tier policies.
 - Real pilots record failures and corrections without automatic mutation.
 - Existing proposal, capability, transaction, and undo invariants remain unchanged.
+
+## M8.1 - Execution and contract hardening
+
+This is the active cursor inside M8. The canonical design is [`M8_EXECUTION_HARDENING.md`](M8_EXECUTION_HARDENING.md).
+
+Deliver:
+
+- Scan runs/generations with complete-versus-partial semantics, incremental hash reuse, stale-read rejection, and explicit cloud-placeholder hydration policy
+- One baseline-index operation composed from durable catalog, hash, deterministic-media, relationship, and reporting stages
+- Repository JSON Schemas and cross-language fixtures for provider, workflow, run, query, organization, review, and evaluation boundaries
+- Provider resource declarations and an engine-owned persistence path with short atomic completion transactions
+- Immutable completed artifacts and workflow releases; model releases remain pinned
+- Content-scoped reuse for byte-derived evidence with occurrence-scoped path and organization context
+- Resource profiles, byte-bounded queues, backpressure, memory-pressure response, and explicit complexity ceilings
+- Bounded image/document decoding and safe perceptual-hash candidate generation
+- Cursor-based summary tools for coverage, failures, facets, duplicate groups, and representative samples
+- Persistent supervised local-model workers and heartbeat/lease recovery
+- A minimal typed `RunSpec` compiler over existing durable work, stopping before approval
+- Failure, concurrency, stale-input, migration, resource-limit, and contract tests
+
+Acceptance:
+
+- An incomplete or failed traversal cannot mark unseen files missing.
+- Repeating an unchanged baseline index performs only bounded observation writes and no duplicate expensive work.
+- A provider cannot write SQLite, and malformed or oversized output cannot partially complete an item.
+- Every completed evidence item is attributable, immutable, and committed atomically with its provenance, vector, attempt, measurements, and terminal state.
+- Resource admission respects item/byte/memory/complexity budgets and preserves completed progress after interruption.
+- Codex can request several dependent workflows with one `RunSpec`, receive bounded summaries, and inspect details through stable handles.
+- The first real personal pilot may begin after the safe-indexing, contract, persistence, resource, decode, and summary subset passes focused tests.
+
+## Validation commands
+
+```sh
+PYTHONPATH=src python3 -m pytest -q
+python3 -m compileall -q src
+for skill in skills/*; do
+  python3 ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py "$skill"
+done
+git diff --check
+git status --short
+```

@@ -4,14 +4,17 @@
 
 The usable headless system now covers selected-root identity, hashing and extraction, workflow-specific evidence readiness, provider/escalation jobs, corrections/provenance/relationships, typed queries and organization rules, shadow evaluation, and capability-bound move/copy/quarantine transactions. Codex and Claude use the same CLI, skills, ledger, and safety boundary.
 
-## Near term: use it before broadening it
+## Near term: harden it, then use it before broadening it
 
-1. Pilot one intentionally bounded personal folder and log actual search, classification, and organization requests.
-2. Build a private evaluation corpus for document labels, sensitive media, visual similarity, and OCR failure cases.
-3. Add provider manifests for the models that win measured accuracy/latency/cost tests; do not hard-wire them into the ledger.
-4. Add perceptual hashing and image-text embeddings as evidence/relationship providers.
-5. Add privacy-preserving thumbnails/contact sheets and redacted external-agent exports.
-6. Add a background worker only when synchronous job friction is demonstrated.
+1. Implement the M8.1 safe-indexing foundation: scan generations, partial-scan semantics, incremental hashing, stale-read rejection, and iCloud hydration policy.
+2. Add shared JSON Schemas, immutable workflow releases, content-scoped byte evidence, and one atomic engine-owned evidence-completion path.
+3. Add resource profiles, byte-bounded queues, memory/thermal admission, complexity ceilings, and bounded image/document decode.
+4. Add compact summary/cursor tools and prove idempotency, interruption recovery, and bounded memory on a disposable stress corpus.
+5. Pilot one intentionally bounded personal folder and log actual search, classification, and organization requests.
+6. Build private evaluation sets for document labels, sensitive media, visual similarity, and OCR failure cases.
+7. Add persistent local-model workers, benchmark the pinned Nomic and SigLIP2 candidates, and select models through recorded scorecards.
+8. Add privacy-preserving contact sheets and redacted external-agent exports.
+9. Add `RunSpec` orchestration; defer a background daemon until synchronous/persistent-worker friction is measured.
 
 ## Productization path
 
@@ -25,6 +28,7 @@ The usable headless system now covers selected-root identity, hashing and extrac
 
 - A second database or skill per model
 - A general autonomous shell agent
+- A general DAG language or distributed scheduler
 - A custom vector database before personal-scale brute force fails
 - Whole-Mac unattended indexing
 - Permanent purge or Photos-library mutation
@@ -36,6 +40,9 @@ The usable headless system now covers selected-root identity, hashing and extrac
 - Rename continuity is best effort and hard links are not fully modeled.
 - Text extraction covers plain text, PDF through `pdftotext`, and DOCX.
 - Vector retrieval is brute-force and aimed at a personal corpus.
+- Scan disappearance semantics, content-level evidence reuse, and provider completion atomicity still require M8.1 hardening.
+- Near-duplicate matching is currently pairwise and must gain a comparison budget before broad use.
+- Resource admission and agent-output pagination are not yet enforced centrally.
 - Image/safety model IDs and thresholds remain deliberately unselected pending evaluation.
 - External-agent requests currently expose local absolute paths.
 - Workers run synchronously; partial transaction recovery is inspect/undo/replan rather than forward resume.
