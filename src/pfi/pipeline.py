@@ -52,6 +52,8 @@ def _validate_baseline_spec(spec: dict[str, Any]) -> None:
         raise ValueError(
             f"hydration_policy must be one of {sorted(HYDRATION_POLICIES)}"
         )
+    if spec.get("resource_profile", "balanced") not in {"interactive", "balanced", "overnight"}:
+        raise ValueError("resource_profile must be interactive, balanced, or overnight")
     if int(spec.get("audit_rehash_limit", -1)) < 0:
         raise ValueError("audit_rehash_limit must be non-negative")
     if not 1 <= int(spec.get("catalog_batch_size", 0)) <= 5000:
@@ -468,6 +470,7 @@ def baseline_index(
     max_near_files: int = 10_000,
     max_pairwise_comparisons: int = 2_000_000,
     max_media_items: int = 5_000,
+    resource_profile: str = "balanced",
 ) -> dict[str, Any]:
     """Run or resume the fixed, bounded baseline-index stage sequence."""
     if resume_run_id:
@@ -494,6 +497,7 @@ def baseline_index(
             "max_near_files": int(max_near_files),
             "max_pairwise_comparisons": int(max_pairwise_comparisons),
             "max_media_items": int(max_media_items),
+            "resource_profile": resource_profile,
         }
         _validate_baseline_spec(spec)
         run_id = _create_baseline_run(ledger, spec)
@@ -666,6 +670,7 @@ def baseline_index(
                         job_id,
                         worker_id=worker_id,
                         lease_seconds=int(spec["lease_seconds"]),
+                        resource_profile=str(spec.get("resource_profile", "balanced")),
                     )
                     if result["state"] == "completed":
                         state = "complete"

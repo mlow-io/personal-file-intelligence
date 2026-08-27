@@ -27,6 +27,14 @@ bin/pfi runspec-run --resume RUN_ID
 
 This composes the existing durable baseline and workflow jobs. It does not execute organization mutations or download optional models on its own.
 
+## Disposable full-lifecycle proof
+
+```sh
+scripts/rc_demo.py
+```
+
+The script generates its own documents, exact duplicates, similar images, and oversized input; it then proves baseline reuse, local/external enrichment, evidence search, immutable selection, reviewed capability, move, undo, bounded summaries, and clean diagnostics. It deletes the workspace by default; pass `--keep` to inspect it.
+
 ## Cheap media fingerprints
 
 ```sh

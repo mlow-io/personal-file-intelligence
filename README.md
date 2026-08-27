@@ -61,6 +61,14 @@ bin/pfi doctor
 
 The index result contains a stable `run_id`. Inspect it with `bin/pfi run-show RUN_ID`; after interruption, resume the immutable run with `bin/pfi index --resume RUN_ID`. The default `local_only` hydration policy does not deliberately download cloud placeholders.
 
+Run the complete generated release-candidate lifecycle—baseline, reuse, enrichment, search, selection, reviewed proposal/capability, move, undo, limits, and diagnostics—without touching personal data:
+
+```sh
+scripts/rc_demo.py
+```
+
+Add `--keep` only when you want to inspect the generated temporary workspace afterward.
+
 Mutation is deliberately a separate step. After reviewing `proposal-show` and `proposal-preflight`, persist the exact authority and then execute it:
 
 ```sh

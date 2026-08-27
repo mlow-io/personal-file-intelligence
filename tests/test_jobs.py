@@ -9,6 +9,7 @@ import pytest
 import pfi.jobs as jobs_module
 from pfi.db import Ledger
 from pfi.jobs import (
+    cancel_job,
     create_evidence_job,
     execute_provider_request,
     import_external_results,
@@ -63,6 +64,41 @@ def test_builtin_provider_job_is_resumable_and_completes(tmp_path: Path) -> None
             ledger, workflow="text-only", selection_id=selection_id
         )["ready"] is True
         assert run_job(ledger, job["job_id"], worker_id="pytest")["processed"] == 0
+
+
+def test_job_cancellation_preserves_completed_items_and_evidence(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "one.txt").write_text("one", encoding="utf-8")
+    (root / "two.txt").write_text("two", encoding="utf-8")
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        scan = scan_root(ledger, root, hash_all=True)
+        register_workflow(ledger, {
+            "schema_version": 1, "name": "cancel", "version": "1",
+            "requirements": [{"kind": "text.extract"}],
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "native", "adapter": "builtin-text",
+            "capabilities": [{"kind": "text.extract"}], "config": {},
+        })
+        register_policy(ledger, {
+            "name": "cancel", "version": "1",
+            "tiers": [{"provider": "native", "kinds": ["text.extract"]}],
+        })
+        job = create_evidence_job(
+            ledger, workflow="cancel", policy="cancel", root_id=scan["root_id"]
+        )
+        partial = run_job(ledger, job["job_id"], worker_id="pytest", limit=1)
+        assert partial["state"] == "pending"
+        assert ledger.connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 1
+        assert cancel_job(ledger, job["job_id"])["state"] == "cancelled"
+        states = {
+            row["state"]: row["count"] for row in ledger.connection.execute(
+                "SELECT state, COUNT(*) AS count FROM job_items GROUP BY state"
+            )
+        }
+        assert states == {"cancelled": 1, "completed": 1}
+        assert ledger.connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 1
 
 
 def test_job_remains_pinned_to_provider_release_after_current_provider_changes(tmp_path: Path) -> None:
@@ -170,6 +206,62 @@ def test_persistent_worker_loads_once_for_multiple_durable_items(tmp_path: Path)
         )]
         assert [item["persistent_worker_start_count"] for item in attempts] == [1, 1]
         assert all(item["persistent_worker_heartbeats"] == 1 for item in attempts)
+
+
+def test_persistent_worker_restarts_after_process_death_and_retries_item(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "item.txt").write_text("restart me", encoding="utf-8")
+    marker = tmp_path / "crashed-once"
+    worker = tmp_path / "crash_once.py"
+    worker.write_text(
+        """
+import json, pathlib, sys
+marker = pathlib.Path(sys.argv[1])
+def emit(value): print(json.dumps(value), flush=True)
+emit({'schema_version': 1, 'type': 'ready', 'observed_memory_bytes': 1})
+for line in sys.stdin:
+    frame = json.loads(line)
+    if frame.get('type') == 'shutdown': break
+    if not marker.exists():
+        marker.write_text('crashed')
+        raise SystemExit(17)
+    for request in frame['requests']:
+        emit({'schema_version': 1, 'type': 'result', 'batch_id': frame['batch_id'],
+              'request_id': request['request_id'], 'result': {
+                  'schema_version': 1, 'status': 'completed', 'model': 'restart-fixture',
+                  'version': '1', 'payload': {'recovered': True}}})
+""".lstrip(),
+        encoding="utf-8",
+    )
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        scan = scan_root(ledger, root, hash_all=True)
+        register_workflow(ledger, {
+            "schema_version": 1, "name": "restart", "version": "1",
+            "requirements": [{"kind": "fixture.restart"}],
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "restart", "adapter": "persistent-jsonl",
+            "capabilities": [{"kind": "fixture.restart"}],
+            "config": {"command": [sys.executable, str(worker), str(marker)], "timeout_seconds": 2},
+            "resources": {"estimated_model_bytes": 1, "estimated_peak_item_bytes": 1},
+        })
+        register_policy(ledger, {
+            "name": "restart", "version": "1",
+            "tiers": [{"provider": "restart", "kinds": ["fixture.restart"], "max_attempts": 2}],
+        })
+        job = create_evidence_job(
+            ledger, workflow="restart", policy="restart", root_id=scan["root_id"]
+        )
+        result = run_job(ledger, job["job_id"], worker_id="pytest")
+        assert result["state"] == "completed"
+        attempts = ledger.connection.execute(
+            "SELECT state, error, measurements_json FROM job_attempts ORDER BY attempt_number"
+        ).fetchall()
+        assert [row["state"] for row in attempts] == ["failed", "completed"]
+        assert "exited with code 17" in attempts[0]["error"]
+        measurements = json.loads(attempts[1]["measurements_json"])
+        assert measurements["persistent_worker_start_count"] == 2
 
 def test_content_scoped_evidence_runs_once_for_duplicate_bytes(tmp_path: Path) -> None:
     root = tmp_path / "root"

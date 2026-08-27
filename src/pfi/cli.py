@@ -157,6 +157,10 @@ def build_parser() -> argparse.ArgumentParser:
     index.add_argument("--max-near-files", type=int, default=10_000)
     index.add_argument("--max-pairwise-comparisons", type=int, default=2_000_000)
     index.add_argument("--max-media-items", type=int, default=5_000)
+    index.add_argument(
+        "--resource-profile", choices=["interactive", "balanced", "overnight"],
+        default="balanced",
+    )
 
     run_show = commands.add_parser("run-show", help="Inspect a durable pipeline run")
     run_show.add_argument("run_id")
@@ -522,6 +526,7 @@ def dispatch(args: argparse.Namespace) -> Any:
                 max_near_files=args.max_near_files,
                 max_pairwise_comparisons=args.max_pairwise_comparisons,
                 max_media_items=args.max_media_items,
+                resource_profile=args.resource_profile,
             )
         if args.command == "run-show":
             return pipeline_run_details(

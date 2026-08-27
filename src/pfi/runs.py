@@ -138,6 +138,7 @@ def run_spec(
                             ledger, root_path, worker_id=worker_id,
                             max_pairwise_comparisons=limits.get("max_pairwise_comparisons", 2_000_000),
                             max_media_items=limits.get("max_media_items", 5_000),
+                            resource_profile=spec["resource_profile"],
                         )
                         _set_step_handle(
                             ledger, step["step_id"], attempt_id,
