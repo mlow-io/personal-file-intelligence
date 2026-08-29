@@ -1,0 +1,1 @@
+Project roadmap: finish the local search prototype, evaluate retrieval quality, and defer the graphical interface until measurements are complete.

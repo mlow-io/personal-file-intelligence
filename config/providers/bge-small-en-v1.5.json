@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "provider_id": "bge-small-en-v1.5",
+  "display_name": "BGE Small EN v1.5 (cached offline MPS reference)",
+  "adapter": "persistent-jsonl",
+  "capabilities": [
+    {"kind": "embedding.text", "local": true, "cost": "device", "privacy": "local"}
+  ],
+  "config": {
+    "command": [
+      "providers/local-models/text_embedding_worker.py",
+      "--model", "BAAI/bge-small-en-v1.5",
+      "--revision", "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+      "--backend", "transformers",
+      "--device", "mps",
+      "--dimensions", "384",
+      "--max-tokens", "512",
+      "--max-batch-items", "4",
+      "--pooling", "cls",
+      "--query-prefix", "Represent this sentence for searching relevant passages: "
+    ],
+    "repository_relative": true,
+    "timeout_seconds": 600,
+    "download_policy": "forbidden",
+    "offline_only": true
+  },
+  "resources": {
+    "resource_class": "local_model",
+    "supports_batch": true,
+    "max_batch_items": 4,
+    "max_batch_input_bytes": 4194304,
+    "estimated_model_bytes": 536870912,
+    "estimated_peak_item_bytes": 536870912,
+    "exclusive_resources": ["gpu-heavy"],
+    "privacy": "local"
+  }
+}

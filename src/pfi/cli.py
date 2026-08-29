@@ -50,6 +50,7 @@ from .evaluation import (
     run_evaluation,
     provider_benchmark,
 )
+from .eval_manifests import import_retrieval_manifest
 from .specs import compile_organization_spec, list_rules, run_query_spec, save_rule, shadow_rule
 from .plans import (
     apply_proposal,
@@ -306,6 +307,12 @@ def build_parser() -> argparse.ArgumentParser:
     commands.add_parser("releases", help="List pinned model releases")
     eval_create = commands.add_parser("eval-create", help="Create an immutable hash-pinned evaluation set")
     eval_create.add_argument("spec")
+    eval_manifest = commands.add_parser(
+        "eval-import-manifest",
+        help="Resolve a root-relative retrieval manifest into a hash-pinned evaluation set",
+    )
+    eval_manifest.add_argument("manifest")
+    eval_manifest.add_argument("--root", required=True)
     commands.add_parser("eval-sets", help="List evaluation sets")
     eval_show = commands.add_parser("eval-show", help="Inspect an evaluation set and ground truth")
     eval_show.add_argument("eval_set")
@@ -319,6 +326,10 @@ def build_parser() -> argparse.ArgumentParser:
     eval_run.add_argument("eval_set")
     eval_run.add_argument("--release", required=True)
     eval_run.add_argument("--split")
+    eval_run.add_argument(
+        "--resource-profile", choices=["interactive", "balanced", "overnight"],
+        default="balanced",
+    )
     eval_import = commands.add_parser("eval-result-import", help="Import external-agent evaluation JSONL")
     eval_import.add_argument("jsonl")
     eval_report = commands.add_parser("eval-report", help="Persist and emit an evaluation report")
@@ -330,6 +341,10 @@ def build_parser() -> argparse.ArgumentParser:
     benchmark.add_argument("--split")
     benchmark.add_argument("--repeat", type=int, default=1)
     benchmark.add_argument("--markdown")
+    benchmark.add_argument(
+        "--resource-profile", choices=["interactive", "balanced", "overnight"],
+        default="balanced",
+    )
 
     job_create = commands.add_parser("job-create", help="Create resumable work for unmet workflow evidence")
     job_create.add_argument("workflow")
@@ -723,6 +738,10 @@ def dispatch(args: argparse.Namespace) -> Any:
             return list_model_releases(ledger)
         if args.command == "eval-create":
             return create_eval_set(ledger, args.spec)
+        if args.command == "eval-import-manifest":
+            return import_retrieval_manifest(
+                ledger, args.manifest, root=args.root
+            )
         if args.command == "eval-sets":
             return list_eval_sets(ledger)
         if args.command == "eval-show":
@@ -733,7 +752,10 @@ def dispatch(args: argparse.Namespace) -> Any:
                 kind=args.kind, actor=args.actor, reason=args.reason,
             )
         if args.command == "eval-run":
-            return run_evaluation(ledger, args.eval_set, args.release, split=args.split)
+            return run_evaluation(
+                ledger, args.eval_set, args.release, split=args.split,
+                resource_profile=args.resource_profile,
+            )
         if args.command == "eval-result-import":
             return import_eval_results(ledger, args.jsonl)
         if args.command == "eval-report":
@@ -746,7 +768,8 @@ def dispatch(args: argparse.Namespace) -> Any:
             return report
         if args.command == "provider-benchmark":
             result = provider_benchmark(
-                ledger, args.eval_set, args.release, split=args.split, repeat=args.repeat
+                ledger, args.eval_set, args.release, split=args.split, repeat=args.repeat,
+                resource_profile=args.resource_profile,
             )
             if args.markdown:
                 destination = Path(args.markdown).expanduser().resolve()

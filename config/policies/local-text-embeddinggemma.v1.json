@@ -1,0 +1,9 @@
+{
+  "name": "local-text-embeddinggemma",
+  "version": "1",
+  "description": "Extract text locally and embed it with the cached offline EmbeddingGemma challenger.",
+  "tiers": [
+    {"provider": "native-text", "kinds": ["text.extract"], "minimum_confidence": 1.0, "max_attempts": 2, "privacy": "local"},
+    {"provider": "embeddinggemma-300m", "kinds": ["embedding.text"], "minimum_confidence": 1.0, "max_attempts": 2, "privacy": "local"}
+  ]
+}

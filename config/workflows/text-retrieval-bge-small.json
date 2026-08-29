@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "name": "text-retrieval-bge-small",
+  "version": "1",
+  "requirements": [
+    {
+      "kind": "text.extract",
+      "required": true,
+      "applies_to": {"extensions": [".txt", ".md", ".csv", ".json", ".pdf", ".docx"]},
+      "config": {"evidence_scope": "content"}
+    },
+    {
+      "kind": "embedding.text",
+      "provider": "bge-small-en-v1.5",
+      "required": true,
+      "applies_to": {"extensions": [".txt", ".md", ".csv", ".json", ".pdf", ".docx"]},
+      "config": {"input_evidence": ["text.extract"], "evidence_scope": "content"}
+    }
+  ]
+}

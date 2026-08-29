@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "name": "m9-repository-text-retrieval",
+  "version": "1",
+  "description": "Repository-safe synthetic documents for M9 provider qualification.",
+  "k": [1, 3, 5],
+  "actor": "repository-fixture",
+  "reason": "M9 Phase 1 reproducible retrieval qualification",
+  "candidate_paths": [
+    "camera-receipt.txt",
+    "garden-notes.txt",
+    "medical-appointment.txt",
+    "project-roadmap.txt",
+    "tax-form.txt",
+    "travel-itinerary.txt",
+    "vehicle-maintenance.txt",
+    "warranty-record.txt"
+  ],
+  "queries": [
+    {
+      "text": "grocery receipt paid by card",
+      "relevant_paths": {"camera-receipt.txt": 2}
+    },
+    {
+      "text": "federal tax document for last year",
+      "relevant_paths": {"tax-form.txt": 2}
+    },
+    {
+      "text": "when is the clinic appointment",
+      "relevant_paths": {"medical-appointment.txt": 2}
+    },
+    {
+      "text": "flight and hotel booking details",
+      "relevant_paths": {"travel-itinerary.txt": 2}
+    },
+    {
+      "text": "proof of warranty for the laptop",
+      "relevant_paths": {"warranty-record.txt": 2}
+    },
+    {
+      "text": "oil change and tire rotation records",
+      "relevant_paths": {"vehicle-maintenance.txt": 2}
+    }
+  ]
+}

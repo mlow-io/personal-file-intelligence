@@ -1,0 +1,23 @@
+{
+  "provider_id": "embeddinggemma-300m",
+  "name": "embeddinggemma-300m",
+  "version": "1",
+  "model_id": "google/embeddinggemma-300m",
+  "revision": "64614b0b8b64f0c6c1e52b07e4e9a4e8fe4d2da2",
+  "artifact_sha256": "cbf5a78393b6a033e0b8a63a57549964f7ed5c6fbeb4ba0694214f36123f2fd2",
+  "license": "Gemma",
+  "source_uri": "https://huggingface.co/google/embeddinggemma-300m",
+  "config": {
+    "backend": "sentence-transformers",
+    "device": "mps",
+    "dimensions": 768,
+    "dtype": "float32",
+    "max_tokens": 2048,
+    "pooling": "model",
+    "normalize": "l2",
+    "document_prefix": "title: none | text: ",
+    "query_prefix": "task: search result | query: ",
+    "offline_only": true
+  },
+  "state": "candidate"
+}

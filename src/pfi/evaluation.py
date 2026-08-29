@@ -15,6 +15,8 @@ from .contracts import validate_contract
 from .db import Ledger
 from .jobs import execute_provider_request
 from .util import canonical_json, stable_hash, utc_now
+from .vectors import rank_vector
+from .worker import PersistentJSONLWorker
 
 
 VALID_TASKS = {"classification", "ocr", "retrieval", "generic"}
@@ -406,7 +408,8 @@ def _usage(result: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_evaluation(
-    ledger: Ledger, eval_set_value: str, release_value: str, *, split: str | None = None
+    ledger: Ledger, eval_set_value: str, release_value: str, *, split: str | None = None,
+    resource_profile: str = "balanced",
 ) -> dict[str, Any]:
     eval_set = _resolve_named_row(ledger, "eval_sets", "eval_set_id", eval_set_value)
     release = _resolve_named_row(ledger, "model_releases", "release_id", release_value)
@@ -425,7 +428,11 @@ def run_evaluation(
     if not items:
         raise ValueError("evaluation run has no matching items")
     eval_run_id = str(uuid.uuid4())
-    request_meta = {"split": split, "eval_set_snapshot_hash": eval_set["snapshot_hash"]}
+    request_meta = {
+        "split": split,
+        "eval_set_snapshot_hash": eval_set["snapshot_hash"],
+        "resource_profile": resource_profile,
+    }
     ledger.connection.execute(
         """
         INSERT INTO eval_runs(
@@ -440,6 +447,7 @@ def run_evaluation(
     )
     ledger.connection.commit()
     external_requests = []
+    worker_runtimes: dict[str, PersistentJSONLWorker] = {}
     for item in items:
         result_id = str(uuid.uuid4())
         started_at = utc_now()
@@ -452,11 +460,21 @@ def run_evaluation(
                 release["provider_id"],
                 request,
                 provider_release_id=release["provider_release_id"],
+                resource_profile=resource_profile,
+                worker_runtimes=worker_runtimes,
             )
             latency_ms = (time.perf_counter() - started) * 1000
-            peak_rss = max(
+            child_peak_delta = max(
                 0, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss - before_rss
-            ) * 1024
+            )
+            if platform.system() != "Darwin":
+                child_peak_delta *= 1024
+            measurements = dict(result.get("measurements", {}))
+            reported_peak = max(
+                int(measurements.get("worker_observed_memory_bytes") or 0),
+                int(measurements.get("worker_peak_memory_bytes") or 0),
+            )
+            peak_rss = max(child_peak_delta, reported_peak)
             if result.get("awaiting_external"):
                 state, prediction, confidence, completed_at = "awaiting_external", None, None, None
                 external_requests.append({"eval_run_id": eval_run_id, **result["request"]})
@@ -465,21 +483,41 @@ def run_evaluation(
                 prediction = result.get("payload")
                 confidence = result.get("confidence")
                 completed_at = utc_now()
+                if eval_set["task"] == "retrieval" and isinstance(prediction, dict):
+                    embedding = prediction.get("embedding")
+                    if not isinstance(embedding, list) or not embedding:
+                        raise ValueError("retrieval provider did not return an embedding")
+                    definition = json.loads(eval_set["definition_json"])
+                    ks = [int(value) for value in definition.get("metrics", {}).get("k", [1, 5, 10])]
+                    ranked = rank_vector(
+                        ledger,
+                        query_vector=[float(value) for value in embedding],
+                        release=release,
+                        kind=eval_set["evidence_kind"],
+                        root_id=request.get("root_id"),
+                        candidate_file_ids=request.get("candidate_file_ids"),
+                        limit=max(ks, default=10),
+                    )
+                    prediction = {
+                        "ranked_file_ids": [entry["file_id"] for entry in ranked["items"]]
+                    }
+                    measurements["retrieval_scan"] = ranked["scan_metrics"]
             usage = _usage(result)
             ledger.connection.execute(
                 """
                 INSERT INTO eval_results(
                     eval_result_id, eval_run_id, eval_item_id, state, prediction_json,
                     confidence, latency_ms, peak_memory_bytes, input_tokens, output_tokens,
-                    api_cost_usd, bytes_uploaded, privacy_json, error, started_at, completed_at
-                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)
+                    api_cost_usd, bytes_uploaded, privacy_json, error, started_at, completed_at,
+                    measurements_json
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
                 """,
                 (
                     result_id, eval_run_id, item["eval_item_id"], state,
                     canonical_json(prediction) if prediction is not None else None,
                     confidence, latency_ms, peak_rss, usage["input_tokens"], usage["output_tokens"],
                     usage["api_cost_usd"], usage["bytes_uploaded"], usage["privacy_json"],
-                    started_at, completed_at,
+                    started_at, completed_at, canonical_json(measurements),
                 ),
             )
         except Exception as exc:  # Persist every provider failure for comparison.
@@ -488,8 +526,9 @@ def run_evaluation(
                 INSERT INTO eval_results(
                     eval_result_id, eval_run_id, eval_item_id, state, prediction_json,
                     confidence, latency_ms, peak_memory_bytes, input_tokens, output_tokens,
-                    api_cost_usd, bytes_uploaded, privacy_json, error, started_at, completed_at
-                ) VALUES(?, ?, ?, 'failed', NULL, NULL, ?, NULL, NULL, NULL, NULL, 0, ?, ?, ?, ?)
+                    api_cost_usd, bytes_uploaded, privacy_json, error, started_at, completed_at,
+                    measurements_json
+                ) VALUES(?, ?, ?, 'failed', NULL, NULL, ?, NULL, NULL, NULL, NULL, 0, ?, ?, ?, ?, '{}')
                 """,
                 (
                     result_id, eval_run_id, item["eval_item_id"],
@@ -498,6 +537,8 @@ def run_evaluation(
                 ),
             )
         ledger.connection.commit()
+    for runtime in worker_runtimes.values():
+        runtime.close()
     summary = refresh_eval_run(ledger, eval_run_id)
     return {**summary, "external_requests": external_requests}
 
@@ -687,6 +728,11 @@ def calculate_metrics(ledger: Ledger, eval_run_id: str) -> dict[str, Any]:
     elif pairs and run["task"] == "retrieval":
         task_metrics = _retrieval_metrics(pairs, definition)
     latencies = [float(row["latency_ms"]) for row in rows if row["latency_ms"] is not None]
+    measurements = [json.loads(row["measurements_json"] or "{}") for row in rows]
+    inference_latencies = [
+        float(value["inference_latency_ms"])
+        for value in measurements if value.get("inference_latency_ms") is not None
+    ]
     abstained = sum(
         json.loads(row["prediction_json"] or "{}").get("status") in {"abstain", "ambiguous", "escalate"}
         for row in completed
@@ -709,6 +755,12 @@ def calculate_metrics(ledger: Ledger, eval_run_id: str) -> dict[str, Any]:
             float(expected == predicted) for expected, predicted in escalation_pairs
         ),
         "latency_ms": {"mean": _mean(latencies), "p50": _percentile(latencies, 0.5), "p95": _percentile(latencies, 0.95)},
+        "provider_inference_latency_ms": {
+            "mean": _mean(inference_latencies),
+            "p50": _percentile(inference_latencies, 0.5),
+            "p95": _percentile(inference_latencies, 0.95),
+        },
+        "provider_measurements": measurements,
         "peak_memory_bytes": max((row["peak_memory_bytes"] or 0 for row in rows), default=0),
         "input_tokens": sum(row["input_tokens"] or 0 for row in rows),
         "output_tokens": sum(row["output_tokens"] or 0 for row in rows),
@@ -787,7 +839,7 @@ def evaluation_report(ledger: Ledger, eval_run_id: str) -> dict[str, Any]:
 
 def provider_benchmark(
     ledger: Ledger, eval_set_value: str, release_values: list[str], *,
-    split: str | None = None, repeat: int = 1,
+    split: str | None = None, repeat: int = 1, resource_profile: str = "balanced",
 ) -> dict[str, Any]:
     if len(release_values) < 1:
         raise ValueError("provider benchmark requires at least one --release")
@@ -796,7 +848,10 @@ def provider_benchmark(
     runs = []
     for release_value in release_values:
         for iteration in range(1, repeat + 1):
-            result = run_evaluation(ledger, eval_set_value, release_value, split=split)
+            result = run_evaluation(
+                ledger, eval_set_value, release_value, split=split,
+                resource_profile=resource_profile,
+            )
             run = ledger.connection.execute(
                 """
                 SELECT r.eval_run_id, r.state, m.name, m.version, m.release_hash,
@@ -834,5 +889,6 @@ def provider_benchmark(
     )
     return {
         "eval_set": eval_set_value, "split": split, "repeat": repeat,
+        "resource_profile": resource_profile,
         "run_count": len(runs), "runs": runs, "markdown": "\n".join(lines),
     }

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "provider_id": "embeddinggemma-300m",
+  "display_name": "EmbeddingGemma 300M (cached offline MPS challenger)",
+  "adapter": "persistent-jsonl",
+  "capabilities": [
+    {"kind": "embedding.text", "local": true, "cost": "device", "privacy": "local"}
+  ],
+  "config": {
+    "command": [
+      "providers/local-models/text_embedding_worker.py",
+      "--model", "google/embeddinggemma-300m",
+      "--revision", "64614b0b8b64f0c6c1e52b07e4e9a4e8fe4d2da2",
+      "--backend", "sentence-transformers",
+      "--device", "mps",
+      "--dimensions", "768",
+      "--max-tokens", "2048",
+      "--max-batch-items", "2",
+      "--pooling", "model",
+      "--query-prefix", "task: search result | query: ",
+      "--document-prefix", "title: none | text: "
+    ],
+    "repository_relative": true,
+    "timeout_seconds": 600,
+    "download_policy": "forbidden",
+    "offline_only": true
+  },
+  "resources": {
+    "resource_class": "local_model",
+    "supports_batch": true,
+    "max_batch_items": 2,
+    "max_batch_input_bytes": 4194304,
+    "estimated_model_bytes": 1342177280,
+    "estimated_peak_item_bytes": 536870912,
+    "exclusive_resources": ["gpu-heavy"],
+    "privacy": "local"
+  }
+}

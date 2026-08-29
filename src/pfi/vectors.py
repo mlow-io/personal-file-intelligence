@@ -54,6 +54,44 @@ def vector_search(
     if not isinstance(embedding, list) or not embedding:
         raise ValueError("query provider did not return an embedding")
     query_vector = [float(value) for value in embedding]
+    ranked = rank_vector(
+        ledger,
+        query_vector=query_vector,
+        release=release,
+        kind=kind,
+        root_id=root_id,
+        limit=limit,
+    )
+    items = ranked["items"]
+    result: dict[str, Any] = {
+        "query": query, "kind": kind, "release_id": release["release_id"],
+        "release_hash": release["release_hash"], "count": len(items), "items": items,
+        "scan_metrics": ranked["scan_metrics"],
+    }
+    if save_selection and items:
+        result["selection"] = create_selection(
+            ledger, file_ids=[item["file_id"] for item in items],
+            query={"type": "vector", "query": query, "kind": kind, "release_hash": release["release_hash"]},
+            root_id=root_id,
+        )
+    return result
+
+
+def rank_vector(
+    ledger: Ledger,
+    *,
+    query_vector: list[float],
+    release: Any,
+    kind: str,
+    root_id: str | None = None,
+    candidate_file_ids: list[str] | None = None,
+    limit: int = 25,
+) -> dict[str, Any]:
+    """Rank one already-computed query vector against canonical artifact vectors."""
+    if kind not in {"embedding.text", "embedding.visual"}:
+        raise ValueError("vector ranking kind must be embedding.text or embedding.visual")
+    if not query_vector or not all(math.isfinite(float(value)) for value in query_vector):
+        raise ValueError("query vector must contain finite values")
     params: list[Any] = [kind, release["provider_id"], release["model_id"], release["revision"]]
     sql = """
         SELECT a.file_id, a.artifact_id, a.model, a.version, v.dims, v.vector_blob,
@@ -66,6 +104,20 @@ def vector_search(
     if root_id:
         sql += " AND f.root_id=?"
         params.append(root_id)
+    if candidate_file_ids is not None:
+        candidates = sorted(set(candidate_file_ids))
+        if not candidates:
+            return {
+                "items": [],
+                "scan_metrics": {
+                    "strategy": "bounded-linear-top-k", "candidate_count": 0,
+                    "dimensions": len(query_vector), "vector_bytes_read": 0, "latency_ms": 0.0,
+                },
+            }
+        if len(candidates) > 10_000:
+            raise ValueError("retrieval evaluation candidate set exceeds 10000 files")
+        sql += f" AND f.file_id IN ({','.join('?' for _ in candidates)})"
+        params.extend(candidates)
     started = time.perf_counter()
     requested_limit = max(1, min(limit, 200))
     scored: list[tuple[float, str, dict[str, Any]]] = []
@@ -96,9 +148,8 @@ def vector_search(
         }
         for score, _, row in scored
     ]
-    result: dict[str, Any] = {
-        "query": query, "kind": kind, "release_id": release["release_id"],
-        "release_hash": release["release_hash"], "count": len(items), "items": items,
+    return {
+        "items": items,
         "scan_metrics": {
             "strategy": "bounded-linear-top-k",
             "candidate_count": candidate_count,
@@ -107,10 +158,3 @@ def vector_search(
             "latency_ms": (time.perf_counter() - started) * 1000,
         },
     }
-    if save_selection and items:
-        result["selection"] = create_selection(
-            ledger, file_ids=[item["file_id"] for item in items],
-            query={"type": "vector", "query": query, "kind": kind, "release_hash": release["release_hash"]},
-            root_id=root_id,
-        )
-    return result

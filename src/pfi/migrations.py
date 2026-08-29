@@ -703,6 +703,13 @@ MIGRATIONS: tuple[Migration, ...] = (
         DELETE FROM vectors;
         """,
     ),
+    Migration(
+        version=15,
+        name="persist evaluation provider and retrieval measurements",
+        sql=r"""
+        ALTER TABLE eval_results ADD COLUMN measurements_json TEXT NOT NULL DEFAULT '{}';
+        """,
+    ),
 )
 
 

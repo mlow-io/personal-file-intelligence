@@ -1,0 +1,9 @@
+{
+  "name": "local-text-bge-small",
+  "version": "1",
+  "description": "Extract text locally and embed it with the cached offline BGE Small reference.",
+  "tiers": [
+    {"provider": "native-text", "kinds": ["text.extract"], "minimum_confidence": 1.0, "max_attempts": 2, "privacy": "local"},
+    {"provider": "bge-small-en-v1.5", "kinds": ["embedding.text"], "minimum_confidence": 1.0, "max_attempts": 2, "privacy": "local"}
+  ]
+}

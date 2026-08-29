@@ -1,7 +1,23 @@
 {
   "schema_version": 1,
-  "observed_at": "2026-08-25",
+  "observed_at": "2026-08-29",
   "models": {
+    "bge-small-en-v1.5": {
+      "model_id": "BAAI/bge-small-en-v1.5",
+      "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+      "artifact_sha256": "3c9f31665447c8911517620762200d2245a2518d6e7208acc78cd9db317e21ad",
+      "license": "MIT",
+      "dimensions": [384],
+      "execution_policy": "cached-offline-only"
+    },
+    "embeddinggemma-300m": {
+      "model_id": "google/embeddinggemma-300m",
+      "revision": "64614b0b8b64f0c6c1e52b07e4e9a4e8fe4d2da2",
+      "artifact_sha256": "cbf5a78393b6a033e0b8a63a57549964f7ed5c6fbeb4ba0694214f36123f2fd2",
+      "license": "Gemma",
+      "dimensions": [768],
+      "execution_policy": "cached-offline-only"
+    },
     "nomic-text-v2-moe": {
       "model_id": "nomic-ai/nomic-embed-text-v2-moe",
       "revision": "1066b6599d099fbb93dfcb64f9c37a7c9e503e85",

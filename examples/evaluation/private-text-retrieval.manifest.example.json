@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "name": "REPLACE-private-text-retrieval",
+  "version": "1",
+  "description": "Keep the completed private copy outside Git. Paths must be relative to the explicitly indexed root.",
+  "k": [1, 5, 10],
+  "actor": "owner",
+  "reason": "owner-reviewed private retrieval judgments",
+  "candidate_paths": [
+    "REPLACE/relative-document-a.pdf",
+    "REPLACE/relative-document-b.txt"
+  ],
+  "queries": [
+    {
+      "text": "REPLACE with a private query outside Git",
+      "relevant_paths": {
+        "REPLACE/relative-document-a.pdf": 2
+      }
+    }
+  ]
+}
