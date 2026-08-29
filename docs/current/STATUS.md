@@ -6,12 +6,12 @@
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** M9 Phase 1 — offline persistent BGE Small and EmbeddingGemma qualification
+**Current cursor:** M9 Phase 2 — bounded private-corpus text retrieval qualification
 
 ## Authority map
 
 - [`NORTH_STAR.md`](NORTH_STAR.md): purpose and invariants
-- [`../ARCHITECTURE.md`](../ARCHITECTURE.md): implemented schema-v14 architecture and canonical PDF source
+- [`../ARCHITECTURE.md`](../ARCHITECTURE.md): implemented schema-v15 architecture and canonical PDF source
 - [`../archive/M8_EXECUTION_HARDENING.md`](../archive/M8_EXECUTION_HARDENING.md): retired design RFC retained only for history
 - [`PLAN.md`](PLAN.md): only active checklist and acceptance criteria
 - [`STATUS.md`](STATUS.md): current cursor, validation, risks, and remaining external work
@@ -30,7 +30,7 @@ This branch deliberately defers private-corpus processing, Core ML conversion, v
 
 ## Working foundation
 
-- Schema v14 ledger with forward migrations, diagnostics, verified backup, and streaming portable export
+- Schema v15 ledger with forward migrations, diagnostics, verified backup, streaming portable export, and structured evaluation measurements
 - Selected-root scan, streamed SHA-256, text extraction, FTS5, and exact duplicates
 - Versioned artifacts, corrections, taxonomies, provenance, and typed relationships
 - Durable jobs, item attempts, leases, escalation policies, and external-agent import
@@ -40,6 +40,8 @@ This branch deliberately defers private-corpus processing, Core ML conversion, v
 - EXIF-normalized thumbnails, deterministic dHash/pHash, inferred visual relationships, and native Vision OCR
 - Optional pinned Nomic, SigLIP2, sensitive-media, Gemini embedding, and Gemini VLM provider scaffolds
 - Four repository-backed Codex/Claude skills sharing the CLI and ledger
+- Offline persistent BGE Small and EmbeddingGemma text providers with immutable preprocessing/output contracts
+- Root-relative hash-pinned retrieval-manifest import and release-specific canonical vector evaluation
 
 ## Milestone validation
 
@@ -59,13 +61,11 @@ This branch deliberately defers private-corpus processing, Core ML conversion, v
 | RC3 resource governance | Three profiles enforce byte/peak-memory ceilings and pause on host pressure. Image pixels, PDF pages, text/XML expansion, provider output, pHash comparisons, and vector memory are bounded; linear vector search is streaming top-k with measurements. |
 | RC4 agent runtime | A supervised framed-JSONL stub proves one load across several items, heartbeats, bounded frames/batches, timeout/restart, and unload. `runspec-run` composes multi-root baseline/workflow work; `summary` returns cursor/byte-bounded job, selection, evidence, and duplicate views. |
 | RC5 acceptance | 62 automated tests and `scripts/rc_demo.py` prove stress/incremental behavior plus baseline → enrichment → search → selection → reviewed capability → move → undo on disposable data. Both Swift providers build, 18 contract fixtures and four skills validate, and fresh/legacy-copy schema-v14 diagnostics are clean. |
+| M9 Phase 1 | BGE Small and EmbeddingGemma completed fully offline through ordinary jobs and canonical vectors on a fresh schema-v15 ledger. Both scored 1.0 Recall@1/MRR on the deliberately simple fixture; BGE used 12,288 vector bytes and about 497 MiB peak worker RSS versus 24,576 bytes and about 900 MiB for Gemma. Durable resume, malformed-input refusal, zero-item unchanged reuse, bounded summaries, and clean diagnostics passed; 64 tests pass. |
 
-## Active M9 Phase 1
+## Completed M9 Phase 1
 
-1. Run cached BGE Small as the low-memory reference and cached EmbeddingGemma 300M as the quality challenger, fully offline.
-2. Persist embeddings through ordinary workflow jobs and compare them through the existing evaluation ledger.
-3. Establish the exact tokenizer, truncation, pooling, normalization, dimension, dtype, and resource reference contract.
-4. Produce a repository-safe comparison report before private-corpus or Core ML work.
+The repository-safe lane is complete. [`../evaluations/M9_TEXT_EMBEDDING_PHASE1_2026-08-29.md`](../evaluations/M9_TEXT_EMBEDDING_PHASE1_2026-08-29.md) records exact revisions, configuration, commands, measurements, limitations, and the provisional decision. BGE Small is the low-memory reference; EmbeddingGemma remains the realistic-corpus challenger. Perfect fixture quality proves the harness, not model superiority.
 
 The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
@@ -80,7 +80,7 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Model and external validation deliberately remaining
 
-- Qualify BGE Small and EmbeddingGemma on repository fixtures before using the private-corpus import path.
+- Qualify BGE Small and EmbeddingGemma on a small explicitly selected private corpus through the path-free import flow; do not commit its paths, text, embeddings, or judgments.
 - Convert only the later private-corpus winner to Core ML and compare it against the pinned reference output.
 - Calibrate sensitive-media thresholds on an owner-labeled private corpus; Apple system analysis is disabled by current host policy.
 - Invoke Gemini challengers only with explicit credentials, privacy policy, and cost approval.
@@ -89,4 +89,4 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Implement and run the M9 Phase 1 repository-safe BGE Small versus EmbeddingGemma lane; stop after the versioned comparison report.
+Designate a bounded owner corpus and relevance judgments, run both pinned releases with hard item/byte/resource ceilings, and compare usefulness plus repeat-session reuse. Do not expand the corpus or convert to Core ML until the small pilot remains responsive and its summary-first agent workflow is genuinely useful.

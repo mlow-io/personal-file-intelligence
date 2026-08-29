@@ -1,6 +1,6 @@
 # Active M9 Phase 1 Plan
 
-**Status:** Active
+**Status:** Complete
 
 **Updated:** August 29, 2026
 
@@ -29,11 +29,11 @@ This is the repository's only active implementation checklist. The completed rel
 
 ## P2 — Offline persistent providers
 
-- [ ] Add one generic framed-JSONL text-embedding worker with offline-only model loading
-- [ ] Pin BGE Small and EmbeddingGemma provider releases, workflows, policies, revisions, and resource declarations
-- [ ] Make document and query preprocessing explicit: prefix/prompt, tokenizer revision, maximum tokens, truncation, pooling, normalization, dtype, and dimensions
-- [ ] Persist model-load, per-item inference, input-token, output-dimension, vector-byte, throughput, and observed-memory measurements
-- [ ] Prove one model load across several durable job items, clean unload, restart/resume, malformed-input refusal, and no provider SQLite access
+- [x] Add one generic framed-JSONL text-embedding worker with offline-only model loading
+- [x] Pin BGE Small and EmbeddingGemma provider releases, workflows, policies, revisions, and resource declarations
+- [x] Make document and query preprocessing explicit: prefix/prompt, tokenizer revision, maximum tokens, truncation, pooling, normalization, dtype, and dimensions
+- [x] Persist model-load, per-item inference, input-token, output-dimension, vector-byte, throughput, and observed-memory measurements
+- [x] Prove one model load across several durable job items, clean unload, restart/resume, malformed-input refusal, and no provider SQLite access
 
 Acceptance:
 
@@ -43,28 +43,28 @@ Acceptance:
 
 ## P3 — Repository-safe evaluation lane
 
-- [ ] Add a small generated/document fixture with explicit retrieval queries and graded relevance
-- [ ] Add a path-free private-corpus manifest template and importer that resolves owner-supplied relative paths only at runtime
-- [ ] Index fixture documents through ordinary baseline, extraction, workflow jobs, immutable artifacts, and vectors
-- [ ] Rank queries against the persisted release-specific vectors and persist Recall@k, MRR, nDCG, latency, throughput, storage, memory, failures, and privacy measurements
-- [ ] Demonstrate durable resume, unchanged-work reuse, content-level evidence reuse, and bounded summary output
-- [ ] Keep private content, absolute private paths, private embeddings, and sensitive judgments out of Git
+- [x] Add a small generated/document fixture with explicit retrieval queries and graded relevance
+- [x] Add a path-free private-corpus manifest template and importer that resolves owner-supplied relative paths only at runtime
+- [x] Index fixture documents through ordinary baseline, extraction, workflow jobs, immutable artifacts, and vectors
+- [x] Rank queries against the persisted release-specific vectors and persist Recall@k, MRR, nDCG, latency, throughput, storage, memory, failures, and privacy measurements
+- [x] Demonstrate durable resume, unchanged-work reuse, content-level evidence reuse, and bounded summary output
+- [x] Keep private content, absolute private paths, private embeddings, and sensitive judgments out of Git
 
 Acceptance:
 
-- The fixture can be recreated from repository text and a fresh schema-v14 ledger.
+- The fixture can be recreated from repository text and a fresh schema-v15 ledger.
 - A second unchanged enrichment request creates no model work and preserves the same current vector evidence.
 - Evaluation uses release-pinned artifacts from the canonical ledger rather than an ad hoc vector store.
 - BGE Base is not introduced unless BGE Small materially fails and the failure is recorded.
 
 ## P4 — Comparison and closure
 
-- [ ] Run both candidates under conservative interactive and balanced profiles
-- [ ] Produce a versioned comparison report containing commands, revisions, configurations, hardware, task metrics, latency, throughput, vector storage, peak memory, failures, reuse, and limitations
-- [ ] Record a provisional reference provider or explicitly state that evidence is insufficient
-- [ ] Update STATUS, ROADMAP, ARCHITECTURE where implementation changed, DECISIONS only for consequential invariants, and CHANGELOG
-- [ ] Pass the full test suite, source compilation, 18 contract fixtures, four skill validations, fresh-ledger doctor, and `git diff --check`
-- [ ] Finish with focused commits and a clean branch
+- [x] Run both candidates under conservative interactive and balanced profiles
+- [x] Produce a versioned comparison report containing commands, revisions, configurations, hardware, task metrics, latency, throughput, vector storage, peak memory, failures, reuse, and limitations
+- [x] Record a provisional reference provider or explicitly state that evidence is insufficient
+- [x] Update STATUS, ROADMAP, ARCHITECTURE where implementation changed, DECISIONS only for consequential invariants, and CHANGELOG
+- [x] Pass the full test suite, source compilation, 18 contract fixtures, four skill validations, fresh-ledger doctor, and `git diff --check`
+- [x] Finish with focused commits and a clean branch
 
 ## Explicit deferrals
 

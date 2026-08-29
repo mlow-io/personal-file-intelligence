@@ -10,7 +10,7 @@ Schema v14 provides resumable selected-root indexing, incremental identity, dete
 
 ## M9 — Text retrieval qualification
 
-### Phase 1: repository-safe reference lane — active
+### Phase 1: repository-safe reference lane — complete
 
 - Qualify cached BGE Small EN v1.5 and EmbeddingGemma 300M through the canonical ledger and persistent-worker contracts.
 - Pin preprocessing and output semantics before comparing runtimes or converting formats.
@@ -18,7 +18,7 @@ Schema v14 provides resumable selected-root indexing, incremental identity, dete
 - Use one model resident at a time under interactive and balanced profiles on the 16 GB host.
 - Select only a provisional reference from repository fixtures; preserve uncertainty.
 
-Gate: reproducible offline report, complete resource/evidence records, full tests, and no private corpus in Git.
+Gate passed: both cached models completed through the canonical ledger, the reproducible offline report records resource/evidence measurements and reuse, all validation gates passed, and no private corpus entered Git. BGE Small is the provisional low-memory reference; EmbeddingGemma remains the quality challenger.
 
 ### Phase 2: private-corpus qualification
 
@@ -27,6 +27,8 @@ Gate: reproducible offline report, complete resource/evidence records, full test
 - Repeat quality/resource measurements and test summary-first agent retrieval on realistic archives.
 
 Gate: the reference model is useful on owner data, remains responsive, and shows measured reuse across repeated sessions.
+
+This phase starts with a small explicitly selected root and hard item/byte limits. It must measure incremental reconciliation, missing/stale evidence only, bounded agent summaries, and host responsiveness before corpus size increases.
 
 ### Phase 3: native deployment comparison
 
@@ -63,9 +65,11 @@ Gate: the product surface exposes proven operations rather than duplicating unse
 ## Cross-phase engineering gates
 
 - One canonical ledger and no provider-owned manifests or vector databases.
+- The durable catalog, content identities, and versioned evidence are the system's persistent operational memory; conversations are never required to reconstruct prior work.
 - Cheap reconciliation first; hash and enrich only new, changed, stale, missing, or audit-sampled content.
 - One substantial local model resident by default; independence never implies concurrent admission.
 - Bounded item/byte queues, short atomic commits, backpressure, resumability, and continuous measurement.
 - Summary/facet/cursor inspection before raw item or content expansion to conserve agent context and tokens.
+- Agent tools return stable handles and bounded aggregate views; raw content and visual inspection are explicit, targeted escalation steps.
 - Model selection considers quality, memory, throughput, latency, storage, thermal behavior, privacy, license, and failure recovery.
 - No general DAG, custom vector service, whole-Mac unattended indexing, permanent purge, or UI-first rewrite.

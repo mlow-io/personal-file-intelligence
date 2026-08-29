@@ -4,7 +4,7 @@
 
 This repository is the hardened headless implementation of the shared RoteOrganizerMac and MediaVault direction. It optimizes for useful personal operation through Codex, Claude, scripts, and the JSON CLI before investing in a native UI.
 
-This document describes the implemented schema-v14 release candidate. The retired M8 design RFC is historical context, not active authority; [`current/PLAN.md`](current/PLAN.md) and [`current/STATUS.md`](current/STATUS.md) record completion evidence and deliberate post-release work.
+This document describes the implemented schema-v15 headless system. The retired M8 design RFC is historical context, not active authority; [`current/PLAN.md`](current/PLAN.md) and [`current/STATUS.md`](current/STATUS.md) record completion evidence and deliberate post-release work.
 
 ## Authority order
 
@@ -72,6 +72,8 @@ User corrections are a separate authority layer and preserve the model record th
 
 Schema v14 makes completed evidence append-only in both code and SQLite triggers. An identical retry reuses identity; changed output, input, release, or configuration creates another generation. Immutable content evidence is keyed by SHA-256 and can be materialized for several file occurrences, while paths, corrections, selections, and organization decisions remain occurrence-scoped. Workflow and provider releases resolve before job creation, and every item stays pinned even if the current provider later changes.
 
+Schema v15 adds structured per-item evaluation measurements. The M9 text lane imports root-relative, hash-pinned retrieval manifests, embeds documents through ordinary durable jobs, ranks queries against canonical release-specific vector artifacts, and persists quality, latency, throughput, memory, storage, failure, and privacy measurements. BGE Small and EmbeddingGemma are offline persistent-worker reference contracts; their tokenizer/task prompt, truncation, pooling, normalization, dtype, dimensions, model revision, and artifact hash are explicit and immutable.
+
 ## Resumable execution and providers
 
 Coverage needs become durable `job_items`; each processing attempt records its provider, worker, tier, request, result or error, and time. A worker claims one item with an expiring lease. Completed items are never repeated when the job resumes, while an expired lease can be explicitly returned to the queue.
@@ -126,6 +128,14 @@ The CLI follows the useful parts of Rote's tool contract:
 - model-generated proposals rather than model-executed mutations
 - exact plan-hash approval
 
+## Persistent operational memory and context economy
+
+The catalog and evidence ledger—not a chat transcript—are the system's long-lived memory. A later session first performs cheap selected-root reconciliation, then reuses unchanged SHA-256 identities and current version-pinned artifacts. It schedules only new, changed, stale, missing, failed, or explicitly audited evidence. Expensive model work never reruns merely because a conversation ended.
+
+Agents inspect this state through bounded summary, facet, coverage, relationship, selection, and cursor APIs. These return counts, representative samples, stable handles, truncation signals, and cost/coverage measurements before exposing item rows or raw content. A request such as “organize photos from this date range” therefore begins with ledger predicates and existing deterministic/semantic evidence; targeted file reads, visual inspection, or new enrichment are escalation steps, not the default. This reduces tokens and latency without hiding uncertainty or preventing exact drill-down.
+
+PFI intentionally avoids an open-ended agent DSL. `RunSpec`, `QuerySpec`, and `OrganizationSpec` are the bounded typed composition layer. New summaries or predicates should be added when repeated real workflows need them; arbitrary loops, provider code, and unbounded result materialization do not enter the execution contract.
+
 ## Safety
 
 Search, hashing, extraction, embeddings, and classification are non-mutating. Organization is limited to same-root moves, refuses overwrite, journals intent before mutation, revalidates file identity, and supports undo only when the moved destination remains unchanged.
@@ -134,4 +144,4 @@ Search, hashing, extraction, embeddings, and classification are non-mutating. Or
 
 Implemented and acceptance-tested: referenced-root indexing, incremental hashes, deterministic media evidence, strict provider contracts, atomic immutable evidence, content reuse, resource admission, persistent-worker supervision, typed search/selection/proposal compilation, capability-bound mutation, recovery, and undo.
 
-Deliberately outside this release: large model downloads, private-corpus calibration, paid cloud calls, whole-Mac unattended indexing, MCP, SwiftUI, managed-vault storage, approximate vector indexes, and distributed services. The generic provider and evaluation contracts accept later Nomic, SigLIP2, sensitive-media, and cloud benchmarking without changing ledger ownership or mutation safety.
+Deliberately outside this release: private-corpus calibration, Core ML conversion, paid cloud calls, whole-Mac unattended indexing, MCP, SwiftUI, managed-vault storage, approximate vector indexes, and distributed services. The generic provider and evaluation contracts accept later text, SigLIP2, sensitive-media, and cloud benchmarking without changing ledger ownership or mutation safety.

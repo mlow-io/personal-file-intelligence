@@ -214,9 +214,11 @@ def _markdown(results: list[dict[str, Any]], *, schema_version: int) -> str:
                 "",
                 f"- Model: `{release['model_id']}`",
                 f"- Revision: `{release['revision']}`",
-                f"- Ledger release hash: `{release['release_hash']}`",
+                f"- Ledger-local model-release hash: `{release['release_hash']}`",
+                f"- Reproducible provider-manifest hash: `{result['provider_manifest_hash']}`",
                 f"- Artifact SHA-256: `{release['artifact_sha256']}`",
                 f"- Configuration: `{json.dumps(release['config'], sort_keys=True)}`",
+                f"- Resource declaration: `{json.dumps(result['provider_resources'], sort_keys=True)}`",
                 f"- Determinism: cosine `{result['determinism']['cosine_similarity']:.9f}`, maximum absolute difference `{result['determinism']['max_absolute_difference']:.9g}`",
                 f"- Malformed empty input refused: `{result['determinism']['malformed_input_refused']}`",
                 f"- Persistent worker starts during indexing: `{result['attempts']['worker_start_counts']}`",
@@ -327,10 +329,17 @@ def main() -> None:
             release_value = dict(release)
             immutable = json.loads(release_value.pop("config_json"))
             release_value["config"] = immutable.get("config", immutable)
+            provider_release = ledger.connection.execute(
+                "SELECT manifest_json, manifest_hash FROM provider_releases WHERE provider_release_id=?",
+                (release["provider_release_id"],),
+            ).fetchone()
+            provider_manifest = json.loads(provider_release["manifest_json"])
             results.append(
                 {
                     **candidate,
                     "release": release_value,
+                    "provider_manifest_hash": provider_release["manifest_hash"],
+                    "provider_resources": provider_manifest["resources"],
                     "job_id": job["job_id"],
                     "job_wall_seconds": wall,
                     "resume_exercised": partial is not None,

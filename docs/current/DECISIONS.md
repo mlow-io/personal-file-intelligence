@@ -213,3 +213,11 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 **Decision:** An agent may submit one small versioned `RunSpec` naming roots, baseline profile, workflows, resource budget, hard limits, failure policy, and the stop-before-approval boundary. The engine compiles it into existing durable jobs and stable IDs; it does not implement a general DAG language. Agent-facing inspection returns bounded aggregates, cursors, representative samples, and artifact handles by default.
 
 **Reason:** Codex should not manually drive every provider, but a general workflow runtime would be premature. Typed composition plus summary-first retrieval reduces tool calls and tokens while preserving exact provenance and drill-down access.
+
+## ADR-029 - The ledger is operational memory; agents consume bounded views
+
+**Status:** Accepted
+
+**Decision:** The durable catalog, content identities, immutable evidence releases, and run history are the reusable memory for later agent sessions. Selected-root reconciliation precedes enrichment, unchanged evidence is reused, and only missing, changed, stale, failed, or audit-selected work is scheduled. Agent-facing APIs return bounded aggregates, facets, stable handles, cursors, and representative samples before raw rows or content. `RunSpec`, `QuerySpec`, and `OrganizationSpec` remain the typed composition surface; PFI will not add an arbitrary workflow DSL until measured use requires capabilities those contracts cannot safely express.
+
+**Reason:** Reconstructing filesystem knowledge in each chat wastes disk I/O, local compute, cloud tokens, money, and context. Returning the entire manifest merely moves the overflow into the agent. Durable evidence plus summary-first targeted escalation makes the agent faster and more informed while preserving resource ceilings, exact provenance, and drill-down when uncertainty warrants it.

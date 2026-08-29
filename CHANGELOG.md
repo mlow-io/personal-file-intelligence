@@ -2,6 +2,21 @@
 
 All notable implementation changes are recorded here. Architecture reasoning belongs in `docs/current/DECISIONS.md`; active progress belongs in `docs/current/STATUS.md`.
 
+## Unreleased - M9 Text Retrieval Qualification
+
+### Added
+
+- Added fully offline persistent BGE Small EN v1.5 and EmbeddingGemma 300M providers with pinned model revisions, artifact hashes, preprocessing/output semantics, workflows, policies, and conservative resource declarations.
+- Added schema v15 per-evaluation measurements, release-specific canonical vector ranking, and resource-aware persistent evaluation workers.
+- Added root-relative hash-pinned retrieval-manifest import, a repository-safe corpus, graded retrieval fixtures, private-manifest template, and reproducible qualification script.
+- Added a versioned comparison report covering Recall@k, MRR, nDCG, latency, throughput, peak worker memory, vector storage, determinism, malformed-input refusal, durable resume, unchanged-work reuse, failures, privacy, and diagnostics.
+
+### Changed
+
+- Established BGE Small as the provisional low-memory reference while preserving EmbeddingGemma as the private-corpus quality challenger.
+- Made durable ledger evidence and bounded summary-first inspection explicit as the persistent operational memory and token-conservation boundary.
+- Deferred Core ML conversion until a bounded private-corpus comparison selects a real-world winner.
+
 ## 0.3.0-rc1 - 2026-08-29 - M8 Headless Pipeline Lab
 
 ### Added
