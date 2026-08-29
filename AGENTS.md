@@ -7,7 +7,7 @@ This repository is the rapid headless companion to RoteOrganizerMac. It is a per
 Read these before substantial work:
 
 - `docs/current/NORTH_STAR.md` - product purpose, boundaries, and end state
-- `docs/current/M8_EXECUTION_HARDENING.md` - canonical resource, scan, contract, persistence, and orchestration design for M8
+- `docs/ARCHITECTURE.md` - canonical implemented resource, scan, contract, persistence, and orchestration design
 - `docs/current/PLAN.md` - the only active implementation checklist and acceptance criteria
 - `docs/current/STATUS.md` - current cursor, completed work, validation, and known risks
 - `docs/current/DECISIONS.md` - append-only architecture decision ledger

@@ -1,6 +1,6 @@
 # Immediate Personal Quick Start
 
-**Release-candidate note:** the baseline, provider contracts, resource governor, persistent-worker fixture, and bounded RunSpec/summary surface are implemented. Use them on disposable or deliberately bounded roots while RC5 stress and acceptance checks continue; broad personal-folder model enrichment still waits for those gates in [`current/PLAN.md`](current/PLAN.md).
+**Release-candidate note:** the baseline, provider contracts, resource governor, persistent-worker fixture, bounded RunSpec/summary surface, and disposable acceptance lifecycle are implemented. Start with a deliberately bounded root; optional model downloads and private-corpus calibration remain separate choices.
 
 ```sh
 cd ~/personal-file-intelligence

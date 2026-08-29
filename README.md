@@ -2,7 +2,7 @@
 
 A rapid, headless personal file-intelligence engine for Codex, Claude, scripts, and a future RoteOrganizerMac adapter.
 
-Current development is on the headless, Codex-operated release-candidate plan. The completed v0.2 foundation remains on `main` at `35f7bc5`; see the [active plan](docs/current/PLAN.md), [current status](docs/current/STATUS.md), and temporary [hardening design RFC](docs/current/M8_EXECUTION_HARDENING.md).
+The headless, Codex-operated release candidate is implemented on `m8-headless-codex-pipeline-lab`. The reusable v0.2 foundation remains on `main` at `35f7bc5`; see the [release-candidate plan](docs/current/PLAN.md), [status](docs/current/STATUS.md), and canonical [architecture](docs/ARCHITECTURE.md).
 
 `PLAN.md` is the only active implementation checklist. Git history and the changelog preserve completed milestone detail.
 
@@ -44,7 +44,7 @@ There is deliberately no raw delete command, overwrite mode, autonomous purge, c
 
 ## Start on disposable data
 
-The hardened baseline and generic enrichment runtime are usable now on disposable or deliberately bounded roots. Broader personal-folder use still waits for the RC5 stress and acceptance pass. Exercise the current surface with:
+The hardened baseline and generic enrichment runtime are usable on disposable or deliberately bounded roots. Exercise the current surface with:
 
 ```sh
 cd ~/personal-file-intelligence
@@ -118,13 +118,14 @@ The future Rote integration should call the same domain contracts or import the 
 ## Documentation
 
 - [North Star](docs/current/NORTH_STAR.md)
-- [M8 execution-hardening design](docs/current/M8_EXECUTION_HARDENING.md) ([PDF](docs/current/M8_EXECUTION_HARDENING.pdf))
+- [Canonical architecture](docs/ARCHITECTURE.md) ([PDF](docs/ARCHITECTURE.pdf))
 - [Immediate quick start](docs/QUICKSTART.md)
 - [Active release-candidate plan](docs/current/PLAN.md)
 - [Build status ledger](docs/current/STATUS.md)
+- [Release-candidate acceptance record](docs/current/ACCEPTANCE.md)
 - [Architecture decisions](docs/current/DECISIONS.md)
 - [Changelog](CHANGELOG.md)
-- [Architecture](docs/ARCHITECTURE.md)
+- [Retired M8 design RFC](docs/archive/M8_EXECUTION_HARDENING.md)
 - [What MediaVault added](docs/MEDIAVAULT-DELTA.md)
 - [Evidence contract](docs/EVIDENCE-CONTRACT.md)
 - [Typed spec contracts](docs/SPEC-CONTRACTS.md)

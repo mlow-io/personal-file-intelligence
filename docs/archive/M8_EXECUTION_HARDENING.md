@@ -1,10 +1,12 @@
 # M8 Execution Hardening
 
-**Status:** Canonical target design for the active M8 branch\
-**Updated:** August 27, 2026\
+**Status:** Retired design RFC; retained for historical context\
+**Updated:** August 29, 2026\
 **Operating mode:** Headless, Codex-operated, selected-root only\
 **PFI:** Personal File Intelligence\
-**Implementation authority:** [`PLAN.md`](PLAN.md)
+**Implementation authority:** [`../ARCHITECTURE.md`](../ARCHITECTURE.md)
+
+> This RFC guided the M8 implementation. It is no longer active authority; statements below distinguish the repository state as it existed when the RFC was written from its then-proposed target.
 
 ## Executive decision
 

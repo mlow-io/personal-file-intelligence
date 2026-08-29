@@ -6,7 +6,7 @@
 
 ## Current operating strategy
 
-The release-candidate build remains headless and Codex-operated. Codex directly drives the JSON CLI and workflow skills from the terminal while model and deterministic components plug in through provider contracts. Resource-bounded execution and contract hardening precede broad model evaluation or real-corpus enrichment. See `PLAN.md` for the only active checklist, `STATUS.md` for the current cursor, and `M8_EXECUTION_HARDENING.md` for the temporary technical RFC.
+The release candidate remains headless and Codex-operated. Codex directly drives the JSON CLI and workflow skills from the terminal while model and deterministic components plug in through provider contracts. Resource-bounded execution and contract hardening precede broad model evaluation or real-corpus enrichment. See `PLAN.md` for acceptance history, `STATUS.md` for implemented versus external work, and `../ARCHITECTURE.md` for the canonical technical design.
 
 ## Objective
 

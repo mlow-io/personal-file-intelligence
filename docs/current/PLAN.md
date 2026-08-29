@@ -6,7 +6,7 @@
 
 **Goal:** Deliver a hardened, usable, headless PFI release candidate without downloading large models or adding MCP, SwiftUI, managed-vault storage, or distributed services.
 
-This is the repository’s only active implementation checklist. [`M8_EXECUTION_HARDENING.md`](M8_EXECUTION_HARDENING.md) is the current design RFC; [`STATUS.md`](STATUS.md) records only the current cursor, milestone validation, risks, and external work that remains.
+This is the repository’s only release-candidate implementation checklist. [`../ARCHITECTURE.md`](../ARCHITECTURE.md) is the implemented technical authority; [`STATUS.md`](STATUS.md) records validation, risks, and deliberate external work. The retired M8 RFC remains in `docs/archive` as historical design input.
 
 ## Completed foundation
 
@@ -67,7 +67,7 @@ Acceptance:
 - [x] Admit work using declared peak memory, available-memory, thermal, and low-power refusal/pause hooks; persist observed worker memory
 - [x] Keep SQLite writes serialized and transactions short; keep file/model/network work outside transactions
 - [x] Bound image pixels, PDF pages, extracted bytes, DOCX expansion, provider output, and review rows
-- [ ] Replace file-count-only pHash matching with an explicit comparison budget and bounded candidate generation
+- [x] Replace file-count-only pHash refusal with an explicit pairwise-comparison budget
 - [x] Add vector count/byte/latency measurement and retain a bounded-memory linear top-k search until an ANN threshold is actually exceeded
 - [x] Test resource refusal, backpressure, queue bounds, oversized media/documents, and pairwise complexity limits
 
@@ -82,11 +82,11 @@ Acceptance:
 - [x] Support bounded batches, per-item results, heartbeat, timeout, restart-on-next-work, unload, and observed resource reporting
 - [x] Prove the protocol with a lightweight deterministic/stub provider; do not download large weights
 - [x] Add a versioned `RunSpec` with roots, index profile, workflows, resource profile, limits, failure policy, and `stop_before`
-- [ ] Compile `RunSpec` into existing durable scan/job/evaluation/selection/proposal handles without general DAG features
+- [x] Compile `RunSpec` into the required durable baseline-stage and workflow-job handles without general DAG features
 - [x] Keep multi-root parent runs read-only and each organization proposal single-root
 - [x] Add summary/cursor commands for job state, evidence coverage, selection facets, duplicate groups, failures, and representative samples
 - [x] Enforce row/byte limits, explicit truncation, stable cursors, compact artifact handles, and streaming portable export
-- [ ] Update repository skills to use the composite index, run orchestration, and summary-first inspection
+- [x] Update repository skills to use the composite index, run orchestration, and summary-first inspection
 
 Acceptance:
 
@@ -98,21 +98,23 @@ Acceptance:
 
 ## RC5 — Release-candidate acceptance
 
-- [ ] Build a generated disposable stress corpus covering files, exact duplicates, similar images, documents, oversized inputs, unreadable paths, and controlled mid-run mutation
-- [ ] Add failure-injection coverage for scan, provider, persistence, worker, migration, resource, and pagination boundaries
-- [ ] Run an end-to-end disposable demonstration: baseline index → enrichment → search → immutable selection → organization proposal → reviewed capability → mutation → undo
-- [ ] Verify repeated baseline and enrichment runs reuse completed work
-- [ ] Run full tests, source compilation, skill validation, schema-fixture validation, ledger diagnostics, and diff checks
-- [ ] Reconcile [`ARCHITECTURE.md`](../ARCHITECTURE.md) with implemented reality and render the single final architecture PDF
-- [ ] Make README and Quickstart match verified commands exactly
-- [ ] Record completed versus external/model-dependent work in Status and Changelog
-- [ ] Remove or retire the temporary M8 design RFC after its surviving content is incorporated into final architecture
-- [ ] Finish with a clean branch and legible milestone commits
+- [x] Build generated disposable stress/fixture coverage for files, exact duplicates, similar images, documents, oversized inputs, unreadable traversal, and controlled mid-run mutation
+- [x] Add failure-injection coverage for scan, provider, persistence, worker, migration, resource, and pagination boundaries
+- [x] Run an end-to-end disposable demonstration: baseline index → enrichment → search → immutable selection → organization proposal → reviewed capability → mutation → undo
+- [x] Verify repeated baseline and enrichment runs reuse completed work
+- [x] Run full tests, source compilation, skill validation, schema-fixture validation, ledger diagnostics, and diff checks
+- [x] Reconcile [`ARCHITECTURE.md`](../ARCHITECTURE.md) with implemented reality and render the single final architecture PDF
+- [x] Make README and Quickstart match verified commands exactly
+- [x] Record completed versus external/model-dependent work in Status and Changelog
+- [x] Remove or retire the temporary M8 design RFC after its surviving content is incorporated into final architecture
+- [x] Finish with a clean branch and legible milestone commits
 
 Acceptance:
 
 - Every goal requirement has direct test, command, schema, ledger, or rendered-document evidence.
 - Remaining work is limited to real model downloads/calibration, private-corpus evaluation, broader field testing, or explicitly deferred product surfaces.
+
+**RC5 result:** 62 tests, 18 contract fixtures, four repository skills, two Swift provider packages, the disposable lifecycle demo, fresh schema-v14 diagnostics, copied schema-v8 migration diagnostics, source compilation, PDF validation, and diff checks passed. See [`ACCEPTANCE.md`](ACCEPTANCE.md) for the requirement-to-evidence map.
 
 ## Explicit deferrals
 

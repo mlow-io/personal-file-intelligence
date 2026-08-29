@@ -6,14 +6,16 @@
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** RC5 — Release-Candidate Acceptance
+**Current cursor:** Release candidate implemented; final validation and PDF recorded August 29, 2026
 
 ## Authority map
 
 - [`NORTH_STAR.md`](NORTH_STAR.md): purpose and invariants
-- [`M8_EXECUTION_HARDENING.md`](M8_EXECUTION_HARDENING.md): temporary implementation RFC
+- [`../ARCHITECTURE.md`](../ARCHITECTURE.md): implemented schema-v14 architecture and canonical PDF source
+- [`../archive/M8_EXECUTION_HARDENING.md`](../archive/M8_EXECUTION_HARDENING.md): retired design RFC retained only for history
 - [`PLAN.md`](PLAN.md): only active checklist and acceptance criteria
 - [`STATUS.md`](STATUS.md): current cursor, validation, risks, and remaining external work
+- [`ACCEPTANCE.md`](ACCEPTANCE.md): requirement-to-evidence release-gate record
 - [`DECISIONS.md`](DECISIONS.md): consequential architecture decisions only
 - [`../ARCHITECTURE.md`](../ARCHITECTURE.md): implemented architecture, reconciled and rendered at release-candidate completion
 - [`../../CHANGELOG.md`](../../CHANGELOG.md): user-visible milestone history
@@ -50,19 +52,20 @@ This branch deliberately defers MCP, SwiftUI, managed-vault storage, whole-Mac u
 | Optional providers | Nomic/SigLIP2 and Gemini runners were registered without weight downloads or cloud calls; cached Falconsai ViT executed only as a runtime probe |
 | Default ledger | Backed up, migrated to schema v8, bootstrapped with 11 providers/eight workflows/seven policies/seven releases, and passed integrity diagnostics |
 | Architecture audit | M8 hardening design and PDF committed at `294d7b8`; 22 tests, source compilation, four skill validations, and representative PDF rendering passed |
-| Documentation authority | One active plan and concise status replace overlapping phase/checklist documents; implementation RFC remains temporary until final architecture reconciliation |
+| Documentation authority | One plan, one status, and one implemented architecture replace overlapping phase/checklist documents; the M8 RFC is retired to the archive. |
 | RC1 safe-scan core | Schema v9 adds scan generations, leases, partial traversal safety, materialization policy, paged hashing, stable-read rejection, and audit rehashing; 30 tests include v8 migration and expired-worker recovery |
 | RC1 composite index | Schema v10 adds durable pipeline runs, stages, and attempt history; `pfi index` and `pfi index --resume` cover catalog, hash, deterministic media, relationships, and summary with reuse and refusal tests; 35 tests pass |
 | RC2 immutable evidence | Repository JSON Schemas and 18 shared fixtures guard Python/Swift/external contracts. Provider/workflow releases are pinned, completed evidence is trigger-enforced append-only, completion is atomic, and identical bytes reuse content evidence while paths remain distinct. |
 | RC3 resource governance | Three profiles enforce byte/peak-memory ceilings and pause on host pressure. Image pixels, PDF pages, text/XML expansion, provider output, pHash comparisons, and vector memory are bounded; linear vector search is streaming top-k with measurements. |
-| RC4 agent runtime | A supervised framed-JSONL stub proves one load across several items, heartbeats, bounded frames/batches, timeout/restart, and unload. `runspec-run` composes multi-root baseline/workflow work; `summary` returns cursor/byte-bounded job, selection, evidence, and duplicate views. 58 tests pass. |
+| RC4 agent runtime | A supervised framed-JSONL stub proves one load across several items, heartbeats, bounded frames/batches, timeout/restart, and unload. `runspec-run` composes multi-root baseline/workflow work; `summary` returns cursor/byte-bounded job, selection, evidence, and duplicate views. |
+| RC5 acceptance | 62 automated tests and `scripts/rc_demo.py` prove stress/incremental behavior plus baseline → enrichment → search → selection → reviewed capability → move → undo on disposable data. Both Swift providers build, 18 contract fixtures and four skills validate, and fresh/legacy-copy schema-v14 diagnostics are clean. |
 
-## Release-candidate work remaining
+## Deliberate post-release work
 
-1. Generated stress corpus and the complete disposable acceptance demonstration
-2. Remaining worker-death/migration/pagination edge tests and CLI smoke validation
-3. Repository skill refresh and exact Quickstart command verification
-4. Final architecture reconciliation/PDF, status/changelog closeout, and clean release-candidate branch
+1. Download and benchmark actual local models on a private evaluation corpus.
+2. Calibrate sensitive-media thresholds and abstention policy with owner labels.
+3. Run broader bounded personal-folder pilots after reviewing privacy and resource profiles.
+4. Build product surfaces only after headless usage demonstrates which UI or MCP tools are justified.
 
 The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
@@ -70,7 +73,7 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 - Near-duplicate construction now refuses above an explicit comparison budget, but bounded candidate generation is not yet implemented.
 - Coverage is bounded-memory for agent summaries but still performs per-file evidence lookups; batched SQL is a measured optimization target.
-- The RunSpec compiler currently composes baseline and registered workflow jobs; evaluation/query/proposal stages remain explicit CLI operations until RC5 proves a minimal safe composition.
+- The RunSpec compiler intentionally composes baseline and registered workflow jobs; evaluation/query/proposal stages remain explicit typed CLI operations rather than a general workflow engine.
 - External review exports absolute paths; privacy-preserving contact sheets/redaction remain future work.
 - Trusted `command-json` executables are a plugin boundary, not a sandbox.
 - Rename continuity and hard-link modeling remain best effort.
@@ -85,4 +88,4 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Build and run the RC5 disposable stress/acceptance demonstration, then reconcile the final architecture and render the release-candidate PDF.
+Use the release candidate on a deliberately bounded, reviewed personal root; add real model weights only through pinned releases and measured evaluation sets.

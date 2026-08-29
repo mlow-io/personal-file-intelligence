@@ -2,9 +2,9 @@
 
 ## Purpose
 
-This repository is the smallest useful implementation of the shared RoteOrganizerMac and MediaVault architecture. It optimizes for personal use through agents before investing in a native UI.
+This repository is the hardened headless implementation of the shared RoteOrganizerMac and MediaVault direction. It optimizes for useful personal operation through Codex, Claude, scripts, and the JSON CLI before investing in a native UI.
 
-The active target design is [`current/M8_EXECUTION_HARDENING.md`](current/M8_EXECUTION_HARDENING.md). Sections described there as target work are not yet implementation claims.
+This document describes the implemented schema-v14 release candidate. The retired M8 design RFC is historical context, not active authority; [`current/PLAN.md`](current/PLAN.md) and [`current/STATUS.md`](current/STATUS.md) record completion evidence and deliberate post-release work.
 
 ## Authority order
 
@@ -41,7 +41,7 @@ Selected filesystem roots
 - Evidence keys include provider, model, version, configuration hash, and input hash.
 - Byte-derived evidence is reusable at content scope; path, filesystem, and organization context remains occurrence-scoped.
 
-This v0.1 does not yet provide the full media `asset → resources → objects → source occurrences` graph. That belongs in the managed-vault extension.
+The referenced-root release candidate deliberately stops short of a managed-vault `asset → resources → objects → source occurrences` graph. That is a later product extension, not a missing invariant in this headless release.
 
 ## Ledger lifecycle
 
@@ -105,7 +105,7 @@ Agents translate niche natural-language requests into versioned data contracts; 
 
 A small versioned `RunSpec` lets an agent request baseline indexing and several registered workflows across bounded roots with one resource profile, hard limits, and failure policy. The implemented compiler records a durable parent run and stable child baseline-run/job handles, resumes those handles, and never crosses the declared stop-before boundary. Evaluation, query, and organization compilation remain explicit typed commands until acceptance evidence justifies adding them to the compiler. Multi-root parent runs are read-only; organization proposals remain single-root and always stop before approval.
 
-PFI does not need a general DAG language in M8.
+PFI does not implement a general DAG language. Supported composition stays typed and bounded; an agent expresses a novel plan by selecting supported stages rather than injecting loops or code.
 
 ## Mutation capabilities and recovery
 
@@ -129,3 +129,9 @@ The CLI follows the useful parts of Rote's tool contract:
 ## Safety
 
 Search, hashing, extraction, embeddings, and classification are non-mutating. Organization is limited to same-root moves, refuses overwrite, journals intent before mutation, revalidates file identity, and supports undo only when the moved destination remains unchanged.
+
+## Release-candidate boundary
+
+Implemented and acceptance-tested: referenced-root indexing, incremental hashes, deterministic media evidence, strict provider contracts, atomic immutable evidence, content reuse, resource admission, persistent-worker supervision, typed search/selection/proposal compilation, capability-bound mutation, recovery, and undo.
+
+Deliberately outside this release: large model downloads, private-corpus calibration, paid cloud calls, whole-Mac unattended indexing, MCP, SwiftUI, managed-vault storage, approximate vector indexes, and distributed services. The generic provider and evaluation contracts accept later Nomic, SigLIP2, sensitive-media, and cloud benchmarking without changing ledger ownership or mutation safety.

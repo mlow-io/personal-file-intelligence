@@ -2,11 +2,11 @@
 
 All notable implementation changes are recorded here. Architecture reasoning belongs in `docs/current/DECISIONS.md`; active progress belongs in `docs/current/STATUS.md`.
 
-## Unreleased - M8 Headless Pipeline Lab
+## 0.3.0-rc1 - 2026-08-29 - M8 Headless Pipeline Lab
 
 ### Added
 
-- Added the canonical M8 execution-hardening memo and matching PDF covering incremental baseline indexing, scan generations, iCloud hydration, evidence scope, cross-language contracts, atomic persistence, resource governance, complexity limits, persistent workers, compact agent tools, and typed run orchestration.
+- Added the final schema-v14 architecture document and rendered PDF covering incremental baseline indexing, scan generations, iCloud hydration, evidence scope, cross-language contracts, atomic persistence, resource governance, complexity limits, persistent workers, compact agent tools, and typed run orchestration.
 - Added accepted ADRs for the hardening gate, staged baseline indexing, one-writer/resource-governor execution, immutable language-neutral contracts, and bounded `RunSpec` orchestration.
 - Added schema v9 durable scan generations, worker leases/recovery, complete-versus-partial traversal state, materialization tracking, explicit hydration policy, bounded checkpoints, and migration coverage from schema v8.
 - Added paged hashing, pre/post-read identity validation, idempotent hash reuse, bounded audit rehashing, and stale-input rejection.
@@ -17,6 +17,7 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Added atomic provider completion, stale-input revalidation, duplicate-byte evidence reuse, resource profiles/admission, image/PDF/text expansion limits, and bounded-memory vector top-k search metrics.
 - Added a supervised framed-JSONL persistent worker with ready/heartbeat/result/shutdown frames and a no-download fixture provider.
 - Added durable multi-root `runspec-run` baseline/workflow orchestration and cursor/byte-bounded `summary` views for jobs, selections, evidence coverage, and duplicate groups.
+- Added generated stress and failure-injection coverage plus a disposable release-candidate demonstration spanning index, enrichment, search, immutable selection, reviewed mutation, and undo.
 
 ### Changed
 
@@ -28,6 +29,8 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Replaced whole-run seen-file lists with generation-based disappearance reconciliation; only a complete traversal may mark unseen occurrences missing.
 - Promoted Pillow and NumPy to core dependencies because deterministic thumbnails and perceptual hashes are part of baseline indexing rather than optional model enrichment.
 - Replaced the legacy mutable vector read/write path with immutable artifact-bound vectors and made portable ledger export streaming and vector-payload-free.
+- Retired the temporary M8 execution-hardening RFC after incorporating its surviving requirements into the final architecture, plan, status, and acceptance record.
+- Validated 62 automated tests, 18 shared contract fixtures, four repository skills, two Swift provider packages, fresh schema-v14 diagnostics, and migration of a copied schema-v8 ledger without modifying the live ledger.
 
 ## 0.2.0 - 2026-08-25
 
