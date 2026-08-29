@@ -1,50 +1,71 @@
-# Roadmap and Current Limits
+# Product and Engineering Roadmap
 
-## Current v0.2 foundation
+**Updated:** August 29, 2026
 
-The usable headless system now covers selected-root identity, hashing and extraction, workflow-specific evidence readiness, provider/escalation jobs, corrections/provenance/relationships, typed queries and organization rules, shadow evaluation, and capability-bound move/copy/quarantine transactions. Codex and Claude use the same CLI, skills, ledger, and safety boundary.
+PFI turns repeated agent perception into durable, versioned local evidence. Every phase must improve usefulness without sacrificing responsiveness, reproducibility, privacy, resumability, or the existing mutation boundary.
 
-## Near term: harden it, then use it before broadening it
+## Completed — Headless release candidate
 
-1. Implement the M8.1 safe-indexing foundation: scan generations, partial-scan semantics, incremental hashing, stale-read rejection, and iCloud hydration policy.
-2. Add shared JSON Schemas, immutable workflow releases, content-scoped byte evidence, and one atomic engine-owned evidence-completion path.
-3. Add resource profiles, byte-bounded queues, memory/thermal admission, complexity ceilings, and bounded image/document decode.
-4. Add compact summary/cursor tools and prove idempotency, interruption recovery, and bounded memory on a disposable stress corpus.
-5. Pilot one intentionally bounded personal folder and log actual search, classification, and organization requests.
-6. Build private evaluation sets for document labels, sensitive media, visual similarity, and OCR failure cases.
-7. Add persistent local-model workers, benchmark the pinned Nomic and SigLIP2 candidates, and select models through recorded scorecards.
-8. Add privacy-preserving contact sheets and redacted external-agent exports.
-9. Add `RunSpec` orchestration; defer a background daemon until synchronous/persistent-worker friction is measured.
+Schema v14 provides resumable selected-root indexing, incremental identity, deterministic media evidence, immutable provider artifacts, content reuse, bounded resource admission, persistent-worker supervision, typed intent, bounded summaries, and reviewed recoverable organization. The completion record is [`current/ACCEPTANCE.md`](current/ACCEPTANCE.md).
 
-## Productization path
+## M9 — Text retrieval qualification
 
-1. Stabilize the CLI and JSON schemas through personal use.
-2. Add a small MCP server exposing bounded index/search/coverage/job/spec/proposal/transaction tools. MCP remains an adapter and cannot become state authority.
-3. Integrate the same domain contracts into a native SwiftUI control plane: root permissions, search, evidence inspector, job progress, proposal review, capability confirmation, recovery, and menu-bar entry.
-4. Add managed-vault mode only for media workflows that benefit from protected content-addressed originals and logical assets.
-5. Measure product value around repeated retrieval, avoided reprocessing, organization time saved, false-action prevention, and privacy/local-compute share.
+### Phase 1: repository-safe reference lane — active
 
-## What not to build yet
+- Qualify cached BGE Small EN v1.5 and EmbeddingGemma 300M through the canonical ledger and persistent-worker contracts.
+- Pin preprocessing and output semantics before comparing runtimes or converting formats.
+- Measure ranked-retrieval quality, latency, throughput, vector storage, peak memory, failures, restart/resume, and unchanged-work reuse.
+- Use one model resident at a time under interactive and balanced profiles on the 16 GB host.
+- Select only a provisional reference from repository fixtures; preserve uncertainty.
 
-- A second database or skill per model
-- A general autonomous shell agent
-- A general DAG language or distributed scheduler
-- A custom vector database before personal-scale brute force fails
-- Whole-Mac unattended indexing
-- Permanent purge or Photos-library mutation
-- A large Swift UI that duplicates unsettled Python business logic
-- “AI organization” that cannot explain evidence, selection, plan, and approval provenance
+Gate: reproducible offline report, complete resource/evidence records, full tests, and no private corpus in Git.
 
-## Known limitations
+### Phase 2: private-corpus qualification
 
-- Rename continuity is best effort and hard links are not fully modeled.
-- Text extraction covers plain text, PDF through `pdftotext`, and DOCX.
-- Vector retrieval is brute-force and aimed at a personal corpus.
-- Scan disappearance semantics, content-level evidence reuse, and provider completion atomicity still require M8.1 hardening.
-- Near-duplicate matching is currently pairwise and must gain a comparison budget before broad use.
-- Resource admission and agent-output pagination are not yet enforced centrally.
-- Image/safety model IDs and thresholds remain deliberately unselected pending evaluation.
-- External-agent requests currently expose local absolute paths.
-- Workers run synchronously; partial transaction recovery is inspect/undo/replan rather than forward resume.
-- `command-json` providers are trusted local code, not a sandbox boundary.
-- There is no raw delete, permanent purge, native UI, background daemon, or MCP adapter yet.
+- Import an explicitly designated bounded corpus through the path-free manifest workflow.
+- Add owner-reviewed queries and graded relevance without committing content, paths, embeddings, or judgments.
+- Repeat quality/resource measurements and test summary-first agent retrieval on realistic archives.
+
+Gate: the reference model is useful on owner data, remains responsive, and shows measured reuse across repeated sessions.
+
+### Phase 3: native deployment comparison
+
+- Export only the qualified reference to Core ML.
+- Compare reference vectors, tokenizer behavior, truncation, pooling, normalization, latency, throughput, memory, and compute-unit behavior against the established lane.
+- Retain MLX or Python/MPS when Core ML does not provide sufficient parity or operational benefit.
+
+Gate: a recorded runtime decision based on the same corpus and contracts, not platform preference.
+
+## M10 — Document workflows
+
+- Combine baseline indexing, native extraction, Apple Vision OCR, and the selected text provider.
+- Pilot bounded document roots using summary-first queries, immutable selections, proposals, and undo.
+- Improve only measured bottlenecks: batched coverage SQL, extraction formats, privacy-preserving review, or vector indexing.
+
+Gate: repeated real workflows save time while staying within memory/thermal budgets and requiring no conversational reconstruction of prior evidence.
+
+## M11 — Visual and sensitive intelligence
+
+- Qualify CLIP/SigLIP-style retrieval after the document lane is stable.
+- Add bounded visual search, document-page retrieval, and calibrated sensitive-media agreement.
+- Add pHash candidate indexing or an approximate vector index only after measured corpus thresholds justify it; SQLite remains authority.
+
+Gate: owner-reviewed quality, explicit abstention, bounded decode/inference, and no cloud dependency for sensitive decisions.
+
+## M12 — Product surface
+
+- Use headless usage evidence to choose a small MCP adapter, menu-bar surface, or SwiftUI application sequence.
+- Preserve the same CLI contracts, SQLite authority, capability approval, journal, recovery, and undo.
+- Consider managed-vault mode and commercial packaging only for workflows that clearly benefit.
+
+Gate: the product surface exposes proven operations rather than duplicating unsettled business logic.
+
+## Cross-phase engineering gates
+
+- One canonical ledger and no provider-owned manifests or vector databases.
+- Cheap reconciliation first; hash and enrich only new, changed, stale, missing, or audit-sampled content.
+- One substantial local model resident by default; independence never implies concurrent admission.
+- Bounded item/byte queues, short atomic commits, backpressure, resumability, and continuous measurement.
+- Summary/facet/cursor inspection before raw item or content expansion to conserve agent context and tokens.
+- Model selection considers quality, memory, throughput, latency, storage, thermal behavior, privacy, license, and failure recovery.
+- No general DAG, custom vector service, whole-Mac unattended indexing, permanent purge, or UI-first rewrite.

@@ -6,7 +6,7 @@
 
 ## Current operating strategy
 
-The release candidate remains headless and Codex-operated. Codex directly drives the JSON CLI and workflow skills from the terminal while model and deterministic components plug in through provider contracts. Resource-bounded execution and contract hardening precede broad model evaluation or real-corpus enrichment. See `PLAN.md` for acceptance history, `STATUS.md` for implemented versus external work, and `../ARCHITECTURE.md` for the canonical technical design.
+M9 remains headless and Codex-operated. Codex directly drives the JSON CLI and workflow skills while cached local models and deterministic components plug into the same provider contracts. Repository-safe text-provider qualification now precedes private-corpus evaluation and Core ML conversion. See `PLAN.md` for the active gate, `STATUS.md` for current evidence, `../ROADMAP.md` for phased direction, and `../ARCHITECTURE.md` for the canonical technical design.
 
 ## Objective
 

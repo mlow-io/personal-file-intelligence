@@ -11,14 +11,14 @@ Read these before substantial work:
 - `docs/current/PLAN.md` - the only active implementation checklist and acceptance criteria
 - `docs/current/STATUS.md` - current cursor, completed work, validation, and known risks
 - `docs/current/DECISIONS.md` - append-only architecture decision ledger
-- `docs/ARCHITECTURE.md` - architecture implemented in code; reconcile it at release-candidate completion
+- `docs/ROADMAP.md` - phased product and engineering direction beyond the active plan
 - `CHANGELOG.md` - user-visible implementation history
 
 Update `STATUS.md` and `CHANGELOG.md` at coherent implementation milestones, not after every command. Add or supersede an ADR only when an architectural invariant or expensive-to-reverse contract changes.
 
 ## Invariants
 
-- On `m8-headless-codex-pipeline-lab`, remain headless and Codex-operated; do not introduce MCP or SwiftUI as a prerequisite for pipeline work.
+- Remain headless and Codex-operated through M9; do not introduce MCP or SwiftUI as a prerequisite for pipeline work.
 - SQLite is the canonical ledger. Model outputs are versioned evidence, never filesystem truth.
 - Work admission is resource-bounded; dependency eligibility alone never grants unbounded parallelism.
 - Providers return validated results to the engine and never write the canonical ledger directly.

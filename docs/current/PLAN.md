@@ -1,136 +1,85 @@
-# Active Release-Candidate Plan
+# Active M9 Phase 1 Plan
 
 **Status:** Active
 
-**Branch:** `m8-headless-codex-pipeline-lab`
+**Updated:** August 29, 2026
 
-**Goal:** Deliver a hardened, usable, headless PFI release candidate without downloading large models or adding MCP, SwiftUI, managed-vault storage, or distributed services.
+**Branch:** `m9-text-embedding-qualification`
 
-This is the repository’s only release-candidate implementation checklist. [`../ARCHITECTURE.md`](../ARCHITECTURE.md) is the implemented technical authority; [`STATUS.md`](STATUS.md) records validation, risks, and deliberate external work. The retired M8 RFC remains in `docs/archive` as historical design input.
+**Goal:** Qualify the already-cached BGE Small EN v1.5 and EmbeddingGemma 300M text-embedding models through PFI's existing provider, workflow, job, artifact, vector, resource, evaluation, and summary contracts.
 
-## Completed foundation
+This is the repository's only active implementation checklist. The completed release-candidate plan is closed in [`../archive/M8_RELEASE_CANDIDATE_PLAN.md`](../archive/M8_RELEASE_CANDIDATE_PLAN.md) and proven by [`ACCEPTANCE.md`](ACCEPTANCE.md). [`../ARCHITECTURE.md`](../ARCHITECTURE.md) remains the implemented technical authority.
 
-- [x] Canonical SQLite ledger, ordered migrations, diagnostics, backup, and export
-- [x] Selected-root catalog, SHA-256, text extraction, FTS5, and exact duplicates
-- [x] Versioned evidence, corrections, taxonomies, provenance, and relationships
-- [x] Durable jobs, attempts, leases, provider registry, and escalation policies
-- [x] Typed `QuerySpec` and `OrganizationSpec`, immutable selections, and saved-rule shadows
-- [x] Capability-bound move/copy/quarantine, journal, recovery inspection, and undo
-- [x] Evaluation sets, model releases, metrics, scorecards, and benchmark isolation
-- [x] Deterministic thumbnails/dHash/pHash, native Vision OCR, and optional pinned model/cloud provider scaffolds
-- [x] Bounded documentation-authority cleanup: one active plan and concise status ledger
+## Scope and invariants
 
-## RC1 — Safe baseline indexing
+- Use only the cached BGE Small revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a` and EmbeddingGemma revision `64614b0b8b64f0c6c1e52b07e4e9a4e8fe4d2da2`.
+- Force offline model resolution; do not download, call cloud services, or process arbitrary personal folders.
+- Providers never open SQLite. Inference stays outside transactions and results enter through the engine-owned atomic completion path.
+- Keep one local model worker resident at a time. Obey interactive/balanced admission, batch, input, declared-memory, thermal, and low-power limits.
+- Establish tokenizer, task-prefix, truncation, pooling, normalization, dtype, and dimensions as a versioned reference contract before Core ML work.
+- Use repository fixtures for committed evaluation. A private corpus may later be imported only through a path-free manifest template and must remain uncommitted.
+- Stop after the Phase 1 comparison report. Do not begin Core ML export, visual intelligence, MCP, SwiftUI, Rote integration, or organization-product work.
 
-- [x] Add durable scan generations with `running`, `complete`, `partial`, `failed`, and `cancelled` states
-- [x] Track occurrences with `last_seen_scan_id`; remove whole-run `seen_ids` and large `NOT IN` disappearance updates
-- [x] Mark unseen occurrences missing only after a complete traversal
-- [x] Record materialization state and require `local_only`, `allow_download`, or `require_approval` hydration policy
-- [x] Page hash candidates and checkpoint without loading the whole candidate set
-- [x] Compare pre/post fingerprints around every content read and reject stale results
-- [x] Preserve SHA/evidence reuse for unchanged bytes and support bounded audit rehashing
-- [x] Add one resumable baseline-index command covering scan, hash, media fingerprints, duplicate relationships, and summary
-- [x] Test incomplete traversal, cancellation, file mutation, idempotent rerun, restart, and migration from schema v8
+## P1 — Planning authority
 
-Acceptance:
+- [x] Close the completed release-candidate plan and retain its evidence in the archive, acceptance record, changelog, and Git history
+- [x] Replace the stale roadmap with the current M9–M12 sequence and conservative gates
+- [x] Correct stale dates, duplicated authority links, and model-download contradictions
+- [x] Establish this single active M9 Phase 1 checklist
 
-- A partial traversal cannot make unseen files missing.
-- An unchanged rerun performs no duplicate expensive work.
-- The composite command resumes durable stages and returns stable stage/run handles.
+## P2 — Offline persistent providers
 
-**RC1 result:** schema v10 persists bounded pipeline runs, stages, and attempt history. `pfi index ROOT` composes catalog, paged hashing, deterministic media fingerprints, exact/near relationships, and a compact summary; `pfi index --resume RUN_ID` retries only incomplete work. Media applicability and pairwise work have explicit refusal ceilings.
-
-## RC2 — Contracts, immutable evidence, and content reuse
-
-- [x] Add repository-owned JSON Schemas and shared valid/invalid fixtures for provider manifests, requests/results, workflows, `RunSpec`, `QuerySpec`, `OrganizationSpec`, review, and evaluation boundaries
-- [x] Validate external/provider payload versions, evidence kinds, sizes, finite numbers, and required fields before persistence
-- [x] Make workflow releases immutable and bind jobs/runs to resolved workflow, provider/model release, configuration, and input identities
-- [x] Route canonical writes through engine services; providers never open SQLite
-- [x] Commit artifact, vector, provenance, measurements, attempt, and item completion in one explicit transaction
-- [x] Make completed artifacts append-only; exact retries reuse identity and changed results create new generations
-- [x] Add canonical content identities and reuse byte-derived evidence across identical occurrences
-- [x] Keep path, filesystem, correction, selection, and organization context occurrence-scoped
-- [x] Consolidate legacy vector storage into artifact-bound vectors and keep derived indexes rebuildable
-- [x] Test malformed providers, atomic rollback at every completion step, immutable releases, content reuse, and ledger export
+- [ ] Add one generic framed-JSONL text-embedding worker with offline-only model loading
+- [ ] Pin BGE Small and EmbeddingGemma provider releases, workflows, policies, revisions, and resource declarations
+- [ ] Make document and query preprocessing explicit: prefix/prompt, tokenizer revision, maximum tokens, truncation, pooling, normalization, dtype, and dimensions
+- [ ] Persist model-load, per-item inference, input-token, output-dimension, vector-byte, throughput, and observed-memory measurements
+- [ ] Prove one model load across several durable job items, clean unload, restart/resume, malformed-input refusal, and no provider SQLite access
 
 Acceptance:
 
-- No malformed result or induced failure can leave partial completed evidence.
-- Identical bytes reuse content evidence without conflating their paths or organization state.
-- Python, Swift, and command providers satisfy the same versioned boundary fixtures.
+- Each provider produces finite L2-normalized vectors of its pinned dimension entirely offline.
+- Repeated inputs are deterministic or have cosine similarity at least `0.999999` and maximum absolute difference at most `1e-5` on this host.
+- Interactive and balanced runs retain committed progress and never admit work above declared resource ceilings.
 
-## RC3 — Resource and complexity governance
+## P3 — Repository-safe evaluation lane
 
-- [x] Add resource classes for catalog, disk stream, image decode, local model, native ANE/Core ML, cloud, and database writer
-- [x] Add `interactive`, `balanced`, and `overnight` budget profiles
-- [x] Bound synchronous/persistent-worker queues by item count and estimated bytes
-- [x] Admit work using declared peak memory, available-memory, thermal, and low-power refusal/pause hooks; persist observed worker memory
-- [x] Keep SQLite writes serialized and transactions short; keep file/model/network work outside transactions
-- [x] Bound image pixels, PDF pages, extracted bytes, DOCX expansion, provider output, and review rows
-- [x] Replace file-count-only pHash refusal with an explicit pairwise-comparison budget
-- [x] Add vector count/byte/latency measurement and retain a bounded-memory linear top-k search until an ANN threshold is actually exceeded
-- [x] Test resource refusal, backpressure, queue bounds, oversized media/documents, and pairwise complexity limits
+- [ ] Add a small generated/document fixture with explicit retrieval queries and graded relevance
+- [ ] Add a path-free private-corpus manifest template and importer that resolves owner-supplied relative paths only at runtime
+- [ ] Index fixture documents through ordinary baseline, extraction, workflow jobs, immutable artifacts, and vectors
+- [ ] Rank queries against the persisted release-specific vectors and persist Recall@k, MRR, nDCG, latency, throughput, storage, memory, failures, and privacy measurements
+- [ ] Demonstrate durable resume, unchanged-work reuse, content-level evidence reuse, and bounded summary output
+- [ ] Keep private content, absolute private paths, private embeddings, and sensitive judgments out of Git
 
 Acceptance:
 
-- Independent work cannot bypass the active resource budget.
-- An interactive run remains bounded and retains committed progress after refusal or process death.
+- The fixture can be recreated from repository text and a fresh schema-v14 ledger.
+- A second unchanged enrichment request creates no model work and preserves the same current vector evidence.
+- Evaluation uses release-pinned artifacts from the canonical ledger rather than an ad hoc vector store.
+- BGE Base is not introduced unless BGE Small materially fails and the failure is recorded.
 
-## RC4 — Persistent workers and agent orchestration
+## P4 — Comparison and closure
 
-- [x] Add a supervised framed-JSONL worker protocol that loads one pinned model release once
-- [x] Support bounded batches, per-item results, heartbeat, timeout, restart-on-next-work, unload, and observed resource reporting
-- [x] Prove the protocol with a lightweight deterministic/stub provider; do not download large weights
-- [x] Add a versioned `RunSpec` with roots, index profile, workflows, resource profile, limits, failure policy, and `stop_before`
-- [x] Compile `RunSpec` into the required durable baseline-stage and workflow-job handles without general DAG features
-- [x] Keep multi-root parent runs read-only and each organization proposal single-root
-- [x] Add summary/cursor commands for job state, evidence coverage, selection facets, duplicate groups, failures, and representative samples
-- [x] Enforce row/byte limits, explicit truncation, stable cursors, compact artifact handles, and streaming portable export
-- [x] Update repository skills to use the composite index, run orchestration, and summary-first inspection
-
-Acceptance:
-
-- One bounded `RunSpec` can drive several dependent workflows and stop before approval.
-- Worker death and lease expiry resume without repeating completed items.
-- Agent-facing responses remain bounded while preserving drill-down through stable handles.
-
-**RC2–RC4 checkpoint:** schema v14 now enforces immutable releases/evidence, content-level reuse, artifact-bound vectors, resource admission, a persistent JSONL fixture runtime, bounded summaries, and baseline/workflow `RunSpec` composition. Broader evaluation/query/proposal compilation remains intentionally unchecked above until RC5 acceptance proves the exact composition needed.
-
-## RC5 — Release-candidate acceptance
-
-- [x] Build generated disposable stress/fixture coverage for files, exact duplicates, similar images, documents, oversized inputs, unreadable traversal, and controlled mid-run mutation
-- [x] Add failure-injection coverage for scan, provider, persistence, worker, migration, resource, and pagination boundaries
-- [x] Run an end-to-end disposable demonstration: baseline index → enrichment → search → immutable selection → organization proposal → reviewed capability → mutation → undo
-- [x] Verify repeated baseline and enrichment runs reuse completed work
-- [x] Run full tests, source compilation, skill validation, schema-fixture validation, ledger diagnostics, and diff checks
-- [x] Reconcile [`ARCHITECTURE.md`](../ARCHITECTURE.md) with implemented reality and render the single final architecture PDF
-- [x] Make README and Quickstart match verified commands exactly
-- [x] Record completed versus external/model-dependent work in Status and Changelog
-- [x] Remove or retire the temporary M8 design RFC after its surviving content is incorporated into final architecture
-- [x] Finish with a clean branch and legible milestone commits
-
-Acceptance:
-
-- Every goal requirement has direct test, command, schema, ledger, or rendered-document evidence.
-- Remaining work is limited to real model downloads/calibration, private-corpus evaluation, broader field testing, or explicitly deferred product surfaces.
-
-**RC5 result:** 62 tests, 18 contract fixtures, four repository skills, two Swift provider packages, the disposable lifecycle demo, fresh schema-v14 diagnostics, copied schema-v8 migration diagnostics, source compilation, PDF validation, and diff checks passed. See [`ACCEPTANCE.md`](ACCEPTANCE.md) for the requirement-to-evidence map.
+- [ ] Run both candidates under conservative interactive and balanced profiles
+- [ ] Produce a versioned comparison report containing commands, revisions, configurations, hardware, task metrics, latency, throughput, vector storage, peak memory, failures, reuse, and limitations
+- [ ] Record a provisional reference provider or explicitly state that evidence is insufficient
+- [ ] Update STATUS, ROADMAP, ARCHITECTURE where implementation changed, DECISIONS only for consequential invariants, and CHANGELOG
+- [ ] Pass the full test suite, source compilation, 18 contract fixtures, four skill validations, fresh-ledger doctor, and `git diff --check`
+- [ ] Finish with focused commits and a clean branch
 
 ## Explicit deferrals
 
-- Large model downloads or conversions
-- Paid cloud calls or credentialed benchmarking
-- Private personal-corpus processing
-- MCP, SwiftUI, menu-bar UI, or consumer onboarding
-- Managed MediaVault storage or Photos-library mutation
-- General DAG language, HTTP sidecars, daemon fleet, or distributed execution
-- Permanent deletion, overwrite, or unattended whole-Mac organization
+- Private-corpus qualification beyond the safe import template
+- Core ML conversion and MLX/Core ML parity benchmarking
+- BGE Base unless the recorded escalation condition is met
+- Visual embeddings, sensitive-media calibration, and VLMs
+- Whole-folder organization pilots and product surfaces
+- MCP, SwiftUI, menu-bar UI, managed-vault mode, and distributed services
 
 ## Validation commands
 
 ```sh
 PYTHONPATH=src python3 -m pytest -q
-python3 -m compileall -q src
+python3 -m compileall -q src examples/providers providers scripts
 for skill_dir in skills/*; do
   python3 ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py "$skill_dir"
 done

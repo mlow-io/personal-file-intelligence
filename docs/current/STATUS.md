@@ -1,12 +1,12 @@
-# Release-Candidate Status
+# M9 Text-Embedding Qualification Status
 
-**Updated:** August 27, 2026
+**Updated:** August 29, 2026
 
-**Branch:** `m8-headless-codex-pipeline-lab`
+**Branch:** `m9-text-embedding-qualification`
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** Release candidate implemented; final validation and PDF recorded August 29, 2026
+**Current cursor:** M9 Phase 1 — offline persistent BGE Small and EmbeddingGemma qualification
 
 ## Authority map
 
@@ -17,7 +17,7 @@
 - [`STATUS.md`](STATUS.md): current cursor, validation, risks, and remaining external work
 - [`ACCEPTANCE.md`](ACCEPTANCE.md): requirement-to-evidence release-gate record
 - [`DECISIONS.md`](DECISIONS.md): consequential architecture decisions only
-- [`../ARCHITECTURE.md`](../ARCHITECTURE.md): implemented architecture, reconciled and rendered at release-candidate completion
+- [`../ROADMAP.md`](../ROADMAP.md): M9–M12 product and engineering sequence
 - [`../../CHANGELOG.md`](../../CHANGELOG.md): user-visible milestone history
 
 The former phase declaration and separate M8 checklist were merged into this authority set. Git history preserves their detail.
@@ -26,7 +26,7 @@ The former phase declaration and separate M8 checklist were merged into this aut
 
 PFI remains headless and directly operated by Codex or Claude through repository skills and `bin/pfi`. SQLite is canonical state. Providers produce evidence; they do not mutate files or own the ledger. Organization still requires immutable selection, exact proposal, live preflight, expiring capability, journaled execution, and unchanged-state undo.
 
-This branch deliberately defers MCP, SwiftUI, managed-vault storage, whole-Mac unattended indexing, large model downloads, and paid cloud calls.
+This branch deliberately defers private-corpus processing, Core ML conversion, visual intelligence, MCP, SwiftUI, managed-vault storage, whole-Mac unattended indexing, additional model downloads, and paid cloud calls.
 
 ## Working foundation
 
@@ -60,12 +60,12 @@ This branch deliberately defers MCP, SwiftUI, managed-vault storage, whole-Mac u
 | RC4 agent runtime | A supervised framed-JSONL stub proves one load across several items, heartbeats, bounded frames/batches, timeout/restart, and unload. `runspec-run` composes multi-root baseline/workflow work; `summary` returns cursor/byte-bounded job, selection, evidence, and duplicate views. |
 | RC5 acceptance | 62 automated tests and `scripts/rc_demo.py` prove stress/incremental behavior plus baseline → enrichment → search → selection → reviewed capability → move → undo on disposable data. Both Swift providers build, 18 contract fixtures and four skills validate, and fresh/legacy-copy schema-v14 diagnostics are clean. |
 
-## Deliberate post-release work
+## Active M9 Phase 1
 
-1. Download and benchmark actual local models on a private evaluation corpus.
-2. Calibrate sensitive-media thresholds and abstention policy with owner labels.
-3. Run broader bounded personal-folder pilots after reviewing privacy and resource profiles.
-4. Build product surfaces only after headless usage demonstrates which UI or MCP tools are justified.
+1. Run cached BGE Small as the low-memory reference and cached EmbeddingGemma 300M as the quality challenger, fully offline.
+2. Persist embeddings through ordinary workflow jobs and compare them through the existing evaluation ledger.
+3. Establish the exact tokenizer, truncation, pooling, normalization, dimension, dtype, and resource reference contract.
+4. Produce a repository-safe comparison report before private-corpus or Core ML work.
 
 The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
@@ -80,7 +80,8 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Model and external validation deliberately remaining
 
-- Download and benchmark Nomic and SigLIP2 only after the generic runtime is hardened.
+- Qualify BGE Small and EmbeddingGemma on repository fixtures before using the private-corpus import path.
+- Convert only the later private-corpus winner to Core ML and compare it against the pinned reference output.
 - Calibrate sensitive-media thresholds on an owner-labeled private corpus; Apple system analysis is disabled by current host policy.
 - Invoke Gemini challengers only with explicit credentials, privacy policy, and cost approval.
 - Convert measured winners to Core ML only when conversion improves the actual deployment path.
@@ -88,4 +89,4 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Use the release candidate on a deliberately bounded, reviewed personal root; add real model weights only through pinned releases and measured evaluation sets.
+Implement and run the M9 Phase 1 repository-safe BGE Small versus EmbeddingGemma lane; stop after the versioned comparison report.
