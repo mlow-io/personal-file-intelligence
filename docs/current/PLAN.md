@@ -1,79 +1,78 @@
-# Active M9 Phase 1 Plan
+# Active M9 Phase 2 Plan
 
-**Status:** Complete
+**Status:** Active
 
 **Updated:** August 29, 2026
 
-**Branch:** `m9-text-embedding-qualification`
+**Branch:** `m9-private-corpus-qualification`
 
-**Goal:** Qualify the already-cached BGE Small EN v1.5 and EmbeddingGemma 300M text-embedding models through PFI's existing provider, workflow, job, artifact, vector, resource, evaluation, and summary contracts.
+**Goal:** Qualify the pinned BGE Small and EmbeddingGemma releases on one owner-designated private text corpus while proving that PFI reuses durable evidence, remains responsive, and exposes bounded agent context without leaking private corpus details into Git.
 
-This is the repository's only active implementation checklist. The completed release-candidate plan is closed in [`../archive/M8_RELEASE_CANDIDATE_PLAN.md`](../archive/M8_RELEASE_CANDIDATE_PLAN.md) and proven by [`ACCEPTANCE.md`](ACCEPTANCE.md). [`../ARCHITECTURE.md`](../ARCHITECTURE.md) remains the implemented technical authority.
+This is the repository's only active implementation checklist. Phase 1 is preserved by Git commit `4bac69e` and [`../evaluations/M9_TEXT_EMBEDDING_PHASE1_2026-08-29.md`](../evaluations/M9_TEXT_EMBEDDING_PHASE1_2026-08-29.md). [`../ARCHITECTURE.md`](../ARCHITECTURE.md) remains the implemented technical authority.
 
 ## Scope and invariants
 
-- Use only the cached BGE Small revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a` and EmbeddingGemma revision `64614b0b8b64f0c6c1e52b07e4e9a4e8fe4d2da2`.
-- Force offline model resolution; do not download, call cloud services, or process arbitrary personal folders.
-- Providers never open SQLite. Inference stays outside transactions and results enter through the engine-owned atomic completion path.
-- Keep one local model worker resident at a time. Obey interactive/balanced admission, batch, input, declared-memory, thermal, and low-power limits.
-- Establish tokenizer, task-prefix, truncation, pooling, normalization, dtype, and dimensions as a versioned reference contract before Core ML work.
-- Use repository fixtures for committed evaluation. A private corpus may later be imported only through a path-free manifest template and must remain uncommitted.
-- Stop after the Phase 1 comparison report. Do not begin Core ML export, visual intelligence, MCP, SwiftUI, Rote integration, or organization-product work.
+- Index only one exact directory explicitly approved by the owner. Never substitute iCloud Drive, the home directory, or another broader ancestor.
+- Begin at Gate 0: at most 12 locally materialized, text-rich, non-duplicate documents, eight owner-authored queries, and 50 MiB of candidate source bytes.
+- Exclude image-only/OCR-heavy documents from the embedding comparison; they belong to M10 document understanding.
+- Keep manifests, relative paths, query text, relevance judgments, private embeddings, ledgers, and raw reports outside Git.
+- Use only cached BGE Small revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a` and EmbeddingGemma revision `64614b0b8b64f0c6c1e52b07e4e9a4e8fe4d2da2`, fully offline.
+- Run one model at a time: BGE under `interactive`, EmbeddingGemma under `balanced`. No overnight profile, concurrent model jobs, downloads, cloud calls, or microbatch experiment.
+- Providers never open SQLite. Every expensive item commits atomically; interruptions retain prior progress and workers unload in `finally` paths.
+- Evaluation must rank only current vectors matching the exact candidate hash and pinned provider/model release.
+- Stop on resource admission pause, new swap pressure, visible responsiveness loss, thermal concern, unexpected provider failure, or stale candidate identity.
+- Stop after Gate 0 plus a recorded expand/hold decision. Do not begin Core ML, OCR/VLM, visual intelligence, organization, MCP, SwiftUI, or product-surface work.
 
-## P1 — Planning authority
+## P1 — Pre-private correctness hardening
 
-- [x] Close the completed release-candidate plan and retain its evidence in the archive, acceptance record, changelog, and Git history
-- [x] Replace the stale roadmap with the current M9–M12 sequence and conservative gates
-- [x] Correct stale dates, duplicated authority links, and model-download contradictions
-- [x] Establish this single active M9 Phase 1 checklist
+- [ ] Persist the full candidate `file_id → SHA-256` snapshot in every imported retrieval item
+- [ ] Refuse evaluation when any candidate is missing, inactive, changed, or no longer matches the immutable snapshot
+- [ ] Rank only vector artifacts matching current content, exact provider release/configuration, model revision, and declared candidate set
+- [ ] Close job and evaluation persistent workers on success, pause, exception, or interruption
+- [ ] Add bounded manifest limits and refuse non-finite relevance grades before creating work
+- [ ] Add regression tests for stale vectors, same-model/different-provider releases, changed relevant/non-relevant candidates, and worker cleanup
 
-## P2 — Offline persistent providers
+Acceptance: no private metric can be produced from stale input, a historical vector, or a different preprocessing release; all focused and full tests pass.
 
-- [x] Add one generic framed-JSONL text-embedding worker with offline-only model loading
-- [x] Pin BGE Small and EmbeddingGemma provider releases, workflows, policies, revisions, and resource declarations
-- [x] Make document and query preprocessing explicit: prefix/prompt, tokenizer revision, maximum tokens, truncation, pooling, normalization, dtype, and dimensions
-- [x] Persist model-load, per-item inference, input-token, output-dimension, vector-byte, throughput, and observed-memory measurements
-- [x] Prove one model load across several durable job items, clean unload, restart/resume, malformed-input refusal, and no provider SQLite access
+## P2 — Owner corpus and judgment freeze
 
-Acceptance:
+- [ ] Record the exact approved root without committing it
+- [ ] Select no more than 12 locally materialized candidate documents totaling at most 50 MiB
+- [ ] Remove exact duplicate content and exclude formats whose useful text requires OCR
+- [ ] Author eight retrieval questions before seeing either model's results
+- [ ] Give each query one to three relevant candidates with grades `3 = exact`, `2 = strong`, `1 = partial`
+- [ ] Cover known-item, paraphrase, topical, context/date wording, and similar-but-wrong distractor cases
+- [ ] Import the root-relative manifest and verify its immutable candidate snapshot
 
-- Each provider produces finite L2-normalized vectors of its pinned dimension entirely offline.
-- Repeated inputs are deterministic or have cosine similarity at least `0.999999` and maximum absolute difference at most `1e-5` on this host.
-- Interactive and balanced runs retain committed progress and never admit work above declared resource ceilings.
+Acceptance: candidate membership, hashes, query count, grades, and byte total are frozen before either model is evaluated; nothing private is staged by Git.
 
-## P3 — Repository-safe evaluation lane
+## P3 — Conservative comparison and reuse proof
 
-- [x] Add a small generated/document fixture with explicit retrieval queries and graded relevance
-- [x] Add a path-free private-corpus manifest template and importer that resolves owner-supplied relative paths only at runtime
-- [x] Index fixture documents through ordinary baseline, extraction, workflow jobs, immutable artifacts, and vectors
-- [x] Rank queries against the persisted release-specific vectors and persist Recall@k, MRR, nDCG, latency, throughput, storage, memory, failures, and privacy measurements
-- [x] Demonstrate durable resume, unchanged-work reuse, content-level evidence reuse, and bounded summary output
-- [x] Keep private content, absolute private paths, private embeddings, and sensitive judgments out of Git
+- [ ] Reconcile/index the exact root and record run/stage handles, counts, bytes, partial/refusal state, and diagnostics
+- [ ] Enrich only the manifest candidates with BGE, then EmbeddingGemma, one worker at a time
+- [ ] Verify complete release-specific vector coverage before query evaluation
+- [ ] Measure Recall@1/3/5, MRR, nDCG@3/5, per-family outcomes, query latency, inference throughput, peak RSS, truncation, vector storage, failures, and privacy
+- [ ] Review each candidate's top five results without allowing one aggregate score to auto-select a winner
+- [ ] Start a fresh CLI process and prove zero new document embedding work on unchanged input
+- [ ] Record bounded summary bytes/rows and targeted drill-down needed for the agent to understand the corpus
 
-Acceptance:
+Decision rule: retain BGE unless Gemma improves nDCG@3 by at least `0.05` and wins a material share of owner top-five reviews without violating resource gates. Record “insufficient evidence” when the corpus is too small or outcomes are mixed.
 
-- The fixture can be recreated from repository text and a fresh schema-v15 ledger.
-- A second unchanged enrichment request creates no model work and preserves the same current vector evidence.
-- Evaluation uses release-pinned artifacts from the canonical ledger rather than an ad hoc vector store.
-- BGE Base is not introduced unless BGE Small materially fails and the failure is recorded.
+## P4 — Gate decision and closure
 
-## P4 — Comparison and closure
-
-- [x] Run both candidates under conservative interactive and balanced profiles
-- [x] Produce a versioned comparison report containing commands, revisions, configurations, hardware, task metrics, latency, throughput, vector storage, peak memory, failures, reuse, and limitations
-- [x] Record a provisional reference provider or explicitly state that evidence is insufficient
-- [x] Update STATUS, ROADMAP, ARCHITECTURE where implementation changed, DECISIONS only for consequential invariants, and CHANGELOG
-- [x] Pass the full test suite, source compilation, 18 contract fixtures, four skill validations, fresh-ledger doctor, and `git diff --check`
-- [x] Finish with focused commits and a clean branch
+- [ ] Produce a redacted versioned decision record containing no private paths, queries, judgments, or embeddings
+- [ ] Decide `expand`, `hold`, or `stop`; expansion may proceed only to 30–50 documents, 12–15 queries, and 150 MiB
+- [ ] Update STATUS, ROADMAP, DECISIONS only if an invariant changes, and CHANGELOG
+- [ ] Pass the full test suite, source compilation, contract fixtures, four skill validations, both Swift builds, fresh-ledger doctor, and `git diff --check`
+- [ ] Finish with focused commits and a clean branch
 
 ## Explicit deferrals
 
-- Private-corpus qualification beyond the safe import template
-- Core ML conversion and MLX/Core ML parity benchmarking
-- BGE Base unless the recorded escalation condition is met
-- Visual embeddings, sensitive-media calibration, and VLMs
-- Whole-folder organization pilots and product surfaces
-- MCP, SwiftUI, menu-bar UI, managed-vault mode, and distributed services
+- Gate 1 or larger private-corpus work unless Gate 0 passes
+- Core ML conversion or MLX/Core ML parity work
+- OCR-heavy PDFs, Pages-specific extraction changes, and document VLMs
+- Visual embeddings, sensitive-media calibration, and video
+- Organization pilots, MCP, SwiftUI, menu-bar UI, managed-vault mode, and distributed services
 
 ## Validation commands
 
@@ -83,6 +82,8 @@ python3 -m compileall -q src examples/providers providers scripts
 for skill_dir in skills/*; do
   python3 ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py "$skill_dir"
 done
+swift build --package-path providers/apple-vision-ocr
+swift build --package-path providers/apple-sensitive-content
 git diff --check
 git status --short
 ```
