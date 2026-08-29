@@ -123,6 +123,7 @@ The future Rote integration should call the same domain contracts or import the 
 - [Active release-candidate plan](docs/current/PLAN.md)
 - [Build status ledger](docs/current/STATUS.md)
 - [Release-candidate acceptance record](docs/current/ACCEPTANCE.md)
+- [Local model inventory](docs/current/LOCAL_MODEL_INVENTORY.md)
 - [Architecture decisions](docs/current/DECISIONS.md)
 - [Changelog](CHANGELOG.md)
 - [Retired M8 design RFC](docs/archive/M8_EXECUTION_HARDENING.md)
