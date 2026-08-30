@@ -10,12 +10,15 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Added schema v15 per-evaluation measurements, release-specific canonical vector ranking, and resource-aware persistent evaluation workers.
 - Added root-relative hash-pinned retrieval-manifest import, a repository-safe corpus, graded retrieval fixtures, private-manifest template, and reproducible qualification script.
 - Added a versioned comparison report covering Recall@k, MRR, nDCG, latency, throughput, peak worker memory, vector storage, determinism, malformed-input refusal, durable resume, unchanged-work reuse, failures, privacy, and diagnostics.
+- Added a bounded private Gate-0 runner with exact-root input, private state/report enforcement, manifest-derived enrichment selection, sequential offline providers, fresh-process reuse verification, and redacted terminal output.
+- Added complete candidate hash snapshots, manifest/query/byte ceilings, exact provider-release/current-content vector filtering, terminal evaluation interruption handling, and persistent-worker cleanup tests.
 
 ### Changed
 
 - Established BGE Small as the provisional low-memory reference while preserving EmbeddingGemma as the private-corpus quality challenger.
 - Made durable ledger evidence and bounded summary-first inspection explicit as the persistent operational memory and token-conservation boundary.
 - Deferred Core ML conversion until a bounded private-corpus comparison selects a real-world winner.
+- Corrected resident persistent-worker admission so cold requests retain the full model/item/reserve budget while warm requests charge only incremental item memory plus the same safety reserve.
 
 ## 0.3.0-rc1 - 2026-08-29 - M8 Headless Pipeline Lab
 

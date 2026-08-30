@@ -2,11 +2,11 @@
 
 **Updated:** August 29, 2026
 
-**Branch:** `m9-text-embedding-qualification`
+**Branch:** `m9-private-corpus-qualification`
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** M9 Phase 2 — bounded private-corpus text retrieval qualification
+**Current cursor:** M9 Phase 2 Gate 0 — awaiting explicit approval of the exact private root
 
 ## Authority map
 
@@ -26,7 +26,7 @@ The former phase declaration and separate M8 checklist were merged into this aut
 
 PFI remains headless and directly operated by Codex or Claude through repository skills and `bin/pfi`. SQLite is canonical state. Providers produce evidence; they do not mutate files or own the ledger. Organization still requires immutable selection, exact proposal, live preflight, expiring capability, journaled execution, and unchanged-state undo.
 
-This branch deliberately defers private-corpus processing, Core ML conversion, visual intelligence, MCP, SwiftUI, managed-vault storage, whole-Mac unattended indexing, additional model downloads, and paid cloud calls.
+No private corpus has been opened, hashed, indexed, or added to a ledger on this branch. The bounded Gate-0 runner is ready, but the indexing skill requires explicit owner approval of the exact root. Core ML conversion, visual intelligence, MCP, SwiftUI, managed-vault storage, whole-Mac unattended indexing, additional model downloads, and paid cloud calls remain deferred.
 
 ## Working foundation
 
@@ -42,6 +42,8 @@ This branch deliberately defers private-corpus processing, Core ML conversion, v
 - Four repository-backed Codex/Claude skills sharing the CLI and ledger
 - Offline persistent BGE Small and EmbeddingGemma text providers with immutable preprocessing/output contracts
 - Root-relative hash-pinned retrieval-manifest import and release-specific canonical vector evaluation
+- Gate-0 importer limits, immutable candidate selections, exact candidate-hash/provider-release vector ranking, and interruption-safe worker cleanup
+- A redaction-safe private qualification runner enforcing 12 candidates, eight queries, 50 MiB candidate bytes, sequential local models, fresh-process reuse, and private report/state paths
 
 ## Milestone validation
 
@@ -62,6 +64,7 @@ This branch deliberately defers private-corpus processing, Core ML conversion, v
 | RC4 agent runtime | A supervised framed-JSONL stub proves one load across several items, heartbeats, bounded frames/batches, timeout/restart, and unload. `runspec-run` composes multi-root baseline/workflow work; `summary` returns cursor/byte-bounded job, selection, evidence, and duplicate views. |
 | RC5 acceptance | 62 automated tests and `scripts/rc_demo.py` prove stress/incremental behavior plus baseline → enrichment → search → selection → reviewed capability → move → undo on disposable data. Both Swift providers build, 18 contract fixtures and four skills validate, and fresh/legacy-copy schema-v14 diagnostics are clean. |
 | M9 Phase 1 | BGE Small and EmbeddingGemma completed fully offline through ordinary jobs and canonical vectors on a fresh schema-v15 ledger. Both scored 1.0 Recall@1/MRR on the deliberately simple fixture; BGE used 12,288 vector bytes and about 497 MiB peak worker RSS versus 24,576 bytes and about 900 MiB for Gemma. Durable resume, malformed-input refusal, zero-item unchanged reuse, bounded summaries, and clean diagnostics passed; 64 tests pass. |
+| M9 Phase 2 preflight | Candidate snapshots now cover every file, evaluation refuses missing/moved/changed input, ranking requires current content plus the exact pinned provider release/configuration, and manifest limits create an immutable enrichment selection. Persistent workers close on all exits, resident-worker admission avoids double-charging model memory, a real disposable two-document rehearsal completed both models plus fresh-process reuse, and 83 tests pass. No private corpus was processed. |
 
 ## Completed M9 Phase 1
 
@@ -89,4 +92,4 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Designate a bounded owner corpus and relevance judgments, run both pinned releases with hard item/byte/resource ceilings, and compare usefulness plus repeat-session reuse. Do not expand the corpus or convert to Core ML until the small pilot remains responsive and its summary-first agent workflow is genuinely useful.
+Obtain explicit approval for `~/path/to/private-corpus` as the exact root. Then select at most 12 locally materialized, text-rich, non-duplicate documents, author eight private queries before viewing model results, and run the prepare-only gate before any embedding work. Do not expand the corpus or convert to Core ML until this small pilot remains responsive and its summary-first agent workflow is genuinely useful.

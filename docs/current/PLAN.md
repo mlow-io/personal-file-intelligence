@@ -25,12 +25,12 @@ This is the repository's only active implementation checklist. Phase 1 is preser
 
 ## P1 — Pre-private correctness hardening
 
-- [ ] Persist the full candidate `file_id → SHA-256` snapshot in every imported retrieval item
-- [ ] Refuse evaluation when any candidate is missing, inactive, changed, or no longer matches the immutable snapshot
-- [ ] Rank only vector artifacts matching current content, exact provider release/configuration, model revision, and declared candidate set
-- [ ] Close job and evaluation persistent workers on success, pause, exception, or interruption
-- [ ] Add bounded manifest limits and refuse non-finite relevance grades before creating work
-- [ ] Add regression tests for stale vectors, same-model/different-provider releases, changed relevant/non-relevant candidates, and worker cleanup
+- [x] Persist the full candidate `file_id → SHA-256` snapshot in every imported retrieval item
+- [x] Refuse evaluation when any candidate is missing, inactive, changed, or no longer matches the immutable snapshot
+- [x] Rank only vector artifacts matching current content, exact provider release/configuration, model revision, and declared candidate set
+- [x] Close job and evaluation persistent workers on success, pause, exception, or interruption
+- [x] Add bounded manifest limits and refuse non-finite relevance grades before creating work
+- [x] Add regression tests for stale vectors, same-model/different-provider releases, changed relevant/non-relevant candidates, and worker cleanup
 
 Acceptance: no private metric can be produced from stale input, a historical vector, or a different preprocessing release; all focused and full tests pass.
 

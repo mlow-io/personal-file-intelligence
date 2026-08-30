@@ -20,7 +20,7 @@ Schema v14 provides resumable selected-root indexing, incremental identity, dete
 
 Gate passed: both cached models completed through the canonical ledger, the reproducible offline report records resource/evidence measurements and reuse, all validation gates passed, and no private corpus entered Git. BGE Small is the provisional low-memory reference; EmbeddingGemma remains the quality challenger.
 
-### Phase 2: private-corpus qualification
+### Phase 2: private-corpus qualification — active
 
 - Import an explicitly designated bounded corpus through the path-free manifest workflow.
 - Add owner-reviewed queries and graded relevance without committing content, paths, embeddings, or judgments.
