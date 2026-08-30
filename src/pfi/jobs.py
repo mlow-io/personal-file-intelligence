@@ -542,19 +542,27 @@ def execute_provider_request(
         raise ValueError(f"provider release {provider_id}@{release_id} does not advertise {request['kind']}")
     config = json.loads(provider["config_json"])
     manifest = json.loads(provider["manifest_json"])
+    resources = normalize_resources(provider["adapter"], manifest.get("resources"))
+    owns_runtime = worker_runtimes is None
+    runtimes = worker_runtimes if worker_runtimes is not None else {}
+    existing_runtime = runtimes.get(release_id) if provider["adapter"] == "persistent-jsonl" else None
+    resident_worker_reuse = bool(
+        existing_runtime is not None
+        and existing_runtime.process is not None
+        and existing_runtime.process.poll() is None
+        and existing_runtime.ready is not None
+    )
     admission = admit(
-        normalize_resources(provider["adapter"], manifest.get("resources")),
+        resources,
         input_bytes=int(request.get("byte_size") or 0),
         profile=resource_profile,
         limits=resource_limits,
+        resident_model=resident_worker_reuse,
     )
     if provider["adapter"] == "external-agent":
         return {"awaiting_external": True, "request": request}
     if provider["adapter"] == "persistent-jsonl":
-        resources = normalize_resources(provider["adapter"], manifest.get("resources"))
-        owns_runtime = worker_runtimes is None
-        runtimes = worker_runtimes if worker_runtimes is not None else {}
-        runtime = runtimes.get(release_id)
+        runtime = existing_runtime
         if runtime is None:
             runtime = PersistentJSONLWorker(
                 list(config["command"]),
@@ -855,43 +863,45 @@ def run_job(
     external_requests: list[dict[str, Any]] = []
     resource_pause: dict[str, Any] | None = None
     worker_runtimes: dict[str, PersistentJSONLWorker] = {}
-    while limit is None or processed < limit:
-        item = _claim_item(ledger, job_id, worker_id, lease_seconds)
-        if item is None:
-            break
-        try:
-            result = _execute_provider(
-                ledger, item, resource_profile=resource_profile, resource_limits=resource_limits
-                , worker_runtimes=worker_runtimes
-            )
-            if result.get("awaiting_external"):
-                now = utc_now()
-                ledger.connection.execute(
-                    """
-                    UPDATE job_items SET state='awaiting_external', lease_owner=NULL,
-                        lease_expires_at=NULL, updated_at=? WHERE item_id=?
-                    """,
-                    (now, item["item_id"]),
-                )
-                ledger.connection.execute(
-                    "UPDATE job_attempts SET state='awaiting_external', result_json=? WHERE attempt_id=?",
-                    (canonical_json(result["request"]), item["attempt_id"]),
-                )
-                ledger.connection.commit()
-                external_requests.append(result["request"])
-            else:
-                _finish_result(ledger, item, result)
-        except ResourceAdmissionError as exc:
-            if exc.retryable:
-                _pause_for_resources(ledger, item, exc)
-                resource_pause = {"item_id": item["item_id"], "reason": str(exc)}
+    try:
+        while limit is None or processed < limit:
+            item = _claim_item(ledger, job_id, worker_id, lease_seconds)
+            if item is None:
                 break
-            _finish_error(ledger, item, exc)
-        except (OSError, ValueError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
-            _finish_error(ledger, item, exc)
-        processed += 1
-    for runtime in worker_runtimes.values():
-        runtime.close()
+            try:
+                result = _execute_provider(
+                    ledger, item, resource_profile=resource_profile, resource_limits=resource_limits,
+                    worker_runtimes=worker_runtimes,
+                )
+                if result.get("awaiting_external"):
+                    now = utc_now()
+                    ledger.connection.execute(
+                        """
+                        UPDATE job_items SET state='awaiting_external', lease_owner=NULL,
+                            lease_expires_at=NULL, updated_at=? WHERE item_id=?
+                        """,
+                        (now, item["item_id"]),
+                    )
+                    ledger.connection.execute(
+                        "UPDATE job_attempts SET state='awaiting_external', result_json=? WHERE attempt_id=?",
+                        (canonical_json(result["request"]), item["attempt_id"]),
+                    )
+                    ledger.connection.commit()
+                    external_requests.append(result["request"])
+                else:
+                    _finish_result(ledger, item, result)
+            except ResourceAdmissionError as exc:
+                if exc.retryable:
+                    _pause_for_resources(ledger, item, exc)
+                    resource_pause = {"item_id": item["item_id"], "reason": str(exc)}
+                    break
+                _finish_error(ledger, item, exc)
+            except (OSError, ValueError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+                _finish_error(ledger, item, exc)
+            processed += 1
+    finally:
+        for runtime in worker_runtimes.values():
+            runtime.close()
     status = _refresh_job(ledger, job_id)
     return {
         **status, "processed": processed, "external_requests": external_requests,

@@ -208,6 +208,53 @@ def test_persistent_worker_loads_once_for_multiple_durable_items(tmp_path: Path)
         assert all(item["persistent_worker_heartbeats"] == 1 for item in attempts)
 
 
+def test_unexpected_job_exception_closes_persistent_worker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "item.txt").write_text("close worker on interruption", encoding="utf-8")
+    closed: list[str] = []
+
+    class Runtime:
+        def close(self) -> None:
+            closed.append("closed")
+
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        _, selection_id = _fixture(ledger, root)
+        register_workflow(ledger, {
+            "schema_version": 1, "name": "unexpected", "version": "1",
+            "requirements": [{"kind": "fixture.unexpected"}],
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "unexpected", "adapter": "persistent-jsonl",
+            "capabilities": [{"kind": "fixture.unexpected"}], "config": {"command": ["unused"]},
+        })
+        register_policy(ledger, {
+            "name": "unexpected", "version": "1",
+            "tiers": [{"provider": "unexpected", "kinds": ["fixture.unexpected"]}],
+        })
+        job = create_evidence_job(
+            ledger, workflow="unexpected", policy="unexpected", selection_id=selection_id
+        )
+
+        def interrupted_provider(
+            _ledger: Ledger, _item: dict[str, object], *, resource_profile: str,
+            resource_limits: dict[str, int] | None,
+            worker_runtimes: dict[str, Runtime],
+        ) -> dict[str, object]:
+            assert resource_profile == "balanced"
+            assert resource_limits is None
+            worker_runtimes["unexpected"] = Runtime()
+            raise RuntimeError("simulated interruption")
+
+        monkeypatch.setattr(jobs_module, "_execute_provider", interrupted_provider)
+        with pytest.raises(RuntimeError, match="simulated interruption"):
+            run_job(ledger, job["job_id"], worker_id="pytest")
+
+    assert closed == ["closed"]
+
+
 def test_persistent_worker_restarts_after_process_death_and_retries_item(tmp_path: Path) -> None:
     root = tmp_path / "root"
     root.mkdir()

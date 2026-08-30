@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import math
 import heapq
 import time
@@ -85,6 +86,7 @@ def rank_vector(
     kind: str,
     root_id: str | None = None,
     candidate_file_ids: list[str] | None = None,
+    candidate_snapshot: dict[str, dict[str, str]] | None = None,
     limit: int = 25,
 ) -> dict[str, Any]:
     """Rank one already-computed query vector against canonical artifact vectors."""
@@ -92,14 +94,47 @@ def rank_vector(
         raise ValueError("vector ranking kind must be embedding.text or embedding.visual")
     if not query_vector or not all(math.isfinite(float(value)) for value in query_vector):
         raise ValueError("query vector must contain finite values")
-    params: list[Any] = [kind, release["provider_id"], release["model_id"], release["revision"]]
+    try:
+        release_config = json.loads(release["config_json"])
+    except (KeyError, TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("model release has no valid pinned configuration") from exc
+    provider_release_id = release["provider_release_id"]
+    provider_config_hash = release_config.get("provider_config_hash")
+    if not provider_release_id or not isinstance(provider_config_hash, str) or not provider_config_hash:
+        raise ValueError("model release must pin a provider release and provider configuration hash")
+    if candidate_snapshot is not None:
+        if not isinstance(candidate_snapshot, dict) or not candidate_snapshot:
+            raise ValueError("candidate snapshot must be a non-empty file-id mapping")
+        snapshot_ids = set(candidate_snapshot)
+        if candidate_file_ids is not None and set(candidate_file_ids) != snapshot_ids:
+            raise ValueError("candidate file IDs do not match the candidate snapshot")
+        for file_id, snapshot in candidate_snapshot.items():
+            if not isinstance(file_id, str) or not isinstance(snapshot, dict):
+                raise ValueError("candidate snapshot is invalid")
+            if not isinstance(snapshot.get("content_sha256"), str):
+                raise ValueError("candidate snapshot requires SHA-256 identities")
+    params: list[Any] = [
+        kind, release["provider_id"], release["model_id"], release["revision"],
+        provider_release_id, provider_config_hash,
+    ]
     sql = """
         SELECT a.file_id, a.artifact_id, a.model, a.version, v.dims, v.vector_blob,
-            f.relative_path, f.byte_size, f.mime_type, r.path AS root_path
+            f.relative_path, f.byte_size, f.mime_type, f.content_sha256, r.path AS root_path
         FROM vector_artifacts v JOIN artifacts a ON a.artifact_id=v.artifact_id
         JOIN files f ON f.file_id=a.file_id JOIN roots r ON r.root_id=f.root_id
         WHERE a.kind=? AND a.provider=? AND a.model=? AND a.version=?
+            AND a.provider_release_id=? AND a.config_hash=?
             AND a.status='completed' AND f.status='active'
+            AND a.input_hash=f.content_sha256 AND a.content_sha256=f.content_sha256
+            AND a.artifact_id=(
+                SELECT a2.artifact_id FROM artifacts a2
+                WHERE a2.file_id=a.file_id AND a2.kind=a.kind AND a2.provider=a.provider
+                  AND a2.model=a.model AND a2.version=a.version
+                  AND a2.provider_release_id=a.provider_release_id
+                  AND a2.config_hash=a.config_hash AND a2.status='completed'
+                  AND a2.input_hash=f.content_sha256 AND a2.content_sha256=f.content_sha256
+                ORDER BY a2.created_at DESC, a2.artifact_id DESC LIMIT 1
+            )
     """
     if root_id:
         sql += " AND f.root_id=?"
@@ -124,6 +159,10 @@ def rank_vector(
     candidate_count = 0
     vector_bytes = 0
     for row in ledger.connection.execute(sql, params):
+        if candidate_snapshot is not None:
+            expected = candidate_snapshot.get(row["file_id"])
+            if expected is None or expected["content_sha256"] != row["content_sha256"]:
+                continue
         candidate_count += 1
         vector_bytes += len(row["vector_blob"])
         candidate = array("f")

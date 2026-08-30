@@ -397,6 +397,62 @@ def _eval_request(ledger: Ledger, row: Any, eval_set: Any, release: Any) -> dict
     return request
 
 
+def _validate_retrieval_candidate_snapshot(ledger: Ledger, row: Any) -> None:
+    """Refuse evaluation when its owner-labelled corpus is no longer exact.
+
+    Retrieval manifests intentionally use durable file IDs only inside the local
+    ledger.  IDs survive a rename, though, so the immutable evaluation input also
+    carries the expected relative path and SHA-256 for every candidate.  This
+    check happens before model work: a new scan is required rather than silently
+    comparing a query against changed, moved, or missing bytes.
+    """
+    request = json.loads(row["input_json"])
+    candidate_ids = request.get("candidate_file_ids")
+    snapshot = request.get("candidate_snapshot")
+    root_id = request.get("root_id")
+    if not isinstance(candidate_ids, list) or not candidate_ids:
+        raise ValueError("retrieval evaluation requires candidate_file_ids")
+    if not isinstance(snapshot, dict) or not snapshot:
+        raise ValueError("retrieval evaluation requires a candidate snapshot")
+    if not isinstance(root_id, str) or not root_id:
+        raise ValueError("retrieval evaluation requires a root ID")
+    if len(candidate_ids) != len(set(candidate_ids)) or set(candidate_ids) != set(snapshot):
+        raise ValueError("retrieval candidate IDs do not match the candidate snapshot")
+    if len(candidate_ids) > 10_000:
+        raise ValueError("retrieval evaluation candidate set exceeds 10000 files")
+
+    rows_by_id: dict[str, Any] = {}
+    # Keep SQLite parameter counts bounded even though ranking has its own
+    # explicit 10k candidate cap.
+    for offset in range(0, len(candidate_ids), 500):
+        batch = candidate_ids[offset:offset + 500]
+        placeholders = ",".join("?" for _ in batch)
+        rows = ledger.connection.execute(
+            f"""
+            SELECT file_id, root_id, relative_path, content_sha256, status
+            FROM files WHERE file_id IN ({placeholders})
+            """,
+            batch,
+        ).fetchall()
+        rows_by_id.update({str(candidate["file_id"]): candidate for candidate in rows})
+
+    for file_id in candidate_ids:
+        expected = snapshot.get(file_id)
+        if not isinstance(expected, dict):
+            raise ValueError("retrieval candidate snapshot is invalid")
+        expected_hash = expected.get("content_sha256")
+        expected_path = expected.get("relative_path")
+        if not isinstance(expected_hash, str) or not isinstance(expected_path, str):
+            raise ValueError("retrieval candidate snapshot requires SHA-256 and relative path")
+        actual = rows_by_id.get(file_id)
+        if actual is None or actual["status"] != "active":
+            raise ValueError(f"retrieval candidate is missing or inactive: {file_id}")
+        if actual["root_id"] != root_id or actual["relative_path"] != expected_path:
+            raise ValueError(f"retrieval candidate moved since manifest import: {file_id}")
+        if actual["content_sha256"] != expected_hash:
+            raise ValueError(f"retrieval candidate changed since manifest import: {file_id}")
+
+
 def _usage(result: dict[str, Any]) -> dict[str, Any]:
     usage = result.get("usage", {})
     return {
@@ -427,6 +483,9 @@ def run_evaluation(
     items = ledger.connection.execute(sql, params).fetchall()
     if not items:
         raise ValueError("evaluation run has no matching items")
+    if eval_set["task"] == "retrieval":
+        for item in items:
+            _validate_retrieval_candidate_snapshot(ledger, item)
     eval_run_id = str(uuid.uuid4())
     request_meta = {
         "split": split,
@@ -448,97 +507,111 @@ def run_evaluation(
     ledger.connection.commit()
     external_requests = []
     worker_runtimes: dict[str, PersistentJSONLWorker] = {}
-    for item in items:
-        result_id = str(uuid.uuid4())
-        started_at = utc_now()
-        request = _eval_request(ledger, item, eval_set, release)
-        started = time.perf_counter()
-        before_rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-        try:
-            result = execute_provider_request(
-                ledger,
-                release["provider_id"],
-                request,
-                provider_release_id=release["provider_release_id"],
-                resource_profile=resource_profile,
-                worker_runtimes=worker_runtimes,
-            )
-            latency_ms = (time.perf_counter() - started) * 1000
-            child_peak_delta = max(
-                0, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss - before_rss
-            )
-            if platform.system() != "Darwin":
-                child_peak_delta *= 1024
-            measurements = dict(result.get("measurements", {}))
-            reported_peak = max(
-                int(measurements.get("worker_observed_memory_bytes") or 0),
-                int(measurements.get("worker_peak_memory_bytes") or 0),
-            )
-            peak_rss = max(child_peak_delta, reported_peak)
-            if result.get("awaiting_external"):
-                state, prediction, confidence, completed_at = "awaiting_external", None, None, None
-                external_requests.append({"eval_run_id": eval_run_id, **result["request"]})
-            else:
-                state = "completed"
-                prediction = result.get("payload")
-                confidence = result.get("confidence")
-                completed_at = utc_now()
-                if eval_set["task"] == "retrieval" and isinstance(prediction, dict):
-                    embedding = prediction.get("embedding")
-                    if not isinstance(embedding, list) or not embedding:
-                        raise ValueError("retrieval provider did not return an embedding")
-                    definition = json.loads(eval_set["definition_json"])
-                    ks = [int(value) for value in definition.get("metrics", {}).get("k", [1, 5, 10])]
-                    ranked = rank_vector(
-                        ledger,
-                        query_vector=[float(value) for value in embedding],
-                        release=release,
-                        kind=eval_set["evidence_kind"],
-                        root_id=request.get("root_id"),
-                        candidate_file_ids=request.get("candidate_file_ids"),
-                        limit=max(ks, default=10),
-                    )
-                    prediction = {
-                        "ranked_file_ids": [entry["file_id"] for entry in ranked["items"]]
-                    }
-                    measurements["retrieval_scan"] = ranked["scan_metrics"]
-            usage = _usage(result)
-            ledger.connection.execute(
-                """
-                INSERT INTO eval_results(
-                    eval_result_id, eval_run_id, eval_item_id, state, prediction_json,
-                    confidence, latency_ms, peak_memory_bytes, input_tokens, output_tokens,
-                    api_cost_usd, bytes_uploaded, privacy_json, error, started_at, completed_at,
-                    measurements_json
-                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
-                """,
-                (
-                    result_id, eval_run_id, item["eval_item_id"], state,
-                    canonical_json(prediction) if prediction is not None else None,
-                    confidence, latency_ms, peak_rss, usage["input_tokens"], usage["output_tokens"],
-                    usage["api_cost_usd"], usage["bytes_uploaded"], usage["privacy_json"],
-                    started_at, completed_at, canonical_json(measurements),
-                ),
-            )
-        except Exception as exc:  # Persist every provider failure for comparison.
-            ledger.connection.execute(
-                """
-                INSERT INTO eval_results(
-                    eval_result_id, eval_run_id, eval_item_id, state, prediction_json,
-                    confidence, latency_ms, peak_memory_bytes, input_tokens, output_tokens,
-                    api_cost_usd, bytes_uploaded, privacy_json, error, started_at, completed_at,
-                    measurements_json
-                ) VALUES(?, ?, ?, 'failed', NULL, NULL, ?, NULL, NULL, NULL, NULL, 0, ?, ?, ?, ?, '{}')
-                """,
-                (
-                    result_id, eval_run_id, item["eval_item_id"],
-                    (time.perf_counter() - started) * 1000,
-                    canonical_json({"scope": "unknown"}), str(exc), started_at, utc_now(),
-                ),
-            )
+    try:
+        for item in items:
+            result_id = str(uuid.uuid4())
+            started_at = utc_now()
+            started = time.perf_counter()
+            before_rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+            try:
+                request = _eval_request(ledger, item, eval_set, release)
+                if eval_set["task"] == "retrieval":
+                    _validate_retrieval_candidate_snapshot(ledger, item)
+                result = execute_provider_request(
+                    ledger,
+                    release["provider_id"],
+                    request,
+                    provider_release_id=release["provider_release_id"],
+                    resource_profile=resource_profile,
+                    worker_runtimes=worker_runtimes,
+                )
+                latency_ms = (time.perf_counter() - started) * 1000
+                child_peak_delta = max(
+                    0, resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss - before_rss
+                )
+                if platform.system() != "Darwin":
+                    child_peak_delta *= 1024
+                measurements = dict(result.get("measurements", {}))
+                reported_peak = max(
+                    int(measurements.get("worker_observed_memory_bytes") or 0),
+                    int(measurements.get("worker_peak_memory_bytes") or 0),
+                )
+                peak_rss = max(child_peak_delta, reported_peak)
+                if result.get("awaiting_external"):
+                    state, prediction, confidence, completed_at = "awaiting_external", None, None, None
+                    external_requests.append({"eval_run_id": eval_run_id, **result["request"]})
+                else:
+                    state = "completed"
+                    prediction = result.get("payload")
+                    confidence = result.get("confidence")
+                    completed_at = utc_now()
+                    if eval_set["task"] == "retrieval" and isinstance(prediction, dict):
+                        embedding = prediction.get("embedding")
+                        if not isinstance(embedding, list) or not embedding:
+                            raise ValueError("retrieval provider did not return an embedding")
+                        definition = json.loads(eval_set["definition_json"])
+                        ks = [int(value) for value in definition.get("metrics", {}).get("k", [1, 5, 10])]
+                        ranked = rank_vector(
+                            ledger,
+                            query_vector=[float(value) for value in embedding],
+                            release=release,
+                            kind=eval_set["evidence_kind"],
+                            root_id=request.get("root_id"),
+                            candidate_file_ids=request.get("candidate_file_ids"),
+                            candidate_snapshot=request.get("candidate_snapshot"),
+                            limit=max(ks, default=10),
+                        )
+                        prediction = {
+                            "ranked_file_ids": [entry["file_id"] for entry in ranked["items"]]
+                        }
+                        measurements["retrieval_scan"] = ranked["scan_metrics"]
+                usage = _usage(result)
+                ledger.connection.execute(
+                    """
+                    INSERT INTO eval_results(
+                        eval_result_id, eval_run_id, eval_item_id, state, prediction_json,
+                        confidence, latency_ms, peak_memory_bytes, input_tokens, output_tokens,
+                        api_cost_usd, bytes_uploaded, privacy_json, error, started_at, completed_at,
+                        measurements_json
+                    ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)
+                    """,
+                    (
+                        result_id, eval_run_id, item["eval_item_id"], state,
+                        canonical_json(prediction) if prediction is not None else None,
+                        confidence, latency_ms, peak_rss, usage["input_tokens"], usage["output_tokens"],
+                        usage["api_cost_usd"], usage["bytes_uploaded"], usage["privacy_json"],
+                        started_at, completed_at, canonical_json(measurements),
+                    ),
+                )
+            except Exception as exc:  # Persist every provider failure for comparison.
+                ledger.connection.execute(
+                    """
+                    INSERT INTO eval_results(
+                        eval_result_id, eval_run_id, eval_item_id, state, prediction_json,
+                        confidence, latency_ms, peak_memory_bytes, input_tokens, output_tokens,
+                        api_cost_usd, bytes_uploaded, privacy_json, error, started_at, completed_at,
+                        measurements_json
+                    ) VALUES(?, ?, ?, 'failed', NULL, NULL, ?, NULL, NULL, NULL, NULL, 0, ?, ?, ?, ?, '{}')
+                    """,
+                    (
+                        result_id, eval_run_id, item["eval_item_id"],
+                        (time.perf_counter() - started) * 1000,
+                        canonical_json({"scope": "unknown"}), str(exc), started_at, utc_now(),
+                    ),
+                )
+            ledger.connection.commit()
+    except BaseException as exc:
+        # Keyboard interrupts and other non-Exception escapes must not leave a
+        # durable evaluation looking runnable while its worker is torn down.
+        ledger.connection.execute(
+            "UPDATE eval_runs SET state='failed', error=?, completed_at=? WHERE eval_run_id=?",
+            (f"evaluation interrupted: {type(exc).__name__}: {exc}", utc_now(), eval_run_id),
+        )
         ledger.connection.commit()
-    for runtime in worker_runtimes.values():
-        runtime.close()
+        raise
+    finally:
+        for runtime in worker_runtimes.values():
+            runtime.close()
     summary = refresh_eval_run(ledger, eval_run_id)
     return {**summary, "external_requests": external_requests}
 

@@ -131,6 +131,7 @@ def admit(
     profile: str,
     limits: dict[str, int] | None = None,
     host: HostState | None = None,
+    resident_model: bool = False,
 ) -> dict[str, Any]:
     if profile not in PROFILES:
         raise ValueError(f"unknown resource profile: {profile}")
@@ -152,7 +153,9 @@ def admit(
         )
     if current.low_power and profile == "interactive" and declaration["resource_class"] in {"local_model", "native_ane"}:
         raise ResourceAdmissionError("heavy local work paused by low-power policy", retryable=True)
-    required = declared_peak + budget["memory_reserve_bytes"]
+    model_bytes_charged = 0 if resident_model else declaration["estimated_model_bytes"]
+    admission_peak = model_bytes_charged + declaration["estimated_peak_item_bytes"]
+    required = admission_peak + budget["memory_reserve_bytes"]
     if required > current.available_memory_bytes:
         raise ResourceAdmissionError(
             f"available memory {current.available_memory_bytes} is below required safety budget {required}",
@@ -163,6 +166,9 @@ def admit(
         "resource_class": declaration["resource_class"],
         "input_bytes": input_bytes,
         "declared_peak_bytes": declared_peak,
+        "admission_peak_bytes": admission_peak,
+        "model_bytes_charged": model_bytes_charged,
+        "resident_worker_reuse": resident_model,
         "available_memory_bytes": current.available_memory_bytes,
         "memory_reserve_bytes": budget["memory_reserve_bytes"],
     }
