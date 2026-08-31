@@ -63,9 +63,11 @@ These are not independently usable model-weight installations and should not be 
 - LM Studio application-support data was 2.2 MB and contained application/cache state only, not model weights.
 - No model files were found in the checked PyTorch hub, llama.cpp, Diffusers, Core ML, PFI provider, or `~/Developer` locations.
 
-## Recommendation for M9
+## M9 selection and native-runtime gate
 
-Use the already-downloaded **BGE Small** as the low-memory Python/MPS reference and **EmbeddingGemma 300M** as the quality challenger. Add **BGE Base** only if the small model’s retrieval quality materially fails the private corpus. Do not pick Core ML merely on principle: first establish the exact text/pooling/tokenizer contract and benchmark BGE Small versus EmbeddingGemma; then export the winner to Core ML and compare speed, memory, and vector parity against the Python reference.
+The private Phase-2 comparison selected the already-downloaded **BGE Small** release as the text-retrieval reference. EmbeddingGemma remains an evaluated challenger but is not a Phase-3 conversion target, and BGE Base is not being introduced. Phase 3 may export only the pinned BGE Small artifact and must compare tokenizer/output parity, retrieval behavior, speed, memory, and compute policies against Python/MPS before any native-runtime adoption.
+
+Core ML is not selected on principle. Python/MPS remains the deployment reference unless the converted model and native worker pass the frozen contract and provide a material operational benefit. MLX and direct Metal are not additional Phase-3 lanes.
 
 The 16 GB unified-memory ceiling argues against simultaneously keeping Qwen3, a large visual model, and an embedding model resident. PFI should run a single embedding worker by default, commit each bounded batch through the ledger engine, and unload on interactive-pressure or after idle time.
 

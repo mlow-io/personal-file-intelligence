@@ -1,81 +1,90 @@
-# Active M9 Phase 2 Plan
+# Active M9 Phase 3 Plan
 
-**Status:** Complete
+**Status:** Active
 
 **Updated:** August 31, 2026
 
-**Branch:** `m9-private-corpus-qualification`
+**Branch:** `m9-coreml-runtime-qualification`
 
-**Goal:** Qualify the pinned BGE Small and EmbeddingGemma releases on one owner-designated private text corpus while proving that PFI reuses durable evidence, remains responsive, and exposes bounded agent context without leaking private corpus details into Git.
+**Goal:** Determine whether a native Swift/Core ML provider can replace the pinned Python/MPS BGE Small reference without changing retrieval semantics, weakening the provider boundary, or exceeding the 16 GB host's responsiveness and memory constraints.
 
-This is the repository's only active implementation checklist. Phase 1 is preserved by Git commit `4bac69e` and [`../evaluations/M9_TEXT_EMBEDDING_PHASE1_2026-08-29.md`](../evaluations/M9_TEXT_EMBEDDING_PHASE1_2026-08-29.md). [`../ARCHITECTURE.md`](../ARCHITECTURE.md) remains the implemented technical authority.
+This is the repository's only active implementation checklist. Phase 2 is preserved by Git commit `3c95d76` and [`../evaluations/M9_TEXT_EMBEDDING_PHASE2_GATE0_2026-08-31.md`](../evaluations/M9_TEXT_EMBEDDING_PHASE2_GATE0_2026-08-31.md). [`../ARCHITECTURE.md`](../ARCHITECTURE.md) remains the implemented technical authority.
 
 ## Scope and invariants
 
-- Index only one exact directory explicitly approved by the owner. Never substitute iCloud Drive, the home directory, or another broader ancestor.
-- Begin at Gate 0: at most 12 locally materialized, text-rich, non-duplicate documents, eight owner-authored queries, and 50 MiB of candidate source bytes.
-- Exclude image-only/OCR-heavy documents from the embedding comparison; they belong to M10 document understanding.
-- Keep manifests, relative paths, query text, relevance judgments, private embeddings, ledgers, and raw reports outside Git.
-- Use only cached BGE Small revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a` and EmbeddingGemma revision `64614b0b8b64f0c6c1e52b07e4e9a4e8fe4d2da2`, fully offline.
-- Run one model at a time: BGE under `interactive`, EmbeddingGemma under `balanced`. No overnight profile, concurrent model jobs, downloads, cloud calls, or microbatch experiment.
-- Providers never open SQLite. Every expensive item commits atomically; interruptions retain prior progress and workers unload in `finally` paths.
-- Evaluation must rank only current vectors matching the exact candidate hash and pinned provider/model release.
-- Stop on resource admission pause, new swap pressure, visible responsiveness loss, thermal concern, unexpected provider failure, or stale candidate identity.
-- Stop after Gate 0 plus a recorded expand/hold decision. Do not begin Core ML, OCR/VLM, visual intelligence, organization, MCP, SwiftUI, or product-surface work.
+- Convert only cached BGE Small EN v1.5 revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`, whose pinned weight artifact SHA-256 is `3c9f31665447c8911517620762200d2245a2518d6e7208acc78cd9db317e21ad`.
+- Preserve the v1 contract: trimmed input with a 100,000-character admission ceiling, lowercasing BERT WordPiece tokenization, CLS/SEP and token-type/attention-mask semantics, 384 finite `float32` values, CLS pooling, L2 normalization, 512-token ceiling, empty document prefix, and query prefix `Represent this sentence for searching relevant passages: `.
+- Use only local cached assets. No model download, cloud request, alternate model, private-data export, or unreviewed generated model artifact enters Git.
+- Treat conversion as a gated experiment. Python/MPS remains the selected runtime unless Core ML proves semantic parity and an operational benefit.
+- Register Core ML as a distinct immutable provider/model release whose identity includes the converted artifact, conversion configuration, toolchain, preprocessing contract, and requested compute policy; never attach native output to the Python/MPS release.
+- Keep tokenization and request preparation outside the Core ML graph unless an equally pinned native implementation can prove exact token-ID, attention-mask, special-token, padding, and truncation parity.
+- The Swift provider implements the existing bounded persistent JSONL worker protocol. It never opens SQLite, mutates files, invents a second manifest, or changes the ledger contract.
+- Run one substantial model and one compute configuration at a time. No cross-runtime concurrency, automatic microbatch tuning, swap growth, or responsiveness loss is acceptable.
+- Commit completed evidence through the existing short atomic ledger path; never buffer an unbounded run in worker memory.
+- Do not claim Neural Engine, GPU, or CPU execution from a requested Core ML compute policy alone. Record only the policy and measurements the host can actually substantiate.
+- Stop after the adopt/retain decision. M10 document work may proceed only in its isolated ownership lane; M11, MCP, SwiftUI, menu-bar, and product-surface work remain deferred.
 
-## P1 — Pre-private correctness hardening
+## P1 — Freeze the parity gate
 
-- [x] Persist the full candidate `file_id → SHA-256` snapshot in every imported retrieval item
-- [x] Refuse evaluation when any candidate is missing, inactive, changed, or no longer matches the immutable snapshot
-- [x] Rank only vector artifacts matching current content, exact provider release/configuration, model revision, and declared candidate set
-- [x] Close job and evaluation persistent workers on success, pause, exception, or interruption
-- [x] Add bounded manifest limits and refuse non-finite relevance grades before creating work
-- [x] Add regression tests for stale vectors, same-model/different-provider releases, changed relevant/non-relevant candidates, and worker cleanup
-- [x] Force private state/SQLite/report artifacts to owner-only permissions and keep manifests outside both Git and the corpus
-- [x] Reject exact duplicate/non-text candidates and bind built-in extraction to the source SHA-256 actually read
-- [x] Persist redacted baseline handles, frozen snapshot hashes, per-family outcomes, vector/resource measurements, and actionable bounded-summary handles
+- [ ] Record the local Python, PyTorch, Transformers, tokenizers, coremltools, Swift, Xcode, SDK, macOS, and hardware versions used by the experiment
+- [ ] Hash and lock `config.json`, `tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json`, `vocab.txt`, the Python reference runner, and the existing weight artifact
+- [ ] Correct reference truncation reporting so it distinguishes an input that exactly fills 512 tokens from input that actually lost tokens
+- [ ] Add a repository-safe fixture covering document and query prefixes, Unicode, punctuation, trimming, the character ceiling, empty/whitespace refusal, special tokens, and 2/64/256/511/512/513-token behavior
+- [ ] Generate exact reference input IDs, attention masks, token-type IDs, truncation metadata, vectors or stable vector digests, norms, and ranked similarity expectations from the pinned Python provider
+- [ ] Predeclare per-vector maximum absolute error, RMSE, cosine, norm, and rank-margin thresholds after a float32 conversion probe but before evaluating the Core ML fixture
+- [ ] Refuse fixture generation when the model revision, any locked asset hash, runtime lock, or preprocessing contract differs
 
-Acceptance: no private metric can be produced from stale input, a historical vector, a different preprocessing release, or source bytes that differ from the catalog hash; private state is owner-only and all focused and full tests pass.
+Acceptance: the reference fixture makes input preparation and output semantics independently reproducible without private content or network access. Exact tokenizer arrays must match. Output tolerance is fail-closed and includes finite 384-dimensional float32 output with norm within `1e-4` of 1.0, cosine similarity at least `0.999`, recorded maximum absolute error and RMSE ceilings, and no inversion among fixture pairs whose reference score margin exceeds the frozen epsilon.
 
-## P2 — Owner corpus and judgment freeze
+## P2 — Prove conversion feasibility
 
-- [x] Record the exact approved root without committing it
-- [x] Select no more than 12 locally materialized candidate documents totaling at most 50 MiB
-- [x] Remove exact duplicate content and exclude formats whose useful text requires OCR
-- [x] Author eight retrieval questions before seeing either model's results
-- [x] Give each query one to three relevant candidates with grades `3 = exact`, `2 = strong`, `1 = partial`
-- [x] Cover known-item, paraphrase, topical, context/date wording, and similar-but-wrong distractor cases
-- [x] Import the root-relative manifest and verify its immutable candidate snapshot
+- [ ] Record a deterministic conversion recipe, exact source hashes, package versions, input/output names, shapes, dtypes, deployment target, precision, and conversion command
+- [ ] Create a dedicated pinned conversion environment rather than using either inconsistent global Core ML installation; record the lock and do not change the ordinary Python/MPS runtime
+- [ ] Prove the converted graph exposes the last hidden state required for external CLS pooling and normalization, or explicitly pin an equivalent in-graph implementation
+- [ ] Test bounded dynamic sequence shapes; if conversion requires static 512-token inputs, compare against an equivalent fixed-512 Python baseline and record that divergence
+- [ ] Keep generated `.mlpackage`, `.mlmodel`, and `.mlmodelc` assets outside Git; commit only recipe, hashes, metadata, and validation evidence
+- [ ] Compare a direct Python invocation of the converted model against the frozen reference before implementing the Swift worker
+- [ ] Stop and retain Python/MPS if conversion is unsupported, materially changes tokenization/output semantics, or requires an unbounded custom native stack
 
-Acceptance: candidate membership, hashes, query count, grades, and byte total are frozen before either model is evaluated; nothing private is staged by Git.
+Acceptance: one locally generated, hash-identified Core ML artifact can reproduce the frozen fixture within the predeclared tolerance using bounded inputs. Conversion feasibility alone does not select Core ML.
 
-## P3 — Conservative comparison and reuse proof
+## P3 — Native provider and contract validation
 
-- [x] Reconcile/index the exact root and record run/stage handles, counts, bytes, partial/refusal state, and diagnostics
-- [x] Enrich only the manifest candidates with BGE, then EmbeddingGemma, one worker at a time
-- [x] Verify complete release-specific vector coverage before query evaluation
-- [x] Measure Recall@1/3/5, MRR, nDCG@3/5, per-family outcomes, query latency, inference throughput, peak RSS, truncation, vector storage, failures, and privacy
-- [x] Review each candidate's top five results without allowing one aggregate score to auto-select a winner
-- [x] Start a fresh CLI process and prove zero new document embedding work on unchanged input
-- [x] Record bounded summary bytes/rows and targeted drill-down needed for the agent to understand the corpus
+- [ ] Add one focused Swift package/provider using Core ML behind the existing ready/heartbeat/batch/result/error/shutdown protocol
+- [ ] Bind the ready frame to provider, model revision, preprocessing/configuration hash, and output schema; retain a bounded redacted stderr tail for diagnosis
+- [ ] Reuse shared request/result JSON contracts and enforce frame bytes before allocation, item count, input bytes, timeout, cancellation, and shutdown bounds
+- [ ] Validate exact prefixing/token IDs/masks/truncation/refusal behavior at the Swift boundary
+- [ ] Return the canonical embedding evidence payload and resource measurements without direct ledger access
+- [ ] Add protocol tests for wrong ready identity, malformed frames, duplicate/unknown/out-of-order requests, oversized frames/batches, timeout, cancellation, mid-batch exit, restart, kill, and unload
+- [ ] Prove one model load serves multiple bounded items and that a fresh PFI process reuses completed evidence
 
-Decision rule: retain BGE unless Gemma improves nDCG@3 by at least `0.05` and wins a material share of owner top-five reviews without violating resource gates. Record “insufficient evidence” when the corpus is too small or outcomes are mixed.
+Acceptance: the native worker is substitutable for the reference provider at the PFI contract boundary, fails closed, unloads reliably, and creates no provider-owned state.
 
-## P4 — Gate decision and closure
+## P4 — Sequential resource and retrieval comparison
 
-- [x] Produce a redacted versioned decision record containing no private paths, query text, item-level judgments, hashes, embeddings, or ledger content
-- [x] Decide `expand`, `hold`, or `stop`; expansion may proceed only to 30–50 documents, 12–15 queries, and 150 MiB
-- [x] Update STATUS, ROADMAP, DECISIONS only if an invariant changes, and CHANGELOG
-- [x] Pass the full test suite, source compilation, contract fixtures, four skill validations, both Swift builds, fresh-ledger doctor, and `git diff --check`
-- [x] Finish with focused commits and a clean branch
+- [ ] Benchmark Python/MPS and Core ML `.cpuOnly`, `.cpuAndGPU`, and `.all` policies sequentially when supported
+- [ ] Measure conversion/model size, cold load, warm latency p50/p95, throughput, sampled process peak RSS, host memory pressure, start/end swap, thermal/power state, failures, and truncation
+- [ ] Separate cold-load measurements from persistent-worker warm inference and state the sample/item/byte bounds
+- [ ] Run public fixture parity first, then confirm retrieval behavior on the existing owner-only Phase-2 corpus without committing item-level details
+- [ ] Stop a configuration on parity failure, resource-admission pause, swap growth, thermal concern, stale input, or visible host responsiveness loss
+- [ ] Record whether any operational gain is material enough to justify the conversion and native-tokenizer maintenance burden
+
+Decision rule: adopt Core ML only when every semantic/retrieval gate passes, persistent-worker reuse remains correct, and at least one supported compute policy provides a clear measured deployment benefit in latency, throughput, memory, or operational simplicity without a material regression elsewhere. Otherwise retain Python/MPS and document the exact blocker or unfavorable tradeoff.
+
+## P5 — Closure
+
+- [ ] Add a repository-safe versioned Phase-3 decision record with artifact/configuration hashes, aggregate measurements, limitations, and `adopt` or `retain`
+- [ ] Update STATUS, ROADMAP, LOCAL_MODEL_INVENTORY, and CHANGELOG; update DECISIONS only if an architectural invariant changes
+- [ ] Pass focused parity/protocol tests, the full Python suite, source compilation, contract fixtures, four skill validations, all Swift builds, fresh-ledger doctor, and `git diff --check`
+- [ ] Finish with focused commits and a clean branch
 
 ## Explicit deferrals
 
-- Gate 1 or larger private-corpus work unless Gate 0 passes
-- Core ML conversion or MLX/Core ML parity work
-- OCR-heavy PDFs, Pages-specific extraction changes, and document VLMs
-- Visual embeddings, sensitive-media calibration, and video
-- Organization pilots, MCP, SwiftUI, menu-bar UI, managed-vault mode, and distributed services
+- Downloading or comparing another embedding model
+- Chunk/page retrieval and OCR-heavy documents, which belong to M10
+- Visual embeddings, sensitive-media calibration, pHash scaling, and video, which belong to M11
+- MCP, SwiftUI, menu-bar UI, managed-vault mode, and commercial packaging, which belong to M12 or later
+- A general Swift orchestration engine, Swift-owned database, custom Metal kernels, general DAG, or provider-specific vector store
 
 ## Validation commands
 

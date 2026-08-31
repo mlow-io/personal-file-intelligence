@@ -2,11 +2,11 @@
 
 **Updated:** August 31, 2026
 
-**Branch:** `m9-private-corpus-qualification`
+**Branch:** `m9-coreml-runtime-qualification`
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** M9 Phase 2 complete — BGE selected; open the M9 Phase 3 Core ML parity branch
+**Current cursor:** M9 Phase 3 active — freeze public parity fixtures and prove conversion feasibility
 
 ## Authority map
 
@@ -27,6 +27,10 @@ The former phase declaration and separate M8 checklist were merged into this aut
 PFI remains headless and directly operated by Codex or Claude through repository skills and `bin/pfi`. SQLite is canonical state. Providers produce evidence; they do not mutate files or own the ledger. Organization still requires immutable selection, exact proposal, live preflight, expiring capability, journaled execution, and unchanged-state undo.
 
 The owner-approved private Gate-0 comparison completed fully offline in owner-only state. Both pinned releases achieved complete vector coverage, zero failed evaluation items, and fresh-process zero-item reuse without swap. The aggregate rank review produced seven ties and one BGE win. BGE also won throughput, memory, and vector storage, so corpus expansion is held and BGE is selected for M9 Phase 3. No private paths, query text, item-level judgments, hashes, embeddings, or ledger content entered Git. The aggregate decision is [`../evaluations/M9_TEXT_EMBEDDING_PHASE2_GATE0_2026-08-31.md`](../evaluations/M9_TEXT_EMBEDDING_PHASE2_GATE0_2026-08-31.md).
+
+Phase 3 is now open on `m9-coreml-runtime-qualification`. Core ML is a challenger runtime, not a predetermined deployment choice. The gate freezes public tokenizer/vector/ranking parity fixtures, proves conversion feasibility before native implementation, places any Swift provider behind the existing bounded persistent-worker contract, and compares compute policies sequentially under the same memory, swap, responsiveness, privacy, and reuse constraints as Python/MPS.
+
+Read-only toolchain reconnaissance found that the cached BGE snapshot is complete and its weight hash matches the lock, but neither global Python installation is a trustworthy conversion environment: the Python 3.13 Core ML bindings are incomplete and the Python 3.10 beta environment has dependency conflicts. Phase 3 therefore begins by locking all tokenizer assets and the reference runner, fixing truncation truth, and creating a dedicated pinned conversion environment. No Swift provider is justified until that bounded feasibility gate passes.
 
 ## Working foundation
 
@@ -93,4 +97,4 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Close the Phase-2 branch after the full release gate. Then open `m9-coreml-runtime-qualification` from the clean decision point, replace this completed checklist with the Phase-3 parity plan, and convert only the pinned BGE release. In parallel, M10 may prepare document fixtures, extraction/OCR provenance, summaries, and acceptance tests in a separate worktree without changing the selected embedding contract.
+Freeze the Phase-3 public parity fixture and local toolchain record, then attempt a bounded conversion of only the pinned BGE release. Do not build the Swift worker until the converted graph reproduces the reference provider within the predeclared tolerance. Early M10 work may use a separate worktree after fixture/contract ownership is frozen and must not change the selected embedding contract.
