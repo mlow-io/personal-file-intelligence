@@ -1,12 +1,12 @@
 # M9 Text-Embedding Qualification Status
 
-**Updated:** August 29, 2026
+**Updated:** August 31, 2026
 
 **Branch:** `m9-private-corpus-qualification`
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** M9 Phase 2 Gate 0 — awaiting explicit approval of the exact private root
+**Current cursor:** M9 Phase 2 Gate 0 — exact private root approved; prepare-only qualification is next
 
 ## Authority map
 
@@ -26,7 +26,7 @@ The former phase declaration and separate M8 checklist were merged into this aut
 
 PFI remains headless and directly operated by Codex or Claude through repository skills and `bin/pfi`. SQLite is canonical state. Providers produce evidence; they do not mutate files or own the ledger. Organization still requires immutable selection, exact proposal, live preflight, expiring capability, journaled execution, and unchanged-state undo.
 
-No private corpus has been opened, hashed, indexed, or added to a ledger on this branch. The bounded Gate-0 runner is ready, but the indexing skill requires explicit owner approval of the exact root. Core ML conversion, visual intelligence, MCP, SwiftUI, managed-vault storage, whole-Mac unattended indexing, additional model downloads, and paid cloud calls remain deferred.
+No private corpus has yet been opened, hashed, indexed, or added to a ledger on this branch. The owner approved the exact bounded Gate-0 root on August 31, 2026 and approved execution of the gated M9–M12 program recorded in [`../ROADMAP.md`](../ROADMAP.md). The next operation is the private, prepare-only candidate/query freeze; approval of the program does not waive later resource, download, cloud, or mutation gates. Core ML conversion, visual intelligence, MCP, SwiftUI, managed-vault storage, whole-Mac unattended indexing, additional model downloads, and paid cloud calls remain deferred until their roadmap gates open.
 
 ## Working foundation
 
@@ -92,4 +92,4 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Obtain explicit approval for `~/path/to/private-corpus` as the exact root. Then select at most 12 locally materialized, text-rich, non-duplicate documents, author eight private queries before viewing model results, and run the prepare-only gate before any embedding work. Do not expand the corpus or convert to Core ML until this small pilot remains responsive and its summary-first agent workflow is genuinely useful.
+Record the approved root only in mode-restricted private state outside Git. Then select at most 12 locally materialized, text-rich, non-duplicate documents, author eight private queries before viewing model results, and run the prepare-only gate before any embedding work. Do not expand the corpus or convert to Core ML until this small pilot remains responsive and its summary-first agent workflow is genuinely useful.

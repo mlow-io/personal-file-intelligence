@@ -1,8 +1,29 @@
 # Product and Engineering Roadmap
 
-**Updated:** August 29, 2026
+**Updated:** August 31, 2026
 
 PFI turns repeated agent perception into durable, versioned local evidence. Every phase must improve usefulness without sacrificing responsiveness, reproducibility, privacy, resumability, or the existing mutation boundary.
+
+## Approved execution program
+
+The owner approved the gated M9–M12 stretch on August 31, 2026. This roadmap is the durable program sequence; [`current/PLAN.md`](current/PLAN.md) remains the only detailed checklist for the phase currently being executed. Later phases open only after the preceding decision gate is recorded, so this approval does not bypass private-data, resource, model-download, cloud-cost, or filesystem-mutation boundaries.
+
+1. **Finish M9 Phase 2 Gate 0.** Freeze one approved private corpus outside Git, run the prepare-only check, compare the two pinned offline providers sequentially, prove unchanged-input reuse, and record an `expand`, `hold`, or `stop` decision. Expand only to the already bounded Gate-1 limits when Gate 0 is useful and the host remains responsive.
+2. **Run M9 Phase 3 and prepare M10 in parallel worktrees after a Phase-2 winner exists.** The native-runtime lane may convert only the selected text model and must compare preprocessing/output parity, cold and warm performance, memory, swap, and compute-unit configurations against the reference provider. The document lane may independently build fixtures, extraction/OCR provenance, bounded summaries, and acceptance tests without changing the selected embedding contract.
+3. **Complete one real M10 document workflow.** Exercise native extraction first, Vision OCR only for scan/image material, selected embeddings, summary-first search, immutable selection, reviewed organization proposal, execution, and undo on a bounded owner-selected archive. Optimize only measured bottlenecks.
+4. **Open M11 as independent gated lanes.** Scale pHash candidate generation while retaining exact Hamming verification; qualify visual retrieval on a small frozen corpus; add page identity and bounded page-level vision after M10; and evaluate sensitive-media agreement with independent local evidence and explicit abstention. Video remains a feasibility lane after image/page work proves useful.
+5. **Make the M12 surface decision from usage evidence.** Freeze a bounded engine-client API and choose one first surface: a native review client when human visual decisions dominate, or a read-only MCP adapter when agent operation dominates. A sandbox/bookmark spike may proceed earlier, but it cannot become a second source of truth or write SQLite directly.
+
+The stretch is expected to produce defensible runtime and product decisions, reusable document workflows, selected M11 foundations, and one evidence-based M12 surface direction. It does not promise a polished commercial application, production-sensitive classifier, bulk-video system, or unattended whole-Mac daemon in the same pass.
+
+### Execution and integration policy
+
+- The primary task owns phase sequencing, private-root operations, integration, canonical documentation, and release gates.
+- Subagents receive bounded audits or isolated worktree scopes; they do not independently inspect private corpora or merge competing architecture changes.
+- Parallel implementation is permitted only when file ownership and contracts are separated. M9 Phase 3 owns selected-runtime conversion and parity; early M10 owns document fixtures, Vision/OCR provenance, summaries, and workflow acceptance.
+- Every branch ends with focused commits, tests proportionate to its risk, a clean worktree, and an updated current cursor. Findings that do not change an invariant belong in status or evaluation reports, not new ADRs.
+- SQLite remains authority even when rebuildable pHash/vector indexes or client surfaces are added. Providers and clients never write it directly.
+- One substantial local model is resident by default. Work remains bounded by items, bytes, decoded pixels, declared peak memory, observed pressure, time, and complexity; completed items commit continuously in short atomic transactions.
 
 ## Completed — Headless release candidate
 
