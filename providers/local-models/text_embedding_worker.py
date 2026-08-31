@@ -90,6 +90,26 @@ class Embedder:
     def encode(self, requests: list[dict[str, Any]]) -> list[dict[str, Any]]:
         prepared = [self._prepared(request) for request in requests]
         texts = [value[0] for value in prepared]
+        # The capped token count alone cannot tell an exactly-512-token input
+        # from one that was cut to 512.  Capture the prepared-input length
+        # before truncation so the ledger records a truthful boundary signal.
+        original_tokenizer_limit = self.tokenizer.model_max_length
+        try:
+            # Input has already been bounded by max_characters.  Raising this
+            # tokenizer warning threshold just for the uncapped measurement
+            # avoids a misleading warning for an input we will safely cap.
+            self.tokenizer.model_max_length = max(
+                original_tokenizer_limit, self.args.max_characters + 2
+            )
+            uncapped = self.tokenizer(
+                texts,
+                padding=False,
+                truncation=False,
+                return_attention_mask=False,
+            )
+        finally:
+            self.tokenizer.model_max_length = original_tokenizer_limit
+        uncapped_token_counts = [len(ids) for ids in uncapped["input_ids"]]
         tokenized = self.tokenizer(
             texts,
             padding=True,
@@ -120,8 +140,8 @@ class Embedder:
         self._sync()
         elapsed = time.perf_counter() - started
         results = []
-        for request, (_, task), token_count, vector in zip(
-            requests, prepared, token_counts, vectors, strict=True
+        for request, (_, task), token_count, uncapped_token_count, vector in zip(
+            requests, prepared, token_counts, uncapped_token_counts, vectors, strict=True
         ):
             values = [float(value) for value in vector[: self.args.dimensions]]
             norm = math.sqrt(math.fsum(value * value for value in values))
@@ -153,7 +173,7 @@ class Embedder:
                         "throughput_items_per_second": len(requests) / elapsed if elapsed else None,
                         "input_token_count": int(token_count),
                         "max_tokens": self.args.max_tokens,
-                        "truncated": int(token_count) >= self.args.max_tokens,
+                        "truncated": int(uncapped_token_count) > self.args.max_tokens,
                         "pooling": self.args.pooling,
                         "query_prefix": self.args.query_prefix,
                         "document_prefix": self.args.document_prefix,
