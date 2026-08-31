@@ -11,7 +11,7 @@ from typing import Any
 
 from .db import Ledger
 from .contracts import validate_contract
-from .evidence import extract_text, put_artifact, reuse_content_evidence
+from .evidence import extract_text_verified, put_artifact, reuse_content_evidence
 from .knowledge import evidence_coverage
 from .media import process_media
 from .resources import ResourceAdmissionError, admit, normalize_resources
@@ -584,15 +584,18 @@ def execute_provider_request(
         result["measurements"] = measurements
         return validate_contract("provider-result", result)
     if provider["adapter"] == "builtin-text":
-        text, extractor = extract_text(
+        text, extractor, source_sha256 = extract_text_verified(
             Path(request["absolute_path"]),
             max_bytes=int(config.get("max_extracted_bytes", 2_000_000)),
             max_pdf_pages=int(config.get("max_pdf_pages", 100)),
         )
+        if source_sha256 != request.get("content_sha256"):
+            raise ValueError("text source bytes do not match the pinned catalog hash")
         result = {
             "schema_version": 1, "status": "completed", "confidence": 1.0,
             "model": "native", "version": "1",
             "payload": {"text": text, "character_count": len(text), "extractor": extractor},
+            "measurements": {"source_content_sha256": source_sha256},
         }
     elif provider["adapter"] == "builtin-media":
         result = process_media(

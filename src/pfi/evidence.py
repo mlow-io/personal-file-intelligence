@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import stat
 import subprocess
 import uuid
 import zipfile
@@ -30,6 +33,42 @@ def _read_plain(path: Path, max_bytes: int) -> str:
     if len(data) > max_bytes:
         raise ValueError(f"text input exceeds extraction ceiling {max_bytes} bytes")
     return data.decode("utf-8", errors="replace")
+
+
+def _read_regular_bytes_with_hash(
+    path: Path, *, max_bytes: int | None = None, collect: bool = True,
+) -> tuple[bytes, str]:
+    flags = os.O_RDONLY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    descriptor = os.open(path, flags)
+    try:
+        before = os.fstat(descriptor)
+        if not stat.S_ISREG(before.st_mode):
+            raise ValueError("text input is not a regular file")
+        digest = hashlib.sha256()
+        chunks = []
+        total = 0
+        while chunk := os.read(descriptor, 1024 * 1024):
+            total += len(chunk)
+            if max_bytes is not None and total > max_bytes:
+                raise ValueError(f"text input exceeds extraction ceiling {max_bytes} bytes")
+            if collect:
+                chunks.append(chunk)
+            digest.update(chunk)
+        after = os.fstat(descriptor)
+        identity_before = (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
+        identity_after = (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)
+        if identity_before != identity_after:
+            raise ValueError("text input changed during extraction")
+        path_after = path.stat(follow_symlinks=False)
+        if not stat.S_ISREG(path_after.st_mode) or (
+            path_after.st_dev, path_after.st_ino, path_after.st_size, path_after.st_mtime_ns
+        ) != identity_after:
+            raise ValueError("text input changed during extraction")
+        return b"".join(chunks), digest.hexdigest()
+    finally:
+        os.close(descriptor)
 
 
 def _read_pdf(path: Path, timeout: int, max_bytes: int, max_pages: int) -> str:
@@ -88,6 +127,31 @@ def extract_text(
     if extension == ".docx":
         return _read_docx(path, max_bytes), "builtin-docx"
     raise ValueError(f"no text extractor for {extension or 'extensionless file'}")
+
+
+def extract_text_verified(
+    path: Path, *, max_bytes: int = 2_000_000, timeout: int = 45,
+    max_pdf_pages: int = 100,
+) -> tuple[str, str, str]:
+    """Extract text and bind it to the source bytes actually read.
+
+    Plain-text formats are decoded from the same no-follow descriptor used to
+    calculate SHA-256. Container/PDF formats are bracketed by stable source
+    hashes so a changed source is refused rather than committed under an old
+    catalog identity.
+    """
+    extension = path.suffix.lower()
+    if extension in PLAIN_TEXT_EXTENSIONS:
+        data, source_sha256 = _read_regular_bytes_with_hash(path, max_bytes=max_bytes)
+        return data.decode("utf-8", errors="replace"), "builtin-text", source_sha256
+    _, before_sha256 = _read_regular_bytes_with_hash(path, collect=False)
+    text, extractor = extract_text(
+        path, max_bytes=max_bytes, timeout=timeout, max_pdf_pages=max_pdf_pages,
+    )
+    _, after_sha256 = _read_regular_bytes_with_hash(path, collect=False)
+    if before_sha256 != after_sha256:
+        raise ValueError("text input changed during extraction")
+    return text, extractor, after_sha256
 
 
 def put_artifact(

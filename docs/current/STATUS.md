@@ -43,7 +43,7 @@ No private corpus has yet been opened, hashed, indexed, or added to a ledger on 
 - Offline persistent BGE Small and EmbeddingGemma text providers with immutable preprocessing/output contracts
 - Root-relative hash-pinned retrieval-manifest import and release-specific canonical vector evaluation
 - Gate-0 importer limits, immutable candidate selections, exact candidate-hash/provider-release vector ranking, and interruption-safe worker cleanup
-- A redaction-safe private qualification runner enforcing 12 candidates, eight queries, 50 MiB candidate bytes, sequential local models, fresh-process reuse, and private report/state paths
+- A redaction-safe private qualification runner enforcing 12 candidates, eight query-family-covered queries, 50 MiB candidate bytes, exact-content dedupe, source-SHA binding, sequential local models, fresh-process reuse, and owner-only private report/state paths
 
 ## Milestone validation
 
@@ -64,7 +64,7 @@ No private corpus has yet been opened, hashed, indexed, or added to a ledger on 
 | RC4 agent runtime | A supervised framed-JSONL stub proves one load across several items, heartbeats, bounded frames/batches, timeout/restart, and unload. `runspec-run` composes multi-root baseline/workflow work; `summary` returns cursor/byte-bounded job, selection, evidence, and duplicate views. |
 | RC5 acceptance | 62 automated tests and `scripts/rc_demo.py` prove stress/incremental behavior plus baseline → enrichment → search → selection → reviewed capability → move → undo on disposable data. Both Swift providers build, 18 contract fixtures and four skills validate, and fresh/legacy-copy schema-v14 diagnostics are clean. |
 | M9 Phase 1 | BGE Small and EmbeddingGemma completed fully offline through ordinary jobs and canonical vectors on a fresh schema-v15 ledger. Both scored 1.0 Recall@1/MRR on the deliberately simple fixture; BGE used 12,288 vector bytes and about 497 MiB peak worker RSS versus 24,576 bytes and about 900 MiB for Gemma. Durable resume, malformed-input refusal, zero-item unchanged reuse, bounded summaries, and clean diagnostics passed; 64 tests pass. |
-| M9 Phase 2 preflight | Candidate snapshots now cover every file, evaluation refuses missing/moved/changed input, ranking requires current content plus the exact pinned provider release/configuration, and manifest limits create an immutable enrichment selection. Persistent workers close on all exits, resident-worker admission avoids double-charging model memory, a real disposable two-document rehearsal completed both models plus fresh-process reuse, and 83 tests pass. No private corpus was processed. |
+| M9 Phase 2 preflight | Candidate snapshots cover every file, actual built-in extraction bytes must match the pinned source SHA, evaluation refuses missing/moved/changed input, ranking requires the exact pinned provider release/configuration, and manifest limits create an immutable enrichment selection. Private SQLite/report state is owner-only; exact duplicates and non-text candidates refuse before indexing; persistent workers close on all exits; resident-worker admission avoids double-charging model memory; a disposable two-document rehearsal completed both models plus fresh-process reuse; and 90 tests pass. No private corpus was processed before owner approval. |
 
 ## Completed M9 Phase 1
 

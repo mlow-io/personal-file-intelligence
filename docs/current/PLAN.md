@@ -31,8 +31,11 @@ This is the repository's only active implementation checklist. Phase 1 is preser
 - [x] Close job and evaluation persistent workers on success, pause, exception, or interruption
 - [x] Add bounded manifest limits and refuse non-finite relevance grades before creating work
 - [x] Add regression tests for stale vectors, same-model/different-provider releases, changed relevant/non-relevant candidates, and worker cleanup
+- [x] Force private state/SQLite/report artifacts to owner-only permissions and keep manifests outside both Git and the corpus
+- [x] Reject exact duplicate/non-text candidates and bind built-in extraction to the source SHA-256 actually read
+- [x] Persist redacted baseline handles, frozen snapshot hashes, per-family outcomes, vector/resource measurements, and actionable bounded-summary handles
 
-Acceptance: no private metric can be produced from stale input, a historical vector, or a different preprocessing release; all focused and full tests pass.
+Acceptance: no private metric can be produced from stale input, a historical vector, a different preprocessing release, or source bytes that differ from the catalog hash; private state is owner-only and all focused and full tests pass.
 
 ## P2 — Owner corpus and judgment freeze
 

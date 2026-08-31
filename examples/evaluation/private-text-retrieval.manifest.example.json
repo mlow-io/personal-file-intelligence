@@ -7,15 +7,70 @@
   "actor": "owner",
   "reason": "owner-reviewed private retrieval judgments",
   "candidate_paths": [
-    "REPLACE/relative-document-a.pdf",
+    "REPLACE/relative-document-a.txt",
     "REPLACE/relative-document-b.txt"
   ],
   "queries": [
     {
-      "text": "REPLACE with a private query outside Git",
+      "text": "REPLACE known-item query outside Git",
+      "family": "known-item",
       "relevant_paths": {
-        "REPLACE/relative-document-a.pdf": 2
+        "REPLACE/relative-document-a.txt": 3
+      }
+    },
+    {
+      "text": "REPLACE paraphrase query outside Git",
+      "family": "paraphrase",
+      "relevant_paths": {
+        "REPLACE/relative-document-a.txt": 3
+      }
+    },
+    {
+      "text": "REPLACE topical query outside Git",
+      "family": "topical",
+      "relevant_paths": {
+        "REPLACE/relative-document-b.txt": 3
+      }
+    },
+    {
+      "text": "REPLACE context or date query outside Git",
+      "family": "context-date",
+      "relevant_paths": {
+        "REPLACE/relative-document-b.txt": 3
+      }
+    },
+    {
+      "text": "REPLACE distractor-sensitive query outside Git",
+      "family": "distractor",
+      "relevant_paths": {
+        "REPLACE/relative-document-a.txt": 3
+      }
+    },
+    {
+      "text": "REPLACE second known-item query outside Git",
+      "family": "known-item",
+      "relevant_paths": {
+        "REPLACE/relative-document-b.txt": 3
+      }
+    },
+    {
+      "text": "REPLACE second paraphrase query outside Git",
+      "family": "paraphrase",
+      "relevant_paths": {
+        "REPLACE/relative-document-a.txt": 2,
+        "REPLACE/relative-document-b.txt": 3
+      }
+    },
+    {
+      "text": "REPLACE second topical query outside Git",
+      "family": "topical",
+      "relevant_paths": {
+        "REPLACE/relative-document-a.txt": 3
       }
     }
-  ]
+  ],
+  "gate0_attestation": {
+    "queries_frozen_before_model_results": true,
+    "text_rich_non_ocr_candidates": true
+  }
 }

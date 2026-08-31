@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -64,6 +65,40 @@ def test_builtin_provider_job_is_resumable_and_completes(tmp_path: Path) -> None
             ledger, workflow="text-only", selection_id=selection_id
         )["ready"] is True
         assert run_job(ledger, job["job_id"], worker_id="pytest")["processed"] == 0
+
+
+def test_builtin_text_refuses_same_metadata_content_change(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    source = root / "note.txt"
+    source.write_text("alpha", encoding="utf-8")
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        _, selection_id = _fixture(ledger, root)
+        register_workflow(
+            ledger,
+            {"schema_version": 1, "name": "text-hash-bound", "version": "1", "requirements": [{"kind": "text.extract"}]},
+        )
+        register_provider(
+            ledger,
+            {"schema_version": 1, "provider_id": "native", "adapter": "builtin-text", "capabilities": [{"kind": "text.extract"}], "config": {}},
+        )
+        register_policy(
+            ledger,
+            {"name": "once", "version": "1", "tiers": [{"provider": "native", "kinds": ["text.extract"], "max_attempts": 1}]},
+        )
+        job = create_evidence_job(
+            ledger, workflow="text-hash-bound", policy="once", selection_id=selection_id
+        )
+        original = source.stat()
+        source.write_text("omega", encoding="utf-8")
+        os.utime(source, ns=(original.st_atime_ns, original.st_mtime_ns))
+
+        result = run_job(ledger, job["job_id"], worker_id="pytest")
+
+        assert result["state"] == "failed"
+        assert ledger.connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 0
+        error = ledger.connection.execute("SELECT error FROM job_attempts").fetchone()["error"]
+        assert "pinned catalog hash" in error
 
 
 def test_job_cancellation_preserves_completed_items_and_evidence(tmp_path: Path) -> None:
