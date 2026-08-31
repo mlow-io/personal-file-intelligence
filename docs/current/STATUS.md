@@ -6,7 +6,7 @@
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** M9 Phase 2 Gate 0 — private corpus frozen and prepared; sequential offline model qualification is next
+**Current cursor:** M9 Phase 2 complete — BGE selected; open the M9 Phase 3 Core ML parity branch
 
 ## Authority map
 
@@ -26,7 +26,7 @@ The former phase declaration and separate M8 checklist were merged into this aut
 
 PFI remains headless and directly operated by Codex or Claude through repository skills and `bin/pfi`. SQLite is canonical state. Providers produce evidence; they do not mutate files or own the ledger. Organization still requires immutable selection, exact proposal, live preflight, expiring capability, journaled execution, and unchanged-state undo.
 
-The owner approved the exact bounded Gate-0 root on August 31, 2026 and approved execution of the gated M9–M12 program recorded in [`../ROADMAP.md`](../ROADMAP.md). A mode-restricted private manifest, ledger, and prepare report now hold 12 distinct text-rich candidates, eight pre-results queries covering every required family, graded relevance, the immutable candidate snapshot, and a clean completed baseline. No private paths, query text, judgments, hashes, or ledger content entered Git. Approval of the program does not waive later resource, download, cloud, or mutation gates. Core ML conversion, visual intelligence, MCP, SwiftUI, managed-vault storage, whole-Mac unattended indexing, additional model downloads, and paid cloud calls remain deferred until their roadmap gates open.
+The owner-approved private Gate-0 comparison completed fully offline in owner-only state. Both pinned releases achieved complete vector coverage, zero failed evaluation items, and fresh-process zero-item reuse without swap. The aggregate rank review produced seven ties and one BGE win. BGE also won throughput, memory, and vector storage, so corpus expansion is held and BGE is selected for M9 Phase 3. No private paths, query text, item-level judgments, hashes, embeddings, or ledger content entered Git. The aggregate decision is [`../evaluations/M9_TEXT_EMBEDDING_PHASE2_GATE0_2026-08-31.md`](../evaluations/M9_TEXT_EMBEDDING_PHASE2_GATE0_2026-08-31.md).
 
 ## Working foundation
 
@@ -66,6 +66,7 @@ The owner approved the exact bounded Gate-0 root on August 31, 2026 and approved
 | M9 Phase 1 | BGE Small and EmbeddingGemma completed fully offline through ordinary jobs and canonical vectors on a fresh schema-v15 ledger. Both scored 1.0 Recall@1/MRR on the deliberately simple fixture; BGE used 12,288 vector bytes and about 497 MiB peak worker RSS versus 24,576 bytes and about 900 MiB for Gemma. Durable resume, malformed-input refusal, zero-item unchanged reuse, bounded summaries, and clean diagnostics passed; 64 tests pass. |
 | M9 Phase 2 preflight | Candidate snapshots cover every file, actual built-in extraction bytes must match the pinned source SHA, evaluation refuses missing/moved/changed input, ranking requires the exact pinned provider release/configuration, and manifest limits create an immutable enrichment selection. Private SQLite/report state is owner-only; exact duplicates and non-text candidates refuse before indexing; persistent workers close on all exits; resident-worker admission avoids double-charging model memory; a disposable two-document rehearsal completed both models plus fresh-process reuse; and 90 tests pass. No private corpus was processed before owner approval. |
 | M9 Phase 2 Gate-0 prepare | The approved private root was frozen outside Git as 12 unique text-rich candidates and eight query-family-covered judgments. The resumable baseline completed, the immutable selection and candidate snapshot were imported, bounded summary handles and diagnostics were recorded privately, owner-only modes were verified, and no model ran. One bounded resume now handles an otherwise clean iCloud baseline whose first hash pass reports only transient stale reads. The full suite reaches 91 tests. |
+| M9 Phase 2 decision | Both offline releases completed sequentially with 12/12 vector coverage, eight evaluated queries, zero failures/uploads, no swap, and fresh-process zero-item reuse. BGE achieved nDCG@3 0.9880 versus Gemma 0.9437, exact grade-3 top-one results on 8/8 queries versus 7/8, about 9.7× document throughput, lower peak memory, and half the vector storage. BGE is selected; larger whole-document testing is held because every long input was truncated and M10 chunk/page retrieval is the correct next quality intervention. |
 
 ## Completed M9 Phase 1
 
@@ -84,8 +85,7 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Model and external validation deliberately remaining
 
-- Qualify BGE Small and EmbeddingGemma on a small explicitly selected private corpus through the path-free import flow; do not commit its paths, text, embeddings, or judgments.
-- Convert only the later private-corpus winner to Core ML and compare it against the pinned reference output.
+- Convert only the selected BGE release to Core ML and compare it against the pinned reference output.
 - Calibrate sensitive-media thresholds on an owner-labeled private corpus; Apple system analysis is disabled by current host policy.
 - Invoke Gemini challengers only with explicit credentials, privacy policy, and cost approval.
 - Convert measured winners to Core ML only when conversion improves the actual deployment path.
@@ -93,4 +93,4 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Run the two pinned cached providers sequentially in a new owner-only private ledger: BGE Small under `interactive`, then EmbeddingGemma under `balanced`. Stop on resource pressure or candidate drift; otherwise verify release-specific vector coverage, metrics, per-family top-five review packets, and fresh-process zero-item reuse. Do not expand the corpus or convert to Core ML until the owner review and redacted `expand`, `hold`, or `stop` decision are recorded.
+Close the Phase-2 branch after the full release gate. Then open `m9-coreml-runtime-qualification` from the clean decision point, replace this completed checklist with the Phase-3 parity plan, and convert only the pinned BGE release. In parallel, M10 may prepare document fixtures, extraction/OCR provenance, summaries, and acceptance tests in a separate worktree without changing the selected embedding contract.

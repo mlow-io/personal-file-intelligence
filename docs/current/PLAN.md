@@ -1,8 +1,8 @@
 # Active M9 Phase 2 Plan
 
-**Status:** Active
+**Status:** Complete
 
-**Updated:** August 29, 2026
+**Updated:** August 31, 2026
 
 **Branch:** `m9-private-corpus-qualification`
 
@@ -52,22 +52,22 @@ Acceptance: candidate membership, hashes, query count, grades, and byte total ar
 ## P3 — Conservative comparison and reuse proof
 
 - [x] Reconcile/index the exact root and record run/stage handles, counts, bytes, partial/refusal state, and diagnostics
-- [ ] Enrich only the manifest candidates with BGE, then EmbeddingGemma, one worker at a time
-- [ ] Verify complete release-specific vector coverage before query evaluation
-- [ ] Measure Recall@1/3/5, MRR, nDCG@3/5, per-family outcomes, query latency, inference throughput, peak RSS, truncation, vector storage, failures, and privacy
-- [ ] Review each candidate's top five results without allowing one aggregate score to auto-select a winner
-- [ ] Start a fresh CLI process and prove zero new document embedding work on unchanged input
-- [ ] Record bounded summary bytes/rows and targeted drill-down needed for the agent to understand the corpus
+- [x] Enrich only the manifest candidates with BGE, then EmbeddingGemma, one worker at a time
+- [x] Verify complete release-specific vector coverage before query evaluation
+- [x] Measure Recall@1/3/5, MRR, nDCG@3/5, per-family outcomes, query latency, inference throughput, peak RSS, truncation, vector storage, failures, and privacy
+- [x] Review each candidate's top five results without allowing one aggregate score to auto-select a winner
+- [x] Start a fresh CLI process and prove zero new document embedding work on unchanged input
+- [x] Record bounded summary bytes/rows and targeted drill-down needed for the agent to understand the corpus
 
 Decision rule: retain BGE unless Gemma improves nDCG@3 by at least `0.05` and wins a material share of owner top-five reviews without violating resource gates. Record “insufficient evidence” when the corpus is too small or outcomes are mixed.
 
 ## P4 — Gate decision and closure
 
-- [ ] Produce a redacted versioned decision record containing no private paths, queries, judgments, or embeddings
-- [ ] Decide `expand`, `hold`, or `stop`; expansion may proceed only to 30–50 documents, 12–15 queries, and 150 MiB
-- [ ] Update STATUS, ROADMAP, DECISIONS only if an invariant changes, and CHANGELOG
-- [ ] Pass the full test suite, source compilation, contract fixtures, four skill validations, both Swift builds, fresh-ledger doctor, and `git diff --check`
-- [ ] Finish with focused commits and a clean branch
+- [x] Produce a redacted versioned decision record containing no private paths, query text, item-level judgments, hashes, embeddings, or ledger content
+- [x] Decide `expand`, `hold`, or `stop`; expansion may proceed only to 30–50 documents, 12–15 queries, and 150 MiB
+- [x] Update STATUS, ROADMAP, DECISIONS only if an invariant changes, and CHANGELOG
+- [x] Pass the full test suite, source compilation, contract fixtures, four skill validations, both Swift builds, fresh-ledger doctor, and `git diff --check`
+- [x] Finish with focused commits and a clean branch
 
 ## Explicit deferrals
 

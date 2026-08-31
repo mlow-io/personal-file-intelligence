@@ -41,7 +41,7 @@ Schema v14 provides resumable selected-root indexing, incremental identity, dete
 
 Gate passed: both cached models completed through the canonical ledger, the reproducible offline report records resource/evidence measurements and reuse, all validation gates passed, and no private corpus entered Git. BGE Small is the provisional low-memory reference; EmbeddingGemma remains the quality challenger.
 
-### Phase 2: private-corpus qualification — active
+### Phase 2: private-corpus qualification — complete
 
 - Import an explicitly designated bounded corpus through the path-free manifest workflow.
 - Add owner-reviewed queries and graded relevance without committing content, paths, embeddings, or judgments.
@@ -51,7 +51,9 @@ Gate: the reference model is useful on owner data, remains responsive, and shows
 
 This phase starts with a small explicitly selected root and hard item/byte limits. It must measure incremental reconciliation, missing/stale evidence only, bounded agent summaries, and host responsiveness before corpus size increases.
 
-### Phase 3: native deployment comparison
+Gate passed on the bounded private corpus: both offline releases achieved complete coverage and unchanged-input reuse with no swap or failures. BGE Small won the predeclared decision rule on quality, throughput, memory, and storage. Expansion is held because both whole-document lanes truncated every long input; M10 chunk/page retrieval is the higher-value next quality test. The aggregate-only record is [`evaluations/M9_TEXT_EMBEDDING_PHASE2_GATE0_2026-08-31.md`](evaluations/M9_TEXT_EMBEDDING_PHASE2_GATE0_2026-08-31.md).
+
+### Phase 3: native deployment comparison — active
 
 - Export only the qualified reference to Core ML.
 - Compare reference vectors, tokenizer behavior, truncation, pooling, normalization, latency, throughput, memory, and compute-unit behavior against the established lane.

@@ -12,6 +12,8 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Added a versioned comparison report covering Recall@k, MRR, nDCG, latency, throughput, peak worker memory, vector storage, determinism, malformed-input refusal, durable resume, unchanged-work reuse, failures, privacy, and diagnostics.
 - Added a bounded private Gate-0 runner with exact-root input, private state/report enforcement, manifest-derived enrichment selection, sequential offline providers, fresh-process reuse verification, and redacted terminal output.
 - Added complete candidate hash snapshots, manifest/query/byte ceilings, exact provider-release/current-content vector filtering, terminal evaluation interruption handling, and persistent-worker cleanup tests.
+- Added owner-only private state/report enforcement, source-SHA-bound text extraction, exact-content/non-text candidate refusal, query-family review metrics, actionable bounded-summary handles, and one bounded resume for iCloud-only stale content reads.
+- Added the aggregate-only M9 Phase-2 private qualification record without committing private paths, query text, item-level judgments, hashes, embeddings, or ledger state.
 
 ### Changed
 
@@ -19,6 +21,7 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Made durable ledger evidence and bounded summary-first inspection explicit as the persistent operational memory and token-conservation boundary.
 - Deferred Core ML conversion until a bounded private-corpus comparison selects a real-world winner.
 - Corrected resident persistent-worker admission so cold requests retain the full model/item/reserve budget while warm requests charge only incremental item memory plus the same safety reserve.
+- Selected BGE Small as the private-corpus reference after it beat EmbeddingGemma on nDCG@3, rank-one review, throughput, memory, and vector storage; held larger whole-document expansion because every long input was truncated and M10 chunk/page retrieval is the appropriate next quality test.
 
 ## 0.3.0-rc1 - 2026-08-29 - M8 Headless Pipeline Lab
 
