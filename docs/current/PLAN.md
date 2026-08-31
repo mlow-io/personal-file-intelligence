@@ -39,19 +39,19 @@ Acceptance: no private metric can be produced from stale input, a historical vec
 
 ## P2 — Owner corpus and judgment freeze
 
-- [ ] Record the exact approved root without committing it
-- [ ] Select no more than 12 locally materialized candidate documents totaling at most 50 MiB
-- [ ] Remove exact duplicate content and exclude formats whose useful text requires OCR
-- [ ] Author eight retrieval questions before seeing either model's results
-- [ ] Give each query one to three relevant candidates with grades `3 = exact`, `2 = strong`, `1 = partial`
-- [ ] Cover known-item, paraphrase, topical, context/date wording, and similar-but-wrong distractor cases
-- [ ] Import the root-relative manifest and verify its immutable candidate snapshot
+- [x] Record the exact approved root without committing it
+- [x] Select no more than 12 locally materialized candidate documents totaling at most 50 MiB
+- [x] Remove exact duplicate content and exclude formats whose useful text requires OCR
+- [x] Author eight retrieval questions before seeing either model's results
+- [x] Give each query one to three relevant candidates with grades `3 = exact`, `2 = strong`, `1 = partial`
+- [x] Cover known-item, paraphrase, topical, context/date wording, and similar-but-wrong distractor cases
+- [x] Import the root-relative manifest and verify its immutable candidate snapshot
 
 Acceptance: candidate membership, hashes, query count, grades, and byte total are frozen before either model is evaluated; nothing private is staged by Git.
 
 ## P3 — Conservative comparison and reuse proof
 
-- [ ] Reconcile/index the exact root and record run/stage handles, counts, bytes, partial/refusal state, and diagnostics
+- [x] Reconcile/index the exact root and record run/stage handles, counts, bytes, partial/refusal state, and diagnostics
 - [ ] Enrich only the manifest candidates with BGE, then EmbeddingGemma, one worker at a time
 - [ ] Verify complete release-specific vector coverage before query evaluation
 - [ ] Measure Recall@1/3/5, MRR, nDCG@3/5, per-family outcomes, query latency, inference throughput, peak RSS, truncation, vector storage, failures, and privacy

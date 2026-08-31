@@ -192,3 +192,28 @@ def test_private_review_aggregates_outcomes_by_query_family() -> None:
     assert outcomes["known-item"]["query_count"] == 2
     assert outcomes["known-item"]["reciprocal_rank"] == 0.75
     assert outcomes["topical"]["recall_at_1"] == 1.0
+
+
+def test_transient_stale_baseline_resumes_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    module = _load_runner_module()
+    partial = {
+        "run": {"run_id": "run-1", "state": "partial"},
+        "steps": [
+            {
+                "name": "hash",
+                "state": "partial",
+                "result": {"error_count": 2, "stale_input_count": 2},
+            }
+        ],
+    }
+    complete = {"run": {"run_id": "run-1", "state": "complete"}, "steps": []}
+    calls = []
+
+    def resume(_ledger, *, resume_run_id):
+        calls.append(resume_run_id)
+        return complete
+
+    monkeypatch.setattr(module, "baseline_index", resume)
+
+    assert module._resume_transient_baseline(object(), partial) == complete
+    assert calls == ["run-1"]

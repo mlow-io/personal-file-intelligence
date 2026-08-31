@@ -380,6 +380,24 @@ def _private_baseline_record(baseline: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _resume_transient_baseline(ledger: Ledger, baseline: dict[str, Any]) -> dict[str, Any]:
+    """Resume once when the only incomplete baseline condition is stale content reads."""
+    if baseline.get("run", {}).get("state") == "complete":
+        return baseline
+    hash_step = next(
+        (step for step in baseline.get("steps", []) if step.get("name") == "hash"), None
+    )
+    result = hash_step.get("result", {}) if isinstance(hash_step, dict) else {}
+    if (
+        baseline.get("run", {}).get("state") == "partial"
+        and isinstance(result, dict)
+        and int(result.get("stale_input_count", 0)) > 0
+        and int(result.get("error_count", 0)) == int(result.get("stale_input_count", 0))
+    ):
+        return baseline_index(ledger, resume_run_id=baseline["run"]["run_id"])
+    return baseline
+
+
 def _bootstrap(ledger: Ledger) -> None:
     for path in sorted((REPOSITORY / "config/workflows").glob("*.json")):
         register_workflow(ledger, path)
@@ -738,6 +756,7 @@ def _run(args: argparse.Namespace) -> None:
             baseline = baseline_index(
                 ledger, root, hydration_policy="local_only", resource_profile="interactive",
             )
+            baseline = _resume_transient_baseline(ledger, baseline)
             if baseline.get("run", {}).get("state") != "complete":
                 raise GateError("the bounded local baseline did not complete")
             _assert_candidate_snapshot(root, manifest["_gate0_candidate_snapshot"])
