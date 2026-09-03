@@ -6,7 +6,7 @@
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** M9 Phase 3 active — freeze public parity fixtures and prove conversion feasibility
+**Current cursor:** M9 Phase 3 conversion feasible — implement the bounded native Swift provider
 
 ## Authority map
 
@@ -31,6 +31,8 @@ The owner-approved private Gate-0 comparison completed fully offline in owner-on
 Phase 3 is now open on `m9-coreml-runtime-qualification`. Core ML is a challenger runtime, not a predetermined deployment choice. The gate freezes public tokenizer/vector/ranking parity fixtures, proves conversion feasibility before native implementation, places any Swift provider behind the existing bounded persistent-worker contract, and compares compute policies sequentially under the same memory, swap, responsiveness, privacy, and reuse constraints as Python/MPS.
 
 Read-only toolchain reconnaissance found that the cached BGE snapshot is complete and its weight hash matches the lock, but neither global Python installation is a trustworthy conversion environment: the Python 3.13 Core ML bindings are incomplete and the Python 3.10 beta environment has dependency conflicts. Phase 3 therefore begins by locking all tokenizer assets and the reference runner, fixing truncation truth, and creating a dedicated pinned conversion environment. No Swift provider is justified until that bounded feasibility gate passes.
+
+That feasibility gate now passes. Commit `79d7b61` records the isolated Python 3.10/Core ML toolchain, exact 30-wheel artifact manifest, offline dynamic-shape float32 conversion recipe, frozen provider-runtime vectors, saved-model spec checks, and fail-closed cleanup. The external 132,986,889-byte package with digest `657c80e72e8280fee0aed1e98364d94d3fddbc9a6890d8a14967b8c3459b00e8` passed nine public vector comparisons and 27 non-tie rank checks under requested `.cpuOnly`: worst maximum absolute error `2.31e-7`, worst RMSE `6.71e-8`, and minimum cosine `0.9999999999991`. These numbers prove conversion parity, not native-tokenizer parity, runtime superiority, or actual hardware placement.
 
 ## Working foundation
 
@@ -71,6 +73,7 @@ Read-only toolchain reconnaissance found that the cached BGE snapshot is complet
 | M9 Phase 2 preflight | Candidate snapshots cover every file, actual built-in extraction bytes must match the pinned source SHA, evaluation refuses missing/moved/changed input, ranking requires the exact pinned provider release/configuration, and manifest limits create an immutable enrichment selection. Private SQLite/report state is owner-only; exact duplicates and non-text candidates refuse before indexing; persistent workers close on all exits; resident-worker admission avoids double-charging model memory; a disposable two-document rehearsal completed both models plus fresh-process reuse; and 90 tests pass. No private corpus was processed before owner approval. |
 | M9 Phase 2 Gate-0 prepare | The approved private root was frozen outside Git as 12 unique text-rich candidates and eight query-family-covered judgments. The resumable baseline completed, the immutable selection and candidate snapshot were imported, bounded summary handles and diagnostics were recorded privately, owner-only modes were verified, and no model ran. One bounded resume now handles an otherwise clean iCloud baseline whose first hash pass reports only transient stale reads. The full suite reaches 91 tests. |
 | M9 Phase 2 decision | Both offline releases completed sequentially with 12/12 vector coverage, eight evaluated queries, zero failures/uploads, no swap, and fresh-process zero-item reuse. BGE achieved nDCG@3 0.9880 versus Gemma 0.9437, exact grade-3 top-one results on 8/8 queries versus 7/8, about 9.7× document throughput, lower peak memory, and half the vector storage. BGE is selected; larger whole-document testing is held because every long input was truncated and M10 chunk/page retrieval is the correct next quality intervention. |
+| M9 Phase 3 conversion feasibility | The cached BGE release converted fully offline to a dynamic 1–512-token float32 ML Program outside Git. Frozen tokenizer tensors and provider-runtime vectors, saved-model input/output spec, nine vector cases, 27 rank checks, exact toolchain packages, and wheel artifacts all passed fail-closed validation. Core ML remains only a challenger until the Swift provider and resource matrix pass. |
 
 ## Completed M9 Phase 1
 
@@ -97,4 +100,4 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Freeze the Phase-3 public parity fixture and local toolchain record, then attempt a bounded conversion of only the pinned BGE release. Do not build the Swift worker until the converted graph reproduces the reference provider within the predeclared tolerance. Early M10 work may use a separate worktree after fixture/contract ownership is frozen and must not change the selected embedding contract.
+Implement one focused Swift/Core ML persistent worker using the frozen tokenizer and provider contracts. Prove exact Swift token tensors and output parity before registering a distinct native provider release, then run the sequential compute-policy/resource matrix. Early M10 work may use a separate worktree but must not change the selected embedding contract.

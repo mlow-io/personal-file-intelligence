@@ -26,25 +26,25 @@ This is the repository's only active implementation checklist. Phase 2 is preser
 
 ## P1 — Freeze the parity gate
 
-- [ ] Record the local Python, PyTorch, Transformers, tokenizers, coremltools, Swift, Xcode, SDK, macOS, and hardware versions used by the experiment
-- [ ] Hash and lock `config.json`, `tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json`, `vocab.txt`, the Python reference runner, and the existing weight artifact
-- [ ] Correct reference truncation reporting so it distinguishes an input that exactly fills 512 tokens from input that actually lost tokens
-- [ ] Add a repository-safe fixture covering document and query prefixes, Unicode, punctuation, trimming, the character ceiling, empty/whitespace refusal, special tokens, and 2/64/256/511/512/513-token behavior
-- [ ] Generate exact reference input IDs, attention masks, token-type IDs, truncation metadata, vectors or stable vector digests, norms, and ranked similarity expectations from the pinned Python provider
-- [ ] Predeclare per-vector maximum absolute error, RMSE, cosine, norm, and rank-margin thresholds after a float32 conversion probe but before evaluating the Core ML fixture
-- [ ] Refuse fixture generation when the model revision, any locked asset hash, runtime lock, or preprocessing contract differs
+- [x] Record the local Python, PyTorch, Transformers, tokenizers, coremltools, Swift, Xcode, SDK, macOS, and hardware versions used by the experiment
+- [x] Hash and lock `config.json`, `tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json`, `vocab.txt`, the Python reference runner, and the existing weight artifact
+- [x] Correct reference truncation reporting so it distinguishes an input that exactly fills 512 tokens from input that actually lost tokens
+- [x] Add a repository-safe fixture covering document and query prefixes, Unicode, punctuation, trimming, the character ceiling, empty/whitespace refusal, special tokens, and 2/64/256/511/512/513-token behavior
+- [x] Generate exact reference input IDs, attention masks, token-type IDs, truncation metadata, vectors or stable vector digests, norms, and ranked similarity expectations from the pinned Python provider
+- [x] Predeclare per-vector maximum absolute error, RMSE, cosine, norm, and rank-margin thresholds after a float32 conversion probe but before evaluating the Core ML fixture
+- [x] Refuse fixture generation when the model revision, any locked asset hash, runtime lock, or preprocessing contract differs
 
 Acceptance: the reference fixture makes input preparation and output semantics independently reproducible without private content or network access. Exact tokenizer arrays must match. Output tolerance is fail-closed and includes finite 384-dimensional float32 output with norm within `1e-4` of 1.0, cosine similarity at least `0.999`, recorded maximum absolute error and RMSE ceilings, and no inversion among fixture pairs whose reference score margin exceeds the frozen epsilon.
 
 ## P2 — Prove conversion feasibility
 
-- [ ] Record a deterministic conversion recipe, exact source hashes, package versions, input/output names, shapes, dtypes, deployment target, precision, and conversion command
-- [ ] Create a dedicated pinned conversion environment rather than using either inconsistent global Core ML installation; record the lock and do not change the ordinary Python/MPS runtime
-- [ ] Prove the converted graph exposes the last hidden state required for external CLS pooling and normalization, or explicitly pin an equivalent in-graph implementation
-- [ ] Test bounded dynamic sequence shapes; if conversion requires static 512-token inputs, compare against an equivalent fixed-512 Python baseline and record that divergence
-- [ ] Keep generated `.mlpackage`, `.mlmodel`, and `.mlmodelc` assets outside Git; commit only recipe, hashes, metadata, and validation evidence
-- [ ] Compare a direct Python invocation of the converted model against the frozen reference before implementing the Swift worker
-- [ ] Stop and retain Python/MPS if conversion is unsupported, materially changes tokenization/output semantics, or requires an unbounded custom native stack
+- [x] Record a deterministic conversion recipe, exact source hashes, package versions, input/output names, shapes, dtypes, deployment target, precision, and conversion command
+- [x] Create a dedicated pinned conversion environment rather than using either inconsistent global Core ML installation; record the lock and do not change the ordinary Python/MPS runtime
+- [x] Prove the converted graph exposes the last hidden state required for external CLS pooling and normalization, or explicitly pin an equivalent in-graph implementation
+- [x] Test bounded dynamic sequence shapes; if conversion requires static 512-token inputs, compare against an equivalent fixed-512 Python baseline and record that divergence
+- [x] Keep generated `.mlpackage`, `.mlmodel`, and `.mlmodelc` assets outside Git; commit only recipe, hashes, metadata, and validation evidence
+- [x] Compare a direct Python invocation of the converted model against the frozen reference before implementing the Swift worker
+- [x] Stop and retain Python/MPS if conversion is unsupported, materially changes tokenization/output semantics, or requires an unbounded custom native stack
 
 Acceptance: one locally generated, hash-identified Core ML artifact can reproduce the frozen fixture within the predeclared tolerance using bounded inputs. Conversion feasibility alone does not select Core ML.
 
