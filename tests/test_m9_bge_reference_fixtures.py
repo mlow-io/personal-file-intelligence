@@ -27,6 +27,11 @@ def test_public_bge_reference_fixture_locks_assets_and_boundaries() -> None:
     assert cases["boundary-2-empty-refusal"]["refused"] is True
     assert cases["boundary-512"]["truncated"] is False
     assert cases["boundary-513"]["truncated"] is True
+    assert cases["whitespace-space-refusal"]["refused"] is True
+    assert cases["whitespace-newline-refusal"]["refused"] is True
+    assert cases["character-ceiling"]["character_truncated"] is True
+    assert cases["character-ceiling"]["prepared_character_count"] == 100_000
+    assert cases["trimmed-document"]["character_truncated"] is False
     assert cases["unicode-query"]["task"] == "search_query"
     assert fixture["refusal_cases"] == ["", "   ", "\n\t"]
 

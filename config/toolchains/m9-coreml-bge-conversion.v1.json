@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "purpose": "M9 Phase 3 bounded offline conversion of the selected BGE reference model",
+  "python": {
+    "implementation": "CPython",
+    "version": "3.10.11",
+    "platform": "arm64-apple-darwin"
+  },
+  "requirements": {
+    "path": "config/toolchains/m9-coreml-py310.requirements.txt",
+    "sha256": "b5867f3d1319629e268616cf5c355254638570521724fb82837fac60dceab504",
+    "wheel_manifest_path": "config/toolchains/m9-coreml-py310.wheels.sha256",
+    "wheel_manifest_sha256": "c404c129d692f33aec857b3f9606d0df3601869b6ecab6ca33181ac2995f38ad",
+    "wheelhouse": "~/Library/Application Support/PersonalFileIntelligenceKit/toolchains/m9-coreml-wheelhouse"
+  },
+  "model": {
+    "model_id": "BAAI/bge-small-en-v1.5",
+    "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+    "model_safetensors_sha256": "3c9f31665447c8911517620762200d2245a2518d6e7208acc78cd9db317e21ad"
+  },
+  "reference_runtime": {
+    "executable": "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "python": "3.13.2",
+    "machine": "arm64",
+    "torch": "2.7.1",
+    "transformers": "4.56.0",
+    "tokenizers": "0.22.0",
+    "numpy": "1.26.3"
+  },
+  "conversion": {
+    "convert_to": "mlprogram",
+    "minimum_deployment_target": "macOS13",
+    "compute_precision": "float32",
+    "sequence_length": {
+      "lower_bound": 1,
+      "upper_bound": 512
+    },
+    "inputs": [
+      {"name": "input_ids", "dtype": "int32"},
+      {"name": "attention_mask", "dtype": "int32"},
+      {"name": "token_type_ids", "dtype": "int32"}
+    ],
+    "output": {"name": "last_hidden_state", "dtype": "float32"}
+  },
+  "parity_thresholds": {
+    "max_abs_error": 0.00001,
+    "rmse": 0.000002,
+    "cosine_similarity": 0.99999,
+    "normalized_cls_norm_tolerance": 0.0001,
+    "rank_margin": 0.0001
+  }
+}

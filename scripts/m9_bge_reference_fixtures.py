@@ -9,10 +9,12 @@ it can be considered for the M9 runtime gate.
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import math
 import os
+import platform
 import struct
 import sys
 from pathlib import Path
@@ -29,6 +31,14 @@ MAX_CHARACTERS = 100_000
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 REFERENCE_RUNNER = REPOSITORY / "providers/local-models/text_embedding_worker.py"
 REFERENCE_RUNNER_SHA256 = "42866a27cffb27e3a6042463c4fc5f047db6d241443a8bd0682a6e36771bfaca"
+REFERENCE_RUNTIME = {
+    "python": "3.13.2",
+    "machine": "arm64",
+    "torch": "2.7.1",
+    "transformers": "4.56.0",
+    "tokenizers": "0.22.0",
+    "numpy": "1.26.3",
+}
 
 # The lock covers every file required to load and tokenize the selected cached
 # release.  Hashes are of resolved blob contents, never symlink metadata.
@@ -82,15 +92,15 @@ def _source(case: dict[str, Any]) -> str:
     raise ValueError(f"unsupported source kind: {source['kind']}")
 
 
-def _prepared(case: dict[str, Any]) -> tuple[str, str]:
-    text = _source(case).strip()
-    if not text:
+def _prepared(case: dict[str, Any]) -> tuple[str, str, int, bool]:
+    stripped = _source(case).strip()
+    if not stripped:
         raise ValueError("reference fixture case must refuse empty or whitespace text")
     task = case["task"]
     if task not in {"search_document", "search_query"}:
         raise ValueError(f"unsupported fixture task: {task}")
     prefix = QUERY_PREFIX if task == "search_query" else ""
-    return prefix + text[:MAX_CHARACTERS], task
+    return prefix + stripped[:MAX_CHARACTERS], task, len(stripped), len(stripped) > MAX_CHARACTERS
 
 
 def _tensor_values(encoded: Any, name: str) -> list[int]:
@@ -115,6 +125,10 @@ def _vector_fingerprint(values: list[float]) -> str:
     return hashlib.sha256(struct.pack(f"<{DIMENSIONS}f", *values)).hexdigest()
 
 
+def _vector_base64(values: list[float]) -> str:
+    return base64.b64encode(struct.pack(f"<{DIMENSIONS}f", *values)).decode("ascii")
+
+
 def _reference_case(tokenizer: Any, model: Any, torch: Any, case: dict[str, Any]) -> dict[str, Any]:
     if case.get("refused"):
         # Preserve the tokenizer's [CLS]/[SEP] boundary for parity diagnostics
@@ -127,6 +141,8 @@ def _reference_case(tokenizer: Any, model: Any, torch: Any, case: dict[str, Any]
             "name": case["name"],
             "task": case["task"],
             "refused": True,
+            "source_character_count": len(raw),
+            "trimmed_character_count": len(raw.strip()),
             "input_ids": _tensor_values(capped, "input_ids"),
             "attention_mask": _tensor_values(capped, "attention_mask"),
             "token_type_ids": _tensor_values(capped, "token_type_ids"),
@@ -134,7 +150,7 @@ def _reference_case(tokenizer: Any, model: Any, torch: Any, case: dict[str, Any]
             "input_token_count": len(_tensor_values(capped, "input_ids")),
             "truncated": False,
         }
-    text, task = _prepared(case)
+    text, task, source_character_count, character_truncated = _prepared(case)
     uncapped = _uncapped_tokenize(tokenizer, text)
     capped = tokenizer(text, truncation=True, max_length=MAX_TOKENS, return_tensors="pt")
     uncapped_count = len(_tensor_values(uncapped, "input_ids"))
@@ -150,6 +166,9 @@ def _reference_case(tokenizer: Any, model: Any, torch: Any, case: dict[str, Any]
         "name": case["name"],
         "task": task,
         "prepared_text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        "source_character_count": source_character_count,
+        "prepared_character_count": len(text),
+        "character_truncated": character_truncated,
         "input_ids": input_ids,
         "attention_mask": attention_mask,
         "token_type_ids": token_type_ids,
@@ -160,6 +179,7 @@ def _reference_case(tokenizer: Any, model: Any, torch: Any, case: dict[str, Any]
         "normalization": "l2",
         "l2_norm": norm,
         "vector_sha256_f32le": _vector_fingerprint(values),
+        "vector_f32le_base64": _vector_base64(values),
     }
 
 
@@ -174,14 +194,26 @@ def _cases() -> list[dict[str, Any]]:
         {"name": name, "task": "search_document", "source": {"kind": "repeat", "token": "token", "count": count}}
         for name, count in boundaries
     ]
-    values.insert(0, {
-        "name": "boundary-2-empty-refusal", "task": "search_document", "refused": True,
-        "source": {"kind": "literal", "text": ""},
-    })
+    values[0:0] = [
+        {
+            "name": "boundary-2-empty-refusal", "task": "search_document", "refused": True,
+            "source": {"kind": "literal", "text": ""},
+        },
+        {
+            "name": "whitespace-space-refusal", "task": "search_document", "refused": True,
+            "source": {"kind": "literal", "text": "   "},
+        },
+        {
+            "name": "whitespace-newline-refusal", "task": "search_document", "refused": True,
+            "source": {"kind": "literal", "text": "\n\t"},
+        },
+    ]
     values.extend(
         [
             {"name": "punctuation-document", "task": "search_document", "source": {"kind": "literal", "text": "Receipt #42: paid $19.95; card ending 1234."}},
             {"name": "unicode-query", "task": "search_query", "source": {"kind": "literal", "text": "Résumé café — naïve coöperation ✓"}},
+            {"name": "trimmed-document", "task": "search_document", "source": {"kind": "literal", "text": " \nReceipt with outer whitespace.\t "}},
+            {"name": "character-ceiling", "task": "search_document", "source": {"kind": "literal", "text": "a" * (MAX_CHARACTERS + 1)}},
         ]
     )
     return values
@@ -193,7 +225,21 @@ def build_fixture() -> dict[str, Any]:
     if _sha256(REFERENCE_RUNNER) != REFERENCE_RUNNER_SHA256:
         raise RuntimeError("pinned BGE reference runner hash mismatch")
     import torch
+    import tokenizers
+    import transformers
+    import numpy
     from transformers import AutoModel, AutoTokenizer
+
+    observed_runtime = {
+        "python": platform.python_version(),
+        "machine": platform.machine(),
+        "torch": torch.__version__,
+        "transformers": transformers.__version__,
+        "tokenizers": tokenizers.__version__,
+        "numpy": numpy.__version__,
+    }
+    if observed_runtime != REFERENCE_RUNTIME:
+        raise RuntimeError(f"BGE reference fixture requires the pinned runtime: {REFERENCE_RUNTIME}")
 
     tokenizer = AutoTokenizer.from_pretrained(str(snapshot), local_files_only=True, trust_remote_code=False)
     model = AutoModel.from_pretrained(str(snapshot), local_files_only=True, trust_remote_code=False)
@@ -207,6 +253,7 @@ def build_fixture() -> dict[str, Any]:
             "reference_runner": "providers/local-models/text_embedding_worker.py",
             "reference_runner_sha256": REFERENCE_RUNNER_SHA256,
         },
+        "reference_runtime": observed_runtime,
         "contract": {
             "dimensions": DIMENSIONS, "dtype": "float32", "pooling": "cls", "normalization": "l2",
             "max_tokens": MAX_TOKENS, "max_characters": MAX_CHARACTERS,
@@ -224,16 +271,26 @@ def validate_fixture(value: dict[str, Any]) -> None:
         raise ValueError("fixture does not pin the expected BGE assets")
     if value["model"].get("reference_runner_sha256") != REFERENCE_RUNNER_SHA256:
         raise ValueError("fixture does not pin the expected BGE reference runner")
+    if value.get("reference_runtime") != REFERENCE_RUNTIME:
+        raise ValueError("fixture does not pin the expected BGE reference runtime")
     contract = value.get("contract", {})
-    if contract.get("dimensions") != DIMENSIONS or contract.get("max_tokens") != MAX_TOKENS:
-        raise ValueError("fixture does not pin the 384d/512-token contract")
+    expected_contract = {
+        "dimensions": DIMENSIONS, "dtype": "float32", "pooling": "cls", "normalization": "l2",
+        "max_tokens": MAX_TOKENS, "max_characters": MAX_CHARACTERS,
+        "document_prefix": "", "query_prefix": QUERY_PREFIX, "offline_only": True,
+    }
+    if contract != expected_contract:
+        raise ValueError("fixture does not pin the complete BGE preprocessing/output contract")
     expected = {
         "boundary-2-empty-refusal": (2, False), "boundary-64": (64, False),
         "boundary-256": (256, False), "boundary-511": (511, False),
         "boundary-512": (512, False), "boundary-513": (512, True),
     }
     observed = {case["name"]: (case["input_token_count"], case["truncated"]) for case in value.get("cases", [])}
-    required_names = set(expected) | {"punctuation-document", "unicode-query"}
+    required_names = set(expected) | {
+        "whitespace-space-refusal", "whitespace-newline-refusal", "punctuation-document",
+        "unicode-query", "trimmed-document", "character-ceiling",
+    }
     if set(observed) != required_names or any(observed.get(name) != result for name, result in expected.items()):
         raise ValueError("fixture lacks exact BGE boundary behavior")
     for case in value["cases"]:
@@ -242,8 +299,12 @@ def validate_fixture(value: dict[str, Any]) -> None:
         if not (len(case["input_ids"]) == len(case["attention_mask"]) == len(case["token_type_ids"])):
             raise ValueError("fixture tokenizer tensors have different lengths")
         if case.get("refused"):
-            if case["name"] != "boundary-2-empty-refusal":
+            if case["name"] not in {
+                "boundary-2-empty-refusal", "whitespace-space-refusal", "whitespace-newline-refusal"
+            }:
                 raise ValueError("fixture has an unexpected refusal case")
+            if case["trimmed_character_count"] != 0:
+                raise ValueError("refusal fixture contains non-whitespace text")
             continue
         if case["dimensions"] != DIMENSIONS or case["normalization"] != "l2":
             raise ValueError("fixture vector contract is invalid")
@@ -251,6 +312,22 @@ def validate_fixture(value: dict[str, Any]) -> None:
             raise ValueError("fixture vector is not normalized")
         if len(str(case["vector_sha256_f32le"])) != 64:
             raise ValueError("fixture vector fingerprint is invalid")
+        try:
+            vector_bytes = base64.b64decode(case["vector_f32le_base64"], validate=True)
+        except (KeyError, ValueError) as exc:
+            raise ValueError("fixture vector bytes are invalid") from exc
+        if len(vector_bytes) != DIMENSIONS * 4 or hashlib.sha256(vector_bytes).hexdigest() != case["vector_sha256_f32le"]:
+            raise ValueError("fixture vector bytes do not match their fingerprint")
+    character_case = next(case for case in value["cases"] if case["name"] == "character-ceiling")
+    if (
+        character_case["source_character_count"] != MAX_CHARACTERS + 1
+        or character_case["prepared_character_count"] != MAX_CHARACTERS
+        or character_case["character_truncated"] is not True
+    ):
+        raise ValueError("fixture does not enforce the BGE character ceiling")
+    trimmed_case = next(case for case in value["cases"] if case["name"] == "trimmed-document")
+    if trimmed_case["character_truncated"] is not False or trimmed_case["prepared_character_count"] != 30:
+        raise ValueError("fixture does not enforce outer-whitespace trimming")
 
 
 def _load_fixture(path: Path) -> dict[str, Any]:
