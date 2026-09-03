@@ -67,7 +67,7 @@ These are not independently usable model-weight installations and should not be 
 
 The private Phase-2 comparison selected the already-downloaded **BGE Small** release as the text-retrieval reference. EmbeddingGemma remains an evaluated challenger but is not a Phase-3 conversion target, and BGE Base is not being introduced. Phase 3 may export only the pinned BGE Small artifact and must compare tokenizer/output parity, retrieval behavior, speed, memory, and compute policies against Python/MPS before any native-runtime adoption.
 
-Core ML is not selected on principle. Python/MPS remains the deployment reference unless the converted model and native worker pass the frozen contract and provide a material operational benefit. MLX and direct Metal are not additional Phase-3 lanes.
+Core ML is not selected on principle. The M9 public native gate passed for one external generated BGE package, with requested `.cpuOnly` showing lower public-fixture latency and memory than Python/MPS; `.cpuAndGPU` and `.all` had worse tail latency. The required owner-only retrieval confirmation stopped on incomplete/stale baseline input before native enrichment, so **Python/MPS remains the selected provider**. The generated package and owner-only evidence remain outside Git; see [`../evaluations/M9_COREML_NATIVE_RUNTIME_2026-09-03.md`](../evaluations/M9_COREML_NATIVE_RUNTIME_2026-09-03.md). MLX and direct Metal are not additional Phase-3 lanes.
 
 The 16 GB unified-memory ceiling argues against simultaneously keeping Qwen3, a large visual model, and an embedding model resident. PFI should run a single embedding worker by default, commit each bounded batch through the ledger engine, and unload on interactive-pressure or after idle time.
 

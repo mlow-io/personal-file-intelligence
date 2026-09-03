@@ -53,13 +53,15 @@ This phase starts with a small explicitly selected root and hard item/byte limit
 
 Gate passed on the bounded private corpus: both offline releases achieved complete coverage and unchanged-input reuse with no swap or failures. BGE Small won the predeclared decision rule on quality, throughput, memory, and storage. Expansion is held because both whole-document lanes truncated every long input; M10 chunk/page retrieval is the higher-value next quality test. The aggregate-only record is [`evaluations/M9_TEXT_EMBEDDING_PHASE2_GATE0_2026-08-31.md`](evaluations/M9_TEXT_EMBEDDING_PHASE2_GATE0_2026-08-31.md).
 
-### Phase 3: native deployment comparison — active
+### Phase 3: native deployment comparison — complete, retain Python/MPS
 
 - Export only the qualified reference to Core ML.
 - Compare reference vectors, tokenizer behavior, truncation, pooling, normalization, latency, throughput, memory, and compute-unit behavior against the established lane.
 - Retain MLX or Python/MPS when Core ML does not provide sufficient parity or operational benefit.
 
 Gate: a recorded runtime decision based on the same corpus and contracts, not platform preference.
+
+Public tokenizer/vector and resource gates passed for the external Core ML challenger, including a favorable requested `.cpuOnly` public-fixture result. The owner-only retrieval confirmation stopped on incomplete/stale baseline input before native enrichment, so the selected Python/MPS provider remains in service. See [`evaluations/M9_COREML_NATIVE_RUNTIME_2026-09-03.md`](evaluations/M9_COREML_NATIVE_RUNTIME_2026-09-03.md); a complete unchanged private baseline is required before reopening this decision.
 
 ## M10 — Document workflows
 

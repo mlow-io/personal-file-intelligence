@@ -1,8 +1,8 @@
 # Active M9 Phase 3 Plan
 
-**Status:** Active
+**Status:** Complete — retain Python/MPS
 
-**Updated:** August 31, 2026
+**Updated:** September 3, 2026
 
 **Branch:** `m9-coreml-runtime-qualification`
 
@@ -50,32 +50,32 @@ Acceptance: one locally generated, hash-identified Core ML artifact can reproduc
 
 ## P3 — Native provider and contract validation
 
-- [ ] Add one focused Swift package/provider using Core ML behind the existing ready/heartbeat/batch/result/error/shutdown protocol
-- [ ] Bind the ready frame to provider, model revision, preprocessing/configuration hash, and output schema; retain a bounded redacted stderr tail for diagnosis
-- [ ] Reuse shared request/result JSON contracts and enforce frame bytes before allocation, item count, input bytes, timeout, cancellation, and shutdown bounds
-- [ ] Validate exact prefixing/token IDs/masks/truncation/refusal behavior at the Swift boundary
-- [ ] Return the canonical embedding evidence payload and resource measurements without direct ledger access
-- [ ] Add protocol tests for wrong ready identity, malformed frames, duplicate/unknown/out-of-order requests, oversized frames/batches, timeout, cancellation, mid-batch exit, restart, kill, and unload
-- [ ] Prove one model load serves multiple bounded items and that a fresh PFI process reuses completed evidence
+- [x] Add one focused Swift package/provider using Core ML behind the existing ready/heartbeat/batch/result/error/shutdown protocol
+- [x] Bind the ready frame to provider, model revision, preprocessing/configuration hash, and output schema; retain a bounded redacted stderr tail for diagnosis
+- [x] Reuse shared request/result JSON contracts and enforce frame bytes before allocation, item count, input bytes, timeout, cancellation, and shutdown bounds
+- [x] Validate exact prefixing/token IDs/masks/truncation/refusal behavior at the Swift boundary
+- [x] Return the canonical embedding evidence payload and resource measurements without direct ledger access
+- [x] Add protocol tests for wrong ready identity, malformed frames, duplicate/unknown/out-of-order requests, oversized frames/batches, timeout, cancellation, mid-batch exit, restart, kill, and unload
+- [x] Prove one model load serves multiple bounded items and that a fresh PFI process reuses completed evidence
 
 Acceptance: the native worker is substitutable for the reference provider at the PFI contract boundary, fails closed, unloads reliably, and creates no provider-owned state.
 
 ## P4 — Sequential resource and retrieval comparison
 
-- [ ] Benchmark Python/MPS and Core ML `.cpuOnly`, `.cpuAndGPU`, and `.all` policies sequentially when supported
-- [ ] Measure conversion/model size, cold load, warm latency p50/p95, throughput, sampled process peak RSS, host memory pressure, start/end swap, thermal/power state, failures, and truncation
-- [ ] Separate cold-load measurements from persistent-worker warm inference and state the sample/item/byte bounds
-- [ ] Run public fixture parity first, then confirm retrieval behavior on the existing owner-only Phase-2 corpus without committing item-level details
-- [ ] Stop a configuration on parity failure, resource-admission pause, swap growth, thermal concern, stale input, or visible host responsiveness loss
-- [ ] Record whether any operational gain is material enough to justify the conversion and native-tokenizer maintenance burden
+- [x] Benchmark Python/MPS and Core ML `.cpuOnly`, `.cpuAndGPU`, and `.all` policies sequentially when supported
+- [x] Measure conversion/model size, cold load, warm latency p50/p95, throughput, sampled process peak RSS, host memory pressure, start/end swap, thermal/power state, failures, and truncation
+- [x] Separate cold-load measurements from persistent-worker warm inference and state the sample/item/byte bounds
+- [ ] Run public fixture parity first, then confirm retrieval behavior on the existing owner-only Phase-2 corpus without committing item-level details — public parity passed; the owner-only confirmation stopped before enrichment when its new bounded baseline was incomplete/stale.
+- [x] Stop a configuration on parity failure, resource-admission pause, swap growth, thermal concern, stale input, or visible host responsiveness loss
+- [x] Record whether any operational gain is material enough to justify the conversion and native-tokenizer maintenance burden — public `.cpuOnly` is promising, but the required private retrieval confirmation did not safely run; retain Python/MPS.
 
 Decision rule: adopt Core ML only when every semantic/retrieval gate passes, persistent-worker reuse remains correct, and at least one supported compute policy provides a clear measured deployment benefit in latency, throughput, memory, or operational simplicity without a material regression elsewhere. Otherwise retain Python/MPS and document the exact blocker or unfavorable tradeoff.
 
 ## P5 — Closure
 
-- [ ] Add a repository-safe versioned Phase-3 decision record with artifact/configuration hashes, aggregate measurements, limitations, and `adopt` or `retain`
-- [ ] Update STATUS, ROADMAP, LOCAL_MODEL_INVENTORY, and CHANGELOG; update DECISIONS only if an architectural invariant changes
-- [ ] Pass focused parity/protocol tests, the full Python suite, source compilation, contract fixtures, four skill validations, all Swift builds, fresh-ledger doctor, and `git diff --check`
+- [x] Add a repository-safe versioned Phase-3 decision record with artifact/configuration hashes, aggregate measurements, limitations, and `adopt` or `retain`
+- [x] Update STATUS, ROADMAP, LOCAL_MODEL_INVENTORY, and CHANGELOG; update DECISIONS only if an architectural invariant changes
+- [x] Pass focused parity/protocol tests, the full Python suite, source compilation, contract fixtures, four skill validations, all Swift builds, fresh-ledger doctor, and `git diff --check`
 - [ ] Finish with focused commits and a clean branch
 
 ## Explicit deferrals

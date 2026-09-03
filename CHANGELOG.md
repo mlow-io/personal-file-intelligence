@@ -14,6 +14,8 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Added complete candidate hash snapshots, manifest/query/byte ceilings, exact provider-release/current-content vector filtering, terminal evaluation interruption handling, and persistent-worker cleanup tests.
 - Added owner-only private state/report enforcement, source-SHA-bound text extraction, exact-content/non-text candidate refusal, query-family review metrics, actionable bounded-summary handles, and one bounded resume for iCloud-only stale content reads.
 - Added the aggregate-only M9 Phase-2 private qualification record without committing private paths, query text, item-level judgments, hashes, embeddings, or ledger state.
+- Added the bounded native Swift/Core ML BGE challenger with exact frozen-tokenizer coverage, immutable generated-package identity, and persistent-worker protocol hardening.
+- Added the public aggregate M9 Core ML runtime decision record; generated packages and owner-only qualification state remain outside Git.
 
 ### Changed
 
@@ -22,6 +24,7 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Deferred Core ML conversion until a bounded private-corpus comparison selects a real-world winner.
 - Corrected resident persistent-worker admission so cold requests retain the full model/item/reserve budget while warm requests charge only incremental item memory plus the same safety reserve.
 - Selected BGE Small as the private-corpus reference after it beat EmbeddingGemma on nDCG@3, rank-one review, throughput, memory, and vector storage; held larger whole-document expansion because every long input was truncated and M10 chunk/page retrieval is the appropriate next quality test.
+- Retained the pinned Python/MPS BGE provider after the Core ML public gate passed but the required owner-only retrieval confirmation stopped on incomplete/stale baseline input before native enrichment.
 
 ## 0.3.0-rc1 - 2026-08-29 - M8 Headless Pipeline Lab
 
