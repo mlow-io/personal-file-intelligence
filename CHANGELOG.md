@@ -2,7 +2,7 @@
 
 All notable implementation changes are recorded here. Architecture reasoning belongs in `docs/current/DECISIONS.md`; active progress belongs in `docs/current/STATUS.md`.
 
-## Unreleased - M10/M11 Bounded Foundations
+## Unreleased - M10/M11 Bounded Foundations and M12 Surface Decision
 
 ### Added
 
@@ -18,6 +18,7 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Added the public aggregate M9 Core ML runtime decision record; generated packages and owner-only qualification state remain outside Git.
 - Added a public, disposable M10 end-to-end document acceptance path: OCR-evidence selection, typed proposal, preflight, exact capability limits, journaled receipt move, and undo.
 - Added bounded transient M11 perceptual-hash candidate generation with deterministic pigeonhole bands, explicit candidate-pair refusal, visible comparison measurements, and retained exact dual-Hamming verification.
+- Added the evidence-based M12 surface decision: a later read-only MCP adapter is the first client sequence, while a native visual-review client remains contingent on owner workflow evidence.
 
 ### Changed
 
@@ -29,6 +30,7 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Retained the pinned Python/MPS BGE provider after the Core ML public gate passed but the required owner-only retrieval confirmation stopped on incomplete/stale baseline input before native enrichment.
 - Promoted the public M10 fixture from contract-only OCR coverage to a complete reviewed and recoverable document workflow while retaining hash-bound provenance and summary-first inspection.
 - Replaced the all-pairs M11 pHash gate with a transient candidate map without introducing a second persisted index or changing inferred/unreviewed relationship authority.
+- Kept M12 as a decision-only milestone: it changes no schema, provider, model, client, or mutation capability and preserves the existing CLI/engine and SQLite authority boundaries.
 
 ## 0.3.0-rc1 - 2026-08-29 - M8 Headless Pipeline Lab
 

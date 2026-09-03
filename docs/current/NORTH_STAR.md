@@ -6,7 +6,13 @@
 
 ## Current operating strategy
 
-M9 remains headless and Codex-operated. Codex directly drives the JSON CLI and workflow skills while cached local models and deterministic components plug into the same provider contracts. Repository-safe text-provider qualification now precedes private-corpus evaluation and Core ML conversion. See `PLAN.md` for the active gate, `STATUS.md` for current evidence, `../ROADMAP.md` for phased direction, and `../ARCHITECTURE.md` for the canonical technical design.
+PFI remains headless and Codex-operated. Codex directly drives the JSON CLI and
+workflow skills while cached local models and deterministic components plug
+into the same provider contracts. M12 selects a future read-only MCP adapter
+as the first client sequence because agent operation is proven and visual
+review is not; it does not yet add a client. See `PLAN.md` for the active gate,
+`STATUS.md` for current evidence, `../ROADMAP.md` for phased direction, and
+`../ARCHITECTURE.md` for the canonical technical design.
 
 ## Objective
 

@@ -1,94 +1,75 @@
-# Active M10/M11 Bounded Foundations Plan
+# Active M12 Product-surface Decision Plan
 
-**Status:** Complete — await the next explicitly authorized gate
+**Status:** Complete — await separately authorized read-only adapter work
 
 **Updated:** September 3, 2026
 
 **Branch:** `m9-coreml-runtime-qualification`
 
-**Goal:** Turn the public M10 document contract into one complete, recoverable
-document workflow, then replace M11's all-pairs pHash gate with a bounded
-candidate-generation foundation. Both lanes use only repository-safe fixtures
-and disposable state.
+**Goal:** Choose the first client surface from implemented workflow evidence,
+without implementing a client or changing the headless engine.
 
-M9 is closed at `3273ef7`: the selected embedding contract remains the pinned
-Python/MPS BGE Small reference. The Core ML challenger is retained, not
-adopted. This is the only active implementation checklist; the implemented
-technical authority remains [`../ARCHITECTURE.md`](../ARCHITECTURE.md).
+The M12 decision is recorded in
+[`../evaluations/M12_PRODUCT_SURFACE_DECISION_2026-09-03.md`](../evaluations/M12_PRODUCT_SURFACE_DECISION_2026-09-03.md).
+This is the only active checklist; the implemented technical authority remains
+[`../ARCHITECTURE.md`](../ARCHITECTURE.md).
 
-## Shared scope and invariants
+## Decision
 
-- Remain headless and driven through the existing Python engine and JSON CLI.
-  Do not add MCP, SwiftUI, a menu-bar client, a second database writer, or a
-  provider-owned manifest.
-- SQLite remains canonical. Providers return validated evidence through the
-  engine; they do not write the ledger or mutate a selected root.
-- Do not download, convert, register, or change the selected BGE/Python-MPS
-  embedding release. Do not commit generated model assets or access a private
-  corpus.
-- All acceptance uses checked-in public definitions and materialized
-  disposable roots. A real owner archive, Vision quality assessment, page
-  retrieval, visual-model qualification, sensitive-media calibration, and
-  video remain later gates.
-- Preserve immutable selections, exact proposal hashes, live preflight,
-  single-use bounded capabilities, journal-before-mutation, and unchanged
-  state required for undo. Never add raw delete or overwrite behavior.
-- Keep resource and complexity work explicitly bounded. Candidate eligibility
-  is not permission for unbounded comparison, memory, or parallelism.
+PFI selects a read-only MCP adapter as the first product surface because the
+only proven workflows are Codex/Claude operations through `bin/pfi` and four
+skills. No owner visual-review evidence establishes a native client as the
+more valuable first surface.
 
-## M10 — Complete public document workflow
+## Recorded acceptance
 
-- [x] Define public native-text, scanned-image OCR, and long-document fixture
-  inputs; prove local provider result validation, source:file provenance, and
-  summary-first bounded inspection (`c8faf85`).
-- [x] Extend the fixture acceptance from indexed evidence to a deliberately
-  scoped immutable selection, typed organization proposal, live preflight,
-  single-use approval, journaled move, and undo in a disposable root.
-- [x] Prove OCR/native artifacts remain hash-bound and that summaries never
-  carry document payloads while the mutation path operates only on selected
-  file identities.
+- [x] Audit the implemented CLI, skills, M10 public acceptance, and M11
+  deferrals against the M12 choice.
+- [x] Select the read-only MCP adapter sequence and define its scope,
+  exclusions, and later success gate.
+- [x] Preserve headless operation and all existing ledger, capability,
+  journaling, recovery, and undo boundaries; add neither a client nor an ADR.
 
-Acceptance: one public mixed document root completes native extraction and
-local OCR evidence, exposes compact planning handles, then moves only the
-reviewed selected receipt through the existing approval gate and restores it
-with undo. No transaction occurs before approval and no provider writes the
-ledger or filesystem.
+Acceptance: the decision names the next sequence and is supported by the
+canonical evidence record. It makes no claim that an MCP adapter exists or
+that a visual review client is unnecessary forever.
 
-## M11 — Bounded perceptual-hash candidate generation
+## Later adapter gate
 
-- [x] Build a deterministic pHash/dHash band candidate index over current,
-  hash-bound perceptual evidence. It may reduce exact comparisons, but it may
-  not decide a relationship.
-- [x] Retain exact Hamming checks for both hashes and inferred/unreviewed
-  relationship authority. Refuse when the generated candidate-pair cache
-  exceeds the caller's explicit comparison budget.
-- [x] Add public/disposable tests proving no false-negative candidates at the
-  configured Hamming threshold, a sparse set avoids its theoretical all-pairs
-  cost, and dense inputs still fail closed at the budget.
-
-Acceptance: candidate generation has a visible deterministic strategy and
-bounded candidate count; every emitted relationship passes the existing exact
-two-hash threshold and remains inferred/unreviewed. It creates neither a
-second vector/index authority nor an unbounded pairwise path.
+Before implementation, authorize a dedicated gate that maps only existing
+read-only inspection operations one-to-one, retains bounded JSON/cursors and
+stable handles, uses no direct SQLite access, and proves zero ledger or
+filesystem mutation. It must exclude any approval or execution capability.
 
 ## Explicit deferrals
 
-- Owner-archive M10 pilot, selected embedding retrieval over pages/chunks, and
-  measured Vision OCR quality.
-- CLIP/SigLIP retrieval, approximate vector indexing, persistent pHash index
-  tables, sensitive-media calibration, video, and page-level vision.
-- Reopening the M9 Core ML decision before the separately required complete,
-  unchanged owner-only baseline exists.
-- MCP, SwiftUI, menu-bar UI, managed-vault mode, or commercial packaging.
+- MCP server implementation, a native/menu-bar/SwiftUI client, client-owned
+  state, database schema changes, and direct SQLite access.
+- Any ledger or filesystem write, including indexing, enrichment, selection or
+  proposal creation, approvals, apply, and undo.
+- Owner visual-review work, M10 archive pilot, M11 visual/page/sensitive/video
+  work, managed-vault mode, and commercial packaging.
 
 ## Validation commands
 
 ```sh
-PYTHONPATH=src python3 -m pytest -q tests/test_m10_document_workflow.py tests/test_media.py tests/test_pipeline.py
-PYTHONPATH=src python3 -m pytest -q
-python3 -m compileall -q src examples/providers providers scripts
-swift build --package-path providers/apple-vision-ocr
-swift build --package-path providers/apple-sensitive-content
+python3 - <<'PY'
+from pathlib import Path
+
+for path in Path("docs").rglob("*.md"):
+    in_fence = False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if "](" not in line:
+            continue
+        for target in (part.split(")", 1)[0] for part in line.split("](")[1:]):
+            if "://" not in target and not target.startswith("#"):
+                assert (path.parent / target.split("#", 1)[0]).exists(), (path, target)
+PY
 git diff --check
 git status --short
 ```

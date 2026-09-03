@@ -12,7 +12,11 @@ The owner approved the gated M9–M12 stretch on August 31, 2026. This roadmap i
 2. **Run M9 Phase 3 and prepare M10 in parallel worktrees after a Phase-2 winner exists.** The native-runtime lane may convert only the selected text model and must compare preprocessing/output parity, cold and warm performance, memory, swap, and compute-unit configurations against the reference provider. The document lane may independently build fixtures, extraction/OCR provenance, bounded summaries, and acceptance tests without changing the selected embedding contract.
 3. **Complete one real M10 document workflow.** Exercise native extraction first, Vision OCR only for scan/image material, selected embeddings, summary-first search, immutable selection, reviewed organization proposal, execution, and undo on a bounded owner-selected archive. Optimize only measured bottlenecks.
 4. **Open M11 as independent gated lanes.** Scale pHash candidate generation while retaining exact Hamming verification; qualify visual retrieval on a small frozen corpus; add page identity and bounded page-level vision after M10; and evaluate sensitive-media agreement with independent local evidence and explicit abstention. Video remains a feasibility lane after image/page work proves useful.
-5. **Make the M12 surface decision from usage evidence.** Freeze a bounded engine-client API and choose one first surface: a native review client when human visual decisions dominate, or a read-only MCP adapter when agent operation dominates. A sandbox/bookmark spike may proceed earlier, but it cannot become a second source of truth or write SQLite directly.
+5. **Make the M12 surface decision from usage evidence.** This is complete:
+   choose a read-only MCP adapter as the first client sequence because
+   agent-operated CLI/skill workflows are proven and owner visual-review work
+   is not. Its later gate is strictly inspection-only; a sandbox/bookmark
+   spike cannot become a second source of truth or write SQLite directly.
 
 The stretch is expected to produce defensible runtime and product decisions, reusable document workflows, selected M11 foundations, and one evidence-based M12 surface direction. It does not promise a polished commercial application, production-sensitive classifier, bulk-video system, or unattended whole-Mac daemon in the same pass.
 
@@ -83,13 +87,22 @@ Gate: owner-reviewed quality, explicit abstention, bounded decode/inference, and
 
 The repository-safe pHash/dHash candidate-generation foundation is complete: it uses a transient deterministic pigeonhole-band map from the stricter required threshold, preserves exact dual-Hamming verification and inferred/unreviewed relationship state, and refuses above an explicit candidate-pair budget. Visual retrieval, sensitive-media calibration, page-level work, video, and a persistent index remain closed.
 
-## M12 — Product surface
+## M12 — Product surface decision complete; implementation deferred
 
-- Use headless usage evidence to choose a small MCP adapter, menu-bar surface, or SwiftUI application sequence.
-- Preserve the same CLI contracts, SQLite authority, capability approval, journal, recovery, and undo.
-- Consider managed-vault mode and commercial packaging only for workflows that clearly benefit.
+- Selected first sequence: a read-only MCP adapter over existing bounded CLI
+  inspection operations. The rationale and implementation gate are in
+  [`evaluations/M12_PRODUCT_SURFACE_DECISION_2026-09-03.md`](evaluations/M12_PRODUCT_SURFACE_DECISION_2026-09-03.md).
+- Keep the CLI/engine, SQLite authority, capability approval, journal,
+  recovery, and undo as the sole authority boundaries. The adapter must neither
+  access SQLite directly nor expose any write, approval, apply, or undo path.
+- Defer a native/menu-bar/SwiftUI review client until owner measurements show
+  repeated visual decisions are the limiting workflow. Managed-vault mode and
+  commercial packaging remain contingent on demonstrated workflows.
 
-Gate: the product surface exposes proven operations rather than duplicating unsettled business logic.
+Later implementation gate: every exposed tool maps to an existing read-only
+CLI-equivalent result with bounded/cursor-safe output and tests; zero ledger or
+filesystem mutation occurs; no second source of truth or business logic is
+introduced.
 
 ## Cross-phase engineering gates
 

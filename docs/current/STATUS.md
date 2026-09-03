@@ -1,4 +1,4 @@
-# M10/M11 Bounded Foundations Status
+# M12 Product-surface Decision Status
 
 **Updated:** September 3, 2026
 
@@ -6,7 +6,8 @@
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** M10 public document workflow and M11 pHash candidate-generation foundations are complete; await a separately authorized next gate
+**Current cursor:** M12 selects a read-only MCP adapter as the first client
+sequence; await a separately authorized adapter gate
 
 ## Authority map
 
@@ -39,6 +40,17 @@ The native provider gate is complete and the deployment decision is **retain Pyt
 The M10 repository-safe document lane is now complete. Its checked-in fixture materializes native text, a scanned-image stand-in, and a long document in disposable state; native extraction and a local command-provider OCR result flow through the ordinary job boundary. Every resulting artifact has an immutable `source:file` edge bound to the catalogued file identity and content SHA-256. Planning sees byte-bounded summaries and an OCR-evidence QuerySpec creates an immutable one-receipt selection. The typed organization compiler, preflight, exact approval limits, journaled move, and undo then prove that evidence scopes review but never grants mutation authority. This is a contract proof, not an Apple Vision accuracy evaluation or owner-archive pilot.
 
 The bounded M11 foundation is also complete. Current hash-bound perceptual artifacts build a transient deterministic pigeonhole-band candidate map from the stricter of the required pHash/dHash thresholds. Any relationship that could satisfy both thresholds remains a candidate; every candidate is then checked with the existing exact two-hash Hamming comparison. The candidate-pair cache refuses before exceeding the explicit budget, and output exposes possible versus generated comparisons and the strategy. The public fixture proves a one-bit match survives candidate generation, sparse hashes perform zero exact comparisons despite six theoretical pairs, and dense hashes refuse at the cap. The map is not persisted and does not become a second authority.
+
+M12 is now decided, not implemented: PFI's first product surface will be a
+read-only MCP adapter over existing bounded CLI inspection results. The evidence
+is that all proven paths are agent-led through `bin/pfi` and the four skills,
+whereas M10 proves only a public disposable workflow and M11 has no
+owner-reviewed visual workflow. The decision explicitly excludes direct SQLite
+access and every write or capability path. A native review client remains a
+later candidate when owner visual-review measurements prove it is the limiting
+workflow. The complete rationale, exact permitted surface, exclusions, and
+success gate are in
+[`../evaluations/M12_PRODUCT_SURFACE_DECISION_2026-09-03.md`](../evaluations/M12_PRODUCT_SURFACE_DECISION_2026-09-03.md).
 
 ## Working foundation
 
@@ -83,6 +95,7 @@ The bounded M11 foundation is also complete. Current hash-bound perceptual artif
 | M9 Phase 3 native decision | The Swift/Core ML challenger passed exact public tokenizer/vector/rank parity, ready-identity, persistent-worker, reuse, and sequential resource tests. Public `.cpuOnly` improved cold load, fixture throughput, and measured memory without swap or thermal warnings, but the owner-only retrieval confirmation stopped on incomplete/stale baseline input before model work. Python/MPS remains selected; no native provider release is registered for ordinary work. |
 | M10 public document workflow | Public native text and local OCR fixture evidence is hash-bound with direct immutable `source:file` provenance and compact summary-first inspection. A QuerySpec selects only the OCR receipt, then a typed proposal passes preflight and a single-use one-item/one-byte-bounded approval before journaled move and undo restore the disposable root. No provider writes SQLite or the root. |
 | M11 pHash candidates | Current 64-bit perceptual artifacts build a transient deterministic pigeonhole-band candidate map using the stricter required hash threshold. The candidate cache is bounded by the explicit comparison limit, while every candidate still passes exact pHash and dHash Hamming checks before an inferred/unreviewed relationship is recorded. Public sparse, near-match, and dense refusal fixtures pass. |
+| M12 surface decision | The first product-surface sequence is a read-only MCP adapter over existing bounded agent-inspection operations. The decision makes no client, schema, provider, or authority change; visual-review evidence is insufficient to choose a native review client. |
 
 ## Completed M9 Phase 1
 
@@ -109,4 +122,8 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Retain the selected Python/MPS BGE provider. Reopen the Core ML decision only after a complete owner-only baseline permits the same bounded retrieval confirmation. Do not open visual-model, sensitive-media, page-level, video, MCP, or UI work without a separate scoped gate.
+Do not implement MCP or a UI in this branch. A later scoped adapter gate may
+expose only one-to-one read-only inspection operations with bounded results,
+no direct SQLite access, and zero ledger/filesystem mutation. Reconsider a
+native review client only after a bounded owner visual-review study establishes
+that agent operation is no longer the dominant proven workflow.
