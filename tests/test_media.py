@@ -9,6 +9,7 @@ pytest.importorskip("PIL")
 from PIL import Image, ImageDraw
 
 from pfi.db import Ledger
+from pfi.evidence import put_artifact
 from pfi.jobs import create_evidence_job, register_policy, register_provider, run_job
 from pfi.knowledge import build_near_duplicate_relationships, register_workflow
 from pfi.media import process_media
@@ -22,6 +23,20 @@ def _pattern(path: Path, *, quality: int) -> None:
     draw.ellipse((75, 45, 210, 180), fill="orange")
     draw.line((0, 0, 319, 199), fill="red", width=8)
     image.save(path, quality=quality)
+
+
+def _hash_fixture(ledger: Ledger, root: Path, hashes: list[tuple[str, str]]) -> dict:
+    for index, _ in enumerate(hashes):
+        (root / f"fixture-{index}.bin").write_bytes(f"public-fixture-{index}".encode())
+    scan = scan_root(ledger, root, hash_all=True)
+    rows = ledger.connection.execute("SELECT * FROM files ORDER BY relative_path").fetchall()
+    for row, (phash, dhash) in zip(rows, hashes, strict=True):
+        put_artifact(
+            ledger, file_id=row["file_id"], kind="media.perceptual-hash", provider="fixture",
+            model="fixture", version="1", confidence=1.0, payload={"phash": phash, "dhash": dhash},
+        )
+    ledger.connection.commit()
+    return scan
 
 
 def test_media_decode_refuses_pixel_budget_before_conversion(tmp_path: Path) -> None:
@@ -91,3 +106,43 @@ def test_media_fingerprints_and_near_duplicate_relationship(tmp_path: Path) -> N
         ).fetchone()
         assert row["authority"] == "inferred"
         assert row["review_status"] == "unreviewed"
+
+
+def test_near_duplicate_bands_keep_exact_threshold_matches_without_all_pairs(tmp_path: Path) -> None:
+    root = tmp_path / "public-hash-fixtures"
+    root.mkdir()
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        scan = _hash_fixture(ledger, root, [
+            ("0000000000000000", "0000000000000000"),
+            ("8000000000000000", "8000000000000000"),
+            ("ffffffffffffffff", "ffffffffffffffff"),
+        ])
+        result = build_near_duplicate_relationships(
+            ledger, scan["root_id"], phash_distance=1, dhash_distance=1, max_pairwise_comparisons=1
+        )
+        # The first two values differ in a single high bit and share the other
+        # pigeonhole band, so they remain candidates and pass exact checks.
+        assert result["possible_comparison_count"] == 3
+        assert result["candidate_pair_count"] == result["comparison_count"] == 1
+        assert result["relationship_count"] == 1
+        assert result["candidate_strategy"] == "phash-pigeonhole-bands-exact-dual-hamming"
+        relation = ledger.connection.execute("SELECT * FROM relationships").fetchone()
+        assert relation["authority"] == "inferred" and relation["review_status"] == "unreviewed"
+
+
+def test_near_duplicate_bands_skip_sparse_pairs_before_the_exact_budget(tmp_path: Path) -> None:
+    root = tmp_path / "public-sparse-hash-fixtures"
+    root.mkdir()
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        scan = _hash_fixture(ledger, root, [
+            ("0000000000000000", "0000000000000000"),
+            ("1111111111111111", "1111111111111111"),
+            ("2222222222222222", "2222222222222222"),
+            ("3333333333333333", "3333333333333333"),
+        ])
+        result = build_near_duplicate_relationships(
+            ledger, scan["root_id"], phash_distance=0, dhash_distance=0, max_pairwise_comparisons=0
+        )
+        assert result["possible_comparison_count"] == 6
+        assert result["candidate_pair_count"] == result["comparison_count"] == 0
+        assert result["relationship_count"] == 0

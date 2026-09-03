@@ -17,6 +17,7 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Added the bounded native Swift/Core ML BGE challenger with exact frozen-tokenizer coverage, immutable generated-package identity, and persistent-worker protocol hardening.
 - Added the public aggregate M9 Core ML runtime decision record; generated packages and owner-only qualification state remain outside Git.
 - Added a public, disposable M10 end-to-end document acceptance path: OCR-evidence selection, typed proposal, preflight, exact capability limits, journaled receipt move, and undo.
+- Added bounded transient M11 perceptual-hash candidate generation with deterministic pigeonhole bands, explicit candidate-pair refusal, visible comparison measurements, and retained exact dual-Hamming verification.
 
 ### Changed
 
@@ -27,6 +28,7 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Selected BGE Small as the private-corpus reference after it beat EmbeddingGemma on nDCG@3, rank-one review, throughput, memory, and vector storage; held larger whole-document expansion because every long input was truncated and M10 chunk/page retrieval is the appropriate next quality test.
 - Retained the pinned Python/MPS BGE provider after the Core ML public gate passed but the required owner-only retrieval confirmation stopped on incomplete/stale baseline input before native enrichment.
 - Promoted the public M10 fixture from contract-only OCR coverage to a complete reviewed and recoverable document workflow while retaining hash-bound provenance and summary-first inspection.
+- Replaced the all-pairs M11 pHash gate with a transient candidate map without introducing a second persisted index or changing inferred/unreviewed relationship authority.
 
 ## 0.3.0-rc1 - 2026-08-29 - M8 Headless Pipeline Lab
 

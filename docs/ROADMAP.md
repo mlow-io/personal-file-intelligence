@@ -81,7 +81,7 @@ Repository-safe foundation complete: a public disposable mixed-document fixture 
 
 Gate: owner-reviewed quality, explicit abstention, bounded decode/inference, and no cloud dependency for sensitive decisions.
 
-The only authorized M11 continuation is a repository-safe pHash/dHash candidate-generation foundation: it must preserve exact Hamming verification and inferred/unreviewed relationship state under an explicit candidate-pair budget. Visual retrieval, sensitive-media calibration, page-level work, and video remain closed.
+The repository-safe pHash/dHash candidate-generation foundation is complete: it uses a transient deterministic pigeonhole-band map from the stricter required threshold, preserves exact dual-Hamming verification and inferred/unreviewed relationship state, and refuses above an explicit candidate-pair budget. Visual retrieval, sensitive-media calibration, page-level work, video, and a persistent index remain closed.
 
 ## M12 — Product surface
 

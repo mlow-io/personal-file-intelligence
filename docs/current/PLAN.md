@@ -56,13 +56,13 @@ ledger or filesystem.
 
 ## M11 — Bounded perceptual-hash candidate generation
 
-- [ ] Build a deterministic pHash/dHash band candidate index over current,
+- [x] Build a deterministic pHash/dHash band candidate index over current,
   hash-bound perceptual evidence. It may reduce exact comparisons, but it may
   not decide a relationship.
-- [ ] Retain exact Hamming checks for both hashes and inferred/unreviewed
+- [x] Retain exact Hamming checks for both hashes and inferred/unreviewed
   relationship authority. Refuse when the generated candidate-pair cache
   exceeds the caller's explicit comparison budget.
-- [ ] Add public/disposable tests proving no false-negative candidates at the
+- [x] Add public/disposable tests proving no false-negative candidates at the
   configured Hamming threshold, a sparse set avoids its theoretical all-pairs
   cost, and dense inputs still fail closed at the budget.
 

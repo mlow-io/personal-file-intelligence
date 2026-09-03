@@ -6,7 +6,7 @@
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** M10 public document workflow is complete; proceed with the bounded public M11 pHash candidate-generation foundation
+**Current cursor:** M10 public document workflow and M11 pHash candidate-generation foundations are complete; await a separately authorized next gate
 
 ## Authority map
 
@@ -37,6 +37,8 @@ That feasibility gate now passes. Commit `79d7b61` records the isolated Python 3
 The native provider gate is complete and the deployment decision is **retain Python/MPS**. The focused Swift package exactly matched the frozen tokenizer tensors and public vector/rank thresholds, verified immutable generated-package/configuration identity in its ready frame, and passed bounded persistent-worker and fresh-ledger reuse checks. A sequential public benchmark found `.cpuOnly` faster and lower-memory than Python/MPS, while `.cpuAndGPU` and `.all` had materially worse tails; swap stayed at zero and macOS reported no thermal/performance warning. The required owner-only retrieval confirmation then stopped before native enrichment because its fresh bounded baseline was incomplete/stale. No private content or evidence entered Git, and the private gate must be rerun from a complete unchanged baseline before reconsidering adoption. The aggregate record is [`../evaluations/M9_COREML_NATIVE_RUNTIME_2026-09-03.md`](../evaluations/M9_COREML_NATIVE_RUNTIME_2026-09-03.md).
 
 The M10 repository-safe document lane is now complete. Its checked-in fixture materializes native text, a scanned-image stand-in, and a long document in disposable state; native extraction and a local command-provider OCR result flow through the ordinary job boundary. Every resulting artifact has an immutable `source:file` edge bound to the catalogued file identity and content SHA-256. Planning sees byte-bounded summaries and an OCR-evidence QuerySpec creates an immutable one-receipt selection. The typed organization compiler, preflight, exact approval limits, journaled move, and undo then prove that evidence scopes review but never grants mutation authority. This is a contract proof, not an Apple Vision accuracy evaluation or owner-archive pilot.
+
+The bounded M11 foundation is also complete. Current hash-bound perceptual artifacts build a transient deterministic pigeonhole-band candidate map from the stricter of the required pHash/dHash thresholds. Any relationship that could satisfy both thresholds remains a candidate; every candidate is then checked with the existing exact two-hash Hamming comparison. The candidate-pair cache refuses before exceeding the explicit budget, and output exposes possible versus generated comparisons and the strategy. The public fixture proves a one-bit match survives candidate generation, sparse hashes perform zero exact comparisons despite six theoretical pairs, and dense hashes refuse at the cap. The map is not persisted and does not become a second authority.
 
 ## Working foundation
 
@@ -80,6 +82,7 @@ The M10 repository-safe document lane is now complete. Its checked-in fixture ma
 | M9 Phase 3 conversion feasibility | The cached BGE release converted fully offline to a dynamic 1–512-token float32 ML Program outside Git. Frozen tokenizer tensors and provider-runtime vectors, saved-model input/output spec, nine vector cases, 27 rank checks, exact toolchain packages, and wheel artifacts all passed fail-closed validation. Core ML remains only a challenger until the Swift provider and resource matrix pass. |
 | M9 Phase 3 native decision | The Swift/Core ML challenger passed exact public tokenizer/vector/rank parity, ready-identity, persistent-worker, reuse, and sequential resource tests. Public `.cpuOnly` improved cold load, fixture throughput, and measured memory without swap or thermal warnings, but the owner-only retrieval confirmation stopped on incomplete/stale baseline input before model work. Python/MPS remains selected; no native provider release is registered for ordinary work. |
 | M10 public document workflow | Public native text and local OCR fixture evidence is hash-bound with direct immutable `source:file` provenance and compact summary-first inspection. A QuerySpec selects only the OCR receipt, then a typed proposal passes preflight and a single-use one-item/one-byte-bounded approval before journaled move and undo restore the disposable root. No provider writes SQLite or the root. |
+| M11 pHash candidates | Current 64-bit perceptual artifacts build a transient deterministic pigeonhole-band candidate map using the stricter required hash threshold. The candidate cache is bounded by the explicit comparison limit, while every candidate still passes exact pHash and dHash Hamming checks before an inferred/unreviewed relationship is recorded. Public sparse, near-match, and dense refusal fixtures pass. |
 
 ## Completed M9 Phase 1
 
@@ -89,7 +92,7 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Known implementation risks
 
-- Near-duplicate construction refuses above an explicit comparison budget; M11 now owns a public/disposable candidate-generation foundation while exact Hamming verification remains authoritative.
+- Band candidate generation is intentionally transient and bounded. A persistent/rebuildable index is not justified yet; future scale work must measure corpus size, candidate rate, memory, and exact-verification cost first.
 - Coverage is bounded-memory for agent summaries but still performs per-file evidence lookups; batched SQL is a measured optimization target.
 - The RunSpec compiler intentionally composes baseline and registered workflow jobs; evaluation/query/proposal stages remain explicit typed CLI operations rather than a general workflow engine.
 - External review exports absolute paths; privacy-preserving contact sheets/redaction remain future work.
@@ -106,4 +109,4 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Retain the selected Python/MPS BGE provider. Reopen the Core ML decision only after a complete owner-only baseline permits the same bounded retrieval confirmation. Continue only the public/disposable M11 pHash candidate-generation foundation; do not open visual-model, sensitive-media, page-level, video, MCP, or UI work.
+Retain the selected Python/MPS BGE provider. Reopen the Core ML decision only after a complete owner-only baseline permits the same bounded retrieval confirmation. Do not open visual-model, sensitive-media, page-level, video, MCP, or UI work without a separate scoped gate.

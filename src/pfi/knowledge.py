@@ -14,6 +14,7 @@ from .media import hamming_distance
 
 VALID_AUTHORITIES = {"exact", "inferred", "user"}
 VALID_REVIEW_STATES = {"unreviewed", "accepted", "rejected"}
+PERCEPTUAL_HASH_BITS = 64
 
 
 def _load_json(source: str | Path | dict[str, Any]) -> dict[str, Any]:
@@ -517,6 +518,62 @@ def build_exact_duplicate_relationships(ledger: Ledger, root_id: str | None = No
     return {"group_count": len(groups), "relationship_count": created}
 
 
+def _perceptual_hash_band_keys(value: str, maximum_distance: int) -> list[tuple[int, int, int]]:
+    """Return deterministic pigeonhole bands for a 64-bit Hamming threshold.
+
+    A pair whose distance is at most ``maximum_distance`` shares at least one
+    of ``maximum_distance + 1`` disjoint bands.  The bands only generate
+    candidates; callers must still apply the exact Hamming predicate.
+    """
+    if len(value) != PERCEPTUAL_HASH_BITS // 4:
+        raise ValueError("perceptual hashes must be 64-bit hexadecimal strings")
+    try:
+        encoded = int(value, 16)
+    except ValueError as exc:
+        raise ValueError("perceptual hashes must be 64-bit hexadecimal strings") from exc
+    if maximum_distance >= PERCEPTUAL_HASH_BITS:
+        return [(0, PERCEPTUAL_HASH_BITS, 0)]
+    band_count = maximum_distance + 1
+    base_width, extra_wide_bands = divmod(PERCEPTUAL_HASH_BITS, band_count)
+    remaining = PERCEPTUAL_HASH_BITS
+    keys = []
+    for index in range(band_count):
+        width = base_width + int(index < extra_wide_bands)
+        remaining -= width
+        keys.append((index, width, (encoded >> remaining) & ((1 << width) - 1)))
+    return keys
+
+
+def _band_candidate_pairs(
+    candidates: list[tuple[str, tuple[Any, dict[str, Any]]]], *, hash_key: str,
+    maximum_distance: int, max_pairwise_comparisons: int,
+) -> set[tuple[str, str]]:
+    """Build a bounded transient candidate cache; SQLite remains authority."""
+    buckets: dict[tuple[int, int, int], list[str]] = {}
+    for file_id, (_, payload) in candidates:
+        value = payload[hash_key]
+        if not isinstance(value, str):
+            raise ValueError(f"perceptual hash payload is missing {hash_key}")
+        for key in _perceptual_hash_band_keys(value, maximum_distance):
+            buckets.setdefault(key, []).append(file_id)
+    pairs: set[tuple[str, str]] = set()
+    for members in buckets.values():
+        for left_index, left_id in enumerate(members):
+            for right_id in members[left_index + 1:]:
+                pair = (left_id, right_id) if left_id < right_id else (right_id, left_id)
+                if pair in pairs:
+                    continue
+                if len(pairs) >= max_pairwise_comparisons:
+                    raise ValueError(
+                        "near-duplicate candidate generation requires at least "
+                        f"{len(pairs) + 1} comparisons, above the explicit budget of "
+                        f"{max_pairwise_comparisons}; "
+                        "narrow the root or raise the budget deliberately"
+                    )
+                pairs.add(pair)
+    return pairs
+
+
 def build_near_duplicate_relationships(
     ledger: Ledger, root_id: str | None = None, *, phash_distance: int = 10,
     dhash_distance: int = 10, max_files: int = 10_000,
@@ -556,43 +613,51 @@ def build_near_duplicate_relationships(
             f"near-duplicate pairwise comparison is capped at {max_files} files; narrow the root or raise the explicit limit"
         )
     candidates = sorted(latest.items())
-    estimated_comparisons = len(candidates) * (len(candidates) - 1) // 2
-    if estimated_comparisons > max_pairwise_comparisons:
-        raise ValueError(
-            "near-duplicate pairwise comparison requires "
-            f"{estimated_comparisons} comparisons, above the explicit budget of "
-            f"{max_pairwise_comparisons}; narrow the root or raise the budget deliberately"
-        )
+    possible_comparisons = len(candidates) * (len(candidates) - 1) // 2
+    # A qualifying relationship must satisfy both thresholds. Using the
+    # stricter hash's pigeonhole bands is therefore complete: any qualifying
+    # pair shares one selected band. The other hash remains an exact filter.
+    candidate_hash, candidate_distance = (
+        ("phash", phash_distance) if phash_distance <= dhash_distance
+        else ("dhash", dhash_distance)
+    )
+    candidate_pairs = _band_candidate_pairs(
+        candidates, hash_key=candidate_hash, maximum_distance=candidate_distance,
+        max_pairwise_comparisons=max_pairwise_comparisons,
+    )
     created = 0
     comparisons = 0
-    for index, (left_id, (left_row, left)) in enumerate(candidates):
-        for right_id, (right_row, right) in candidates[index + 1:]:
-            comparisons += 1
-            if left_row["current_sha256"] and left_row["current_sha256"] == right_row["current_sha256"]:
-                continue
-            phash = hamming_distance(left["phash"], right["phash"])
-            dhash = hamming_distance(left["dhash"], right["dhash"])
-            if phash > phash_distance or dhash > dhash_distance:
-                continue
-            add_relationship(
-                ledger, source_file_id=right_id, target_file_id=left_id,
-                relation_type="near-visual-duplicate-of", authority="inferred",
-                provider="pfi-perceptual-hash", model="dhash+phash", version="1",
-                confidence=max(0.0, 1.0 - max(phash, dhash) / 64),
-                evidence_artifact_id=right_row["artifact_id"], review_status="unreviewed",
-                payload={
-                    "phash_distance": phash, "dhash_distance": dhash,
-                    "thresholds": {"phash": phash_distance, "dhash": dhash_distance},
-                    "source_artifact_id": right_row["artifact_id"],
-                    "target_artifact_id": left_row["artifact_id"],
-                },
-            )
-            created += 1
+    for left_id, right_id in sorted(candidate_pairs):
+        left_row, left = latest[left_id]
+        right_row, right = latest[right_id]
+        comparisons += 1
+        if left_row["current_sha256"] and left_row["current_sha256"] == right_row["current_sha256"]:
+            continue
+        phash = hamming_distance(left["phash"], right["phash"])
+        dhash = hamming_distance(left["dhash"], right["dhash"])
+        if phash > phash_distance or dhash > dhash_distance:
+            continue
+        add_relationship(
+            ledger, source_file_id=right_id, target_file_id=left_id,
+            relation_type="near-visual-duplicate-of", authority="inferred",
+            provider="pfi-perceptual-hash", model="dhash+phash", version="1",
+            confidence=max(0.0, 1.0 - max(phash, dhash) / 64),
+            evidence_artifact_id=right_row["artifact_id"], review_status="unreviewed",
+            payload={
+                "phash_distance": phash, "dhash_distance": dhash,
+                "thresholds": {"phash": phash_distance, "dhash": dhash_distance},
+                "source_artifact_id": right_row["artifact_id"],
+                "target_artifact_id": left_row["artifact_id"],
+            },
+        )
+        created += 1
     return {
-        "candidate_file_count": len(candidates), "comparison_count": comparisons,
+        "candidate_file_count": len(candidates), "possible_comparison_count": possible_comparisons,
+        "candidate_pair_count": len(candidate_pairs), "comparison_count": comparisons,
         "relationship_count": created, "phash_distance": phash_distance,
         "dhash_distance": dhash_distance,
         "comparison_budget": max_pairwise_comparisons,
+        "candidate_strategy": f"{candidate_hash}-pigeonhole-bands-exact-dual-hamming",
     }
 
 
