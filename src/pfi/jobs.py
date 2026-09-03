@@ -568,6 +568,8 @@ def execute_provider_request(
                 list(config["command"]),
                 timeout_seconds=int(config.get("timeout_seconds", 120)),
                 repository_relative=bool(config.get("repository_relative", False)),
+                expected_ready=config.get("worker_ready_contract"),
+                stderr_tail_bytes=int(config.get("stderr_tail_bytes", 4096)),
             )
             runtimes[release_id] = runtime
         try:
