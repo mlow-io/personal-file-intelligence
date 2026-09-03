@@ -72,6 +72,8 @@ User corrections are a separate authority layer and preserve the model record th
 
 Schema v14 makes completed evidence append-only in both code and SQLite triggers. An identical retry reuses identity; changed output, input, release, or configuration creates another generation. Immutable content evidence is keyed by SHA-256 and can be materialized for several file occurrences, while paths, corrections, selections, and organization decisions remain occurrence-scoped. Workflow and provider releases resolve before job creation, and every item stays pinned even if the current provider later changes.
 
+Every job-owned artifact also records a direct immutable `source:file` provenance edge in the same completion transaction. The edge names the catalogued occurrence and exact input SHA-256, so an inspector need not infer source identity from an artifact lookup field or provider payload. This remains evidence provenance; it does not authorize a filesystem mutation.
+
 Schema v15 adds structured per-item evaluation measurements. The M9 text lane imports root-relative, hash-pinned retrieval manifests, embeds documents through ordinary durable jobs, ranks queries against canonical release-specific vector artifacts, and persists quality, latency, throughput, memory, storage, failure, and privacy measurements. BGE Small and EmbeddingGemma are offline persistent-worker reference contracts; their tokenizer/task prompt, truncation, pooling, normalization, dtype, dimensions, model revision, and artifact hash are explicit and immutable.
 
 ## Resumable execution and providers

@@ -1,4 +1,4 @@
-# M9 Text-Embedding Qualification Status
+# M10/M11 Bounded Foundations Status
 
 **Updated:** September 3, 2026
 
@@ -6,7 +6,7 @@
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** M9 Core ML challenger retained; resume M10 only in its isolated document-workflow lane
+**Current cursor:** M10 public document workflow is complete; proceed with the bounded public M11 pHash candidate-generation foundation
 
 ## Authority map
 
@@ -35,6 +35,8 @@ Read-only toolchain reconnaissance found that the cached BGE snapshot is complet
 That feasibility gate now passes. Commit `79d7b61` records the isolated Python 3.10/Core ML toolchain, exact 30-wheel artifact manifest, offline dynamic-shape float32 conversion recipe, frozen provider-runtime vectors, saved-model spec checks, and fail-closed cleanup. The external 132,986,889-byte package with digest `657c80e72e8280fee0aed1e98364d94d3fddbc9a6890d8a14967b8c3459b00e8` passed nine public vector comparisons and 27 non-tie rank checks under requested `.cpuOnly`: worst maximum absolute error `2.31e-7`, worst RMSE `6.71e-8`, and minimum cosine `0.9999999999991`. These numbers prove conversion parity, not native-tokenizer parity, runtime superiority, or actual hardware placement.
 
 The native provider gate is complete and the deployment decision is **retain Python/MPS**. The focused Swift package exactly matched the frozen tokenizer tensors and public vector/rank thresholds, verified immutable generated-package/configuration identity in its ready frame, and passed bounded persistent-worker and fresh-ledger reuse checks. A sequential public benchmark found `.cpuOnly` faster and lower-memory than Python/MPS, while `.cpuAndGPU` and `.all` had materially worse tails; swap stayed at zero and macOS reported no thermal/performance warning. The required owner-only retrieval confirmation then stopped before native enrichment because its fresh bounded baseline was incomplete/stale. No private content or evidence entered Git, and the private gate must be rerun from a complete unchanged baseline before reconsidering adoption. The aggregate record is [`../evaluations/M9_COREML_NATIVE_RUNTIME_2026-09-03.md`](../evaluations/M9_COREML_NATIVE_RUNTIME_2026-09-03.md).
+
+The M10 repository-safe document lane is now complete. Its checked-in fixture materializes native text, a scanned-image stand-in, and a long document in disposable state; native extraction and a local command-provider OCR result flow through the ordinary job boundary. Every resulting artifact has an immutable `source:file` edge bound to the catalogued file identity and content SHA-256. Planning sees byte-bounded summaries and an OCR-evidence QuerySpec creates an immutable one-receipt selection. The typed organization compiler, preflight, exact approval limits, journaled move, and undo then prove that evidence scopes review but never grants mutation authority. This is a contract proof, not an Apple Vision accuracy evaluation or owner-archive pilot.
 
 ## Working foundation
 
@@ -77,6 +79,7 @@ The native provider gate is complete and the deployment decision is **retain Pyt
 | M9 Phase 2 decision | Both offline releases completed sequentially with 12/12 vector coverage, eight evaluated queries, zero failures/uploads, no swap, and fresh-process zero-item reuse. BGE achieved nDCG@3 0.9880 versus Gemma 0.9437, exact grade-3 top-one results on 8/8 queries versus 7/8, about 9.7× document throughput, lower peak memory, and half the vector storage. BGE is selected; larger whole-document testing is held because every long input was truncated and M10 chunk/page retrieval is the correct next quality intervention. |
 | M9 Phase 3 conversion feasibility | The cached BGE release converted fully offline to a dynamic 1–512-token float32 ML Program outside Git. Frozen tokenizer tensors and provider-runtime vectors, saved-model input/output spec, nine vector cases, 27 rank checks, exact toolchain packages, and wheel artifacts all passed fail-closed validation. Core ML remains only a challenger until the Swift provider and resource matrix pass. |
 | M9 Phase 3 native decision | The Swift/Core ML challenger passed exact public tokenizer/vector/rank parity, ready-identity, persistent-worker, reuse, and sequential resource tests. Public `.cpuOnly` improved cold load, fixture throughput, and measured memory without swap or thermal warnings, but the owner-only retrieval confirmation stopped on incomplete/stale baseline input before model work. Python/MPS remains selected; no native provider release is registered for ordinary work. |
+| M10 public document workflow | Public native text and local OCR fixture evidence is hash-bound with direct immutable `source:file` provenance and compact summary-first inspection. A QuerySpec selects only the OCR receipt, then a typed proposal passes preflight and a single-use one-item/one-byte-bounded approval before journaled move and undo restore the disposable root. No provider writes SQLite or the root. |
 
 ## Completed M9 Phase 1
 
@@ -86,7 +89,7 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Known implementation risks
 
-- Near-duplicate construction now refuses above an explicit comparison budget, but bounded candidate generation is not yet implemented.
+- Near-duplicate construction refuses above an explicit comparison budget; M11 now owns a public/disposable candidate-generation foundation while exact Hamming verification remains authoritative.
 - Coverage is bounded-memory for agent summaries but still performs per-file evidence lookups; batched SQL is a measured optimization target.
 - The RunSpec compiler intentionally composes baseline and registered workflow jobs; evaluation/query/proposal stages remain explicit typed CLI operations rather than a general workflow engine.
 - External review exports absolute paths; privacy-preserving contact sheets/redaction remain future work.
@@ -103,4 +106,4 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Retain the selected Python/MPS BGE provider. Reopen the Core ML decision only after a complete owner-only baseline permits the same bounded retrieval confirmation; otherwise continue M10 document work in its isolated lane without changing the embedding contract.
+Retain the selected Python/MPS BGE provider. Reopen the Core ML decision only after a complete owner-only baseline permits the same bounded retrieval confirmation. Continue only the public/disposable M11 pHash candidate-generation foundation; do not open visual-model, sensitive-media, page-level, video, MCP, or UI work.

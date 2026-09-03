@@ -1,6 +1,6 @@
 # Product and Engineering Roadmap
 
-**Updated:** August 31, 2026
+**Updated:** September 3, 2026
 
 PFI turns repeated agent perception into durable, versioned local evidence. Every phase must improve usefulness without sacrificing responsiveness, reproducibility, privacy, resumability, or the existing mutation boundary.
 
@@ -71,6 +71,8 @@ Public tokenizer/vector and resource gates passed for the external Core ML chall
 
 Gate: repeated real workflows save time while staying within memory/thermal budgets and requiring no conversational reconstruction of prior evidence.
 
+Repository-safe foundation complete: a public disposable mixed-document fixture now proves native extraction, local OCR contract persistence, immutable `source:file` provenance, bounded summaries, evidence-scoped selection, typed proposal, preflight, one-use approval, journaled move, and undo. This does not qualify Vision accuracy, selected-embedding page/chunk retrieval, or a real owner archive.
+
 ## M11 — Visual and sensitive intelligence
 
 - Qualify CLIP/SigLIP-style retrieval after the document lane is stable.
@@ -78,6 +80,8 @@ Gate: repeated real workflows save time while staying within memory/thermal budg
 - Add pHash candidate indexing or an approximate vector index only after measured corpus thresholds justify it; SQLite remains authority.
 
 Gate: owner-reviewed quality, explicit abstention, bounded decode/inference, and no cloud dependency for sensitive decisions.
+
+The only authorized M11 continuation is a repository-safe pHash/dHash candidate-generation foundation: it must preserve exact Hamming verification and inferred/unreviewed relationship state under an explicit candidate-pair budget. Visual retrieval, sensitive-media calibration, page-level work, and video remain closed.
 
 ## M12 — Product surface
 
