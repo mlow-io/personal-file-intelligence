@@ -1,0 +1,146 @@
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+from pfi.db import Ledger
+from pfi.jobs import create_evidence_job, register_policy, register_provider, run_job
+from pfi.knowledge import artifact_provenance, evidence_coverage, register_workflow
+from pfi.scanner import scan_root
+from pfi.search import create_selection
+from pfi.summaries import evidence_summary, job_summary, selection_summary
+
+
+FIXTURE_PATH = Path(__file__).parent / "fixtures" / "m10" / "document-workflow.v1.json"
+OCR_PROVIDER = Path(__file__).parents[1] / "examples" / "providers" / "m10_fixture_local_ocr.py"
+
+
+def _fixture() -> dict:
+    return json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
+
+
+def _materialize_fixture(root: Path, definition: dict) -> dict[str, str]:
+    expected_text: dict[str, str] = {}
+    for document in definition["documents"]:
+        path = root / document["relative_path"]
+        if document["kind"] == "scanned_image":
+            path.write_bytes(bytes.fromhex(document["bytes_hex"]))
+            continue
+        if document["kind"] == "native_text_long":
+            text = document["text_prefix"] + document["repeat_line"] * document["repeat_count"]
+        else:
+            text = document["text"]
+        path.write_text(text, encoding="utf-8")
+        expected_text[document["relative_path"]] = text
+    return expected_text
+
+
+def test_m10_document_workflow_has_hash_bound_provenance_and_bounded_summaries(tmp_path: Path) -> None:
+    """A document agent sees compact handles first; document bodies stay in evidence.
+
+    The fixture OCR process stands in only for a local Vision invocation.  It
+    tests the contract and persistence boundary on every host, while the native
+    Apple Vision provider remains separately build-validated on macOS.
+    """
+    definition = _fixture()
+    assert definition["schema_version"] == 1
+    root = tmp_path / "public-document-fixtures"
+    root.mkdir()
+    expected_text = _materialize_fixture(root, definition)
+
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        scan = scan_root(ledger, root, hash_all=True)
+        register_workflow(ledger, {
+            "schema_version": 1,
+            "name": "m10-document-fixture",
+            "version": "1",
+            "description": "Public M10 acceptance: extract native text and OCR scanned images locally.",
+            "requirements": [
+                {
+                    "kind": "text.extract",
+                    "provider": "native-text",
+                    "applies_to": {"extensions": [".txt"], "requires_content_sha256": True},
+                    "config": {"evidence_scope": "content"},
+                },
+                {
+                    "kind": "document.ocr",
+                    "provider": "fixture-local-ocr",
+                    "applies_to": {"extensions": [".png"], "requires_content_sha256": True},
+                    "config": {"evidence_scope": "content", "structured_output": ["text", "paragraphs", "tables", "lists"]},
+                },
+            ],
+        })
+        register_provider(ledger, {
+            "schema_version": 1,
+            "provider_id": "native-text",
+            "adapter": "builtin-text",
+            "capabilities": [{"kind": "text.extract", "local": True}],
+            "config": {"max_extracted_bytes": 16_384},
+        })
+        register_provider(ledger, {
+            "schema_version": 1,
+            "provider_id": "fixture-local-ocr",
+            "adapter": "command-json",
+            "capabilities": [{"kind": "document.ocr", "local": True, "privacy": "local"}],
+            "config": {"command": [sys.executable, str(OCR_PROVIDER)], "timeout_seconds": 5},
+            "resources": {"max_batch_items": 1, "max_batch_input_bytes": 1024 * 1024, "estimated_peak_item_bytes": 1024},
+        })
+        register_policy(ledger, {
+            "name": "m10-local-fixture",
+            "version": "1",
+            "tiers": [
+                {"provider": "native-text", "kinds": ["text.extract"]},
+                {"provider": "fixture-local-ocr", "kinds": ["document.ocr"], "minimum_confidence": 0.7},
+            ],
+        })
+
+        # Agent planning starts from bounded metadata, never a concatenated
+        # corpus.  The only way to obtain a body is via a deliberate artifact
+        # inspection handle after the plan is scoped.
+        before = evidence_summary(ledger, "m10-document-fixture", root_id=scan["root_id"], limit=2, max_bytes=4096)
+        assert before["need_count"] == 3
+        assert before["byte_count"] <= 4096 and before["truncated"] is True
+        assert all("payload" not in item for item in before["items"])
+        selection = selection_summary(ledger, create_selection(
+            ledger,
+            file_ids=[row["file_id"] for row in ledger.connection.execute("SELECT file_id FROM files ORDER BY relative_path")],
+            query={"reason": "public M10 document fixture"},
+            root_id=scan["root_id"],
+        )["selection_id"], limit=2, max_bytes=4096)
+        assert selection["byte_count"] <= 4096
+        assert all("content_sha256" in item and "payload" not in item for item in selection["items"])
+
+        job = create_evidence_job(
+            ledger, workflow="m10-document-fixture", policy="m10-local-fixture", root_id=scan["root_id"]
+        )
+        assert run_job(ledger, job["job_id"], worker_id="pytest-m10", resource_profile="interactive")["state"] == "completed"
+        assert evidence_coverage(ledger, workflow="m10-document-fixture", root_id=scan["root_id"])["ready"] is True
+
+        summary = job_summary(ledger, job["job_id"], limit=2, max_bytes=4096)
+        assert summary["state"] == "completed" and summary["byte_count"] <= 4096
+        assert all("payload" not in item for item in summary["items"])
+
+        rows = ledger.connection.execute(
+            """
+            SELECT a.*, f.relative_path, f.content_sha256 FROM artifacts a
+            JOIN files f ON f.file_id=a.file_id ORDER BY f.relative_path
+            """
+        ).fetchall()
+        assert len(rows) == 3
+        for row in rows:
+            assert row["input_hash"] == row["content_sha256"]
+            provenance = artifact_provenance(ledger, row["artifact_id"])
+            assert any(
+                input_row["role"] == "source:file"
+                and input_row["input_file_id"] == row["file_id"]
+                and input_row["input_hash"] == row["content_sha256"]
+                for input_row in provenance["inputs"]
+            )
+
+        payloads = {row["relative_path"]: json.loads(row["payload_json"]) for row in rows}
+        assert payloads["native-note.txt"]["text"] == expected_text["native-note.txt"]
+        assert payloads["mixed-long-document.txt"]["text"] == expected_text["mixed-long-document.txt"]
+        assert len(payloads["mixed-long-document.txt"]["text"]) >= 6000
+        assert payloads["scanned-receipt.png"] == definition["documents"][1]["ocr_result"]
+        assert ledger.connection.execute("SELECT COUNT(*) FROM transactions").fetchone()[0] == 0

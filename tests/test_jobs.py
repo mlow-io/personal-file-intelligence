@@ -607,7 +607,9 @@ def test_evidence_dependency_unblocks_and_records_vector_provenance(tmp_path: Pa
         ).fetchone()
         assert vector["dims"] == 3
         assert "embedding" not in json.loads(vector["payload_json"])
-        assert ledger.connection.execute("SELECT COUNT(*) FROM artifact_inputs").fetchone()[0] == 1
+        # Each completed job artifact has a direct immutable source-file edge;
+        # the embedding has an additional explicit upstream text-evidence edge.
+        assert ledger.connection.execute("SELECT COUNT(*) FROM artifact_inputs").fetchone()[0] == 3
         release = register_model_release(
             ledger,
             {

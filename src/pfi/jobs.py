@@ -717,6 +717,22 @@ def _finish_result(ledger: Ledger, item: dict[str, Any], result: dict[str, Any])
             result_hash=result_hash,
         )
         _completion_checkpoint("artifact")
+        # Every job-owned artifact is anchored to the exact catalogued source
+        # file as well as to any upstream evidence.  `artifacts.file_id` is
+        # useful for lookup, but an immutable provenance edge makes the source
+        # identity explicit to an inspector without reconstructing it from the
+        # artifact row.  The edge is written in the same transaction as the
+        # artifact, vector, job item, and attempt state so a completed artifact
+        # can never be observed without its source binding.
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO artifact_inputs(
+                artifact_id, input_artifact_id, input_file_id, role, input_hash, created_at
+            ) VALUES(?, NULL, ?, 'source:file', ?, ?)
+            """,
+            (artifact_id, item["file_id"], request["content_sha256"], now),
+        )
+        _completion_checkpoint("source-provenance")
         if embedding is not None:
             connection.execute(
                 """

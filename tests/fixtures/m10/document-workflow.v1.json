@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "fixture_set": "m10-document-workflow",
+  "version": "1",
+  "purpose": "Public, no-network acceptance inputs for native extraction, local OCR provenance, and bounded ledger inspection.",
+  "documents": [
+    {
+      "id": "native-note",
+      "relative_path": "native-note.txt",
+      "kind": "native_text",
+      "text": "Project Cedar\nBudget review is scheduled for September 15.\nOwner: Alex.\n",
+      "expected": {
+        "evidence_kind": "text.extract",
+        "provider": "native-text",
+        "extractor": "builtin-text"
+      }
+    },
+    {
+      "id": "scanned-receipt",
+      "relative_path": "scanned-receipt.png",
+      "kind": "scanned_image",
+      "bytes_hex": "89504e470d0a1a0a5046492d4d31302d46495854555245",
+      "ocr_result": {
+        "text": "Cedar Market\nReceipt 0042\nTotal $18.50",
+        "character_count": 38,
+        "engine": "fixture-local-ocr",
+        "documents": [
+          {
+            "title": "Receipt 0042",
+            "text": "Cedar Market\nReceipt 0042\nTotal $18.50",
+            "paragraphs": ["Cedar Market", "Receipt 0042", "Total $18.50"],
+            "tables": [],
+            "lists": [],
+            "confidence": 0.98
+          }
+        ]
+      },
+      "expected": {
+        "evidence_kind": "document.ocr",
+        "provider": "fixture-local-ocr",
+        "privacy_scope": "local"
+      }
+    },
+    {
+      "id": "mixed-long-document",
+      "relative_path": "mixed-long-document.txt",
+      "kind": "native_text_long",
+      "text_prefix": "Project Cedar archive\nSection: receipts, notes, and follow-up tasks.\n",
+      "repeat_line": "This public fixture is intentionally repetitive so acceptance can prove bounded summary-first inspection without carrying document bodies into agent context.\n",
+      "repeat_count": 48,
+      "expected": {
+        "evidence_kind": "text.extract",
+        "provider": "native-text",
+        "extractor": "builtin-text",
+        "minimum_characters": 6000
+      }
+    }
+  ]
+}
