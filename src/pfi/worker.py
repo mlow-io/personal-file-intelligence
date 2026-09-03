@@ -167,6 +167,11 @@ class PersistentJSONLWorker:
     def execute(self, requests: list[dict[str, Any]], *, max_batch_items: int, max_batch_bytes: int) -> list[dict[str, Any]]:
         if not requests or len(requests) > max_batch_items:
             raise ValueError("persistent worker batch item count is outside its declared bound")
+        request_ids = [request.get("request_id") for request in requests]
+        if any(not isinstance(request_id, str) or not request_id for request_id in request_ids):
+            raise ValueError("persistent worker requests require non-empty request_id values")
+        if len(set(request_ids)) != len(request_ids):
+            raise ValueError("persistent worker batch contains duplicate request_id values")
         encoded_requests = canonical_json(requests).encode("utf-8")
         if len(encoded_requests) > max_batch_bytes:
             raise ValueError("persistent worker batch exceeds its declared byte bound")

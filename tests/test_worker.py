@@ -124,3 +124,139 @@ def test_ready_contract_rejects_reserved_or_non_object_values() -> None:
         PersistentJSONLWorker(
             ["unused"], timeout_seconds=1, expected_ready={"type": "not-ready"}
         )
+
+
+def _request(request_id: str) -> dict:
+    return {
+        "schema_version": 1,
+        "request_id": request_id,
+        "provider_id": "fixture",
+        "kind": "fixture.kind",
+        "file_id": f"file-{request_id}",
+        "absolute_path": "/private/fixture",
+    }
+
+
+def test_worker_rejects_duplicate_request_ids_before_starting_a_process(tmp_path: Path) -> None:
+    worker_path = _worker_script(tmp_path / "should_not_start.py", "raise AssertionError('must not start')")
+    runtime = PersistentJSONLWorker([sys.executable, str(worker_path)], timeout_seconds=1)
+    with pytest.raises(ValueError, match="duplicate request_id"):
+        runtime.execute([_request("same"), _request("same")], max_batch_items=2, max_batch_bytes=4096)
+    assert runtime.process is None
+
+
+def test_worker_accepts_out_of_order_results_and_preserves_request_order(tmp_path: Path) -> None:
+    worker_path = _worker_script(
+        tmp_path / "reordered.py",
+        """
+import json, sys
+print(json.dumps({'schema_version': 1, 'type': 'ready'}), flush=True)
+for line in sys.stdin:
+    frame = json.loads(line)
+    if frame.get('type') == 'shutdown': break
+    print(json.dumps({'schema_version': 1, 'type': 'heartbeat', 'batch_id': frame['batch_id']}), flush=True)
+    for request in reversed(frame['requests']):
+        result = {'schema_version': 1, 'status': 'completed', 'confidence': 1.0,
+                  'model': 'fixture', 'version': '1', 'payload': {'value': request['request_id']},
+                  'privacy': {'scope': 'local', 'bytes_uploaded': 0}}
+        print(json.dumps({'schema_version': 1, 'type': 'result', 'batch_id': frame['batch_id'],
+                          'request_id': request['request_id'], 'result': result}), flush=True)
+""",
+    )
+    runtime = PersistentJSONLWorker([sys.executable, str(worker_path)], timeout_seconds=2)
+    try:
+        results = runtime.execute([_request("first"), _request("second")], max_batch_items=2, max_batch_bytes=4096)
+    finally:
+        runtime.close()
+    assert [result["payload"]["value"] for result in results] == ["first", "second"]
+
+
+@pytest.mark.parametrize("result_id", ["unknown", "one"])
+def test_worker_rejects_unknown_or_duplicate_results(tmp_path: Path, result_id: str) -> None:
+    worker_path = _worker_script(
+        tmp_path / f"bad-{result_id}.py",
+        f"""
+import json, sys
+print(json.dumps({{'schema_version': 1, 'type': 'ready'}}), flush=True)
+for line in sys.stdin:
+    frame = json.loads(line)
+    if frame.get('type') == 'shutdown': break
+    result = {{'schema_version': 1, 'status': 'completed', 'confidence': 1.0,
+              'model': 'fixture', 'version': '1', 'payload': {{}},
+              'privacy': {{'scope': 'local', 'bytes_uploaded': 0}}}}
+    for request_id in ['{result_id}', '{result_id}']:
+        print(json.dumps({{'schema_version': 1, 'type': 'result', 'batch_id': frame['batch_id'],
+                          'request_id': request_id, 'result': result}}), flush=True)
+""",
+    )
+    runtime = PersistentJSONLWorker([sys.executable, str(worker_path)], timeout_seconds=2)
+    requests = [_request("one"), _request("two")] if result_id == "one" else [_request("one")]
+    try:
+        with pytest.raises(ValueError, match="duplicate or unknown"):
+            runtime.execute(requests, max_batch_items=2, max_batch_bytes=4096)
+    finally:
+        runtime.close()
+
+
+@pytest.mark.parametrize("body, error", [
+    ("sys.stdout.write('{not-json}\\n'); sys.stdout.flush()", "malformed JSON"),
+    ("sys.stdout.buffer.write(b'x' * 1048577); sys.stdout.buffer.flush()", "frame exceeds"),
+])
+def test_worker_reaps_malformed_or_oversized_output(tmp_path: Path, body: str, error: str) -> None:
+    worker_path = _worker_script(
+        tmp_path / "malformed.py",
+        f"""
+import json, sys
+print(json.dumps({{'schema_version': 1, 'type': 'ready'}}), flush=True)
+for line in sys.stdin:
+    if json.loads(line).get('type') == 'shutdown': break
+    {body}
+""",
+    )
+    runtime = PersistentJSONLWorker([sys.executable, str(worker_path)], timeout_seconds=2)
+    try:
+        with pytest.raises(ValueError, match=error):
+            runtime.execute([_request("one")], max_batch_items=1, max_batch_bytes=4096)
+    finally:
+        runtime.close()
+    assert runtime.process is None
+
+
+def test_worker_timeout_and_mid_batch_exit_are_reaped(tmp_path: Path) -> None:
+    timeout_path = _worker_script(
+        tmp_path / "timeout.py",
+        """
+import json, sys, time
+print(json.dumps({'schema_version': 1, 'type': 'ready'}), flush=True)
+for line in sys.stdin:
+    if json.loads(line).get('type') == 'shutdown': break
+    time.sleep(5)
+""",
+    )
+    timeout = PersistentJSONLWorker([sys.executable, str(timeout_path)], timeout_seconds=0.15)
+    try:
+        with pytest.raises(TimeoutError, match="timed out"):
+            timeout.execute([_request("one")], max_batch_items=1, max_batch_bytes=4096)
+    finally:
+        timeout.close()
+    assert timeout.process is None
+
+    exit_path = _worker_script(
+        tmp_path / "exit.py",
+        """
+import json, sys
+print(json.dumps({'schema_version': 1, 'type': 'ready'}), flush=True)
+for line in sys.stdin:
+    frame = json.loads(line)
+    if frame.get('type') == 'shutdown': break
+    print(json.dumps({'schema_version': 1, 'type': 'heartbeat', 'batch_id': frame['batch_id']}), flush=True)
+    raise SystemExit(23)
+""",
+    )
+    exited = PersistentJSONLWorker([sys.executable, str(exit_path)], timeout_seconds=2)
+    try:
+        with pytest.raises(ValueError, match="exited with code 23"):
+            exited.execute([_request("one")], max_batch_items=1, max_batch_bytes=4096)
+    finally:
+        exited.close()
+    assert exited.process is None

@@ -21,16 +21,6 @@ def _peak_rss_bytes() -> int:
     return value if sys.platform == "darwin" else value * 1024
 
 
-def _ready_contract() -> dict[str, Any]:
-    raw = os.environ.get("PFI_WORKER_READY_CONTRACT")
-    if raw is None:
-        return {}
-    value = json.loads(raw)
-    if not isinstance(value, dict) or any(key in value for key in {"schema_version", "type"}):
-        raise ValueError("invalid worker ready contract")
-    return value
-
-
 def _text(request: dict[str, Any]) -> str:
     for evidence in request.get("evidence_inputs", []):
         if evidence.get("kind") in {"text.extract", "document.ocr"}:
@@ -224,16 +214,16 @@ def main() -> None:
     args = _arguments()
     started = time.perf_counter()
     embedder = Embedder(args)
-    ready = {
-        "schema_version": 1,
-        "type": "ready",
-        "model": args.model,
-        "revision": args.revision,
-        "observed_memory_bytes": _peak_rss_bytes(),
-        "model_load_ms": (time.perf_counter() - started) * 1000,
-    }
-    ready.update(_ready_contract())
-    _emit(ready)
+    _emit(
+        {
+            "schema_version": 1,
+            "type": "ready",
+            "model": args.model,
+            "revision": args.revision,
+            "observed_memory_bytes": _peak_rss_bytes(),
+            "model_load_ms": (time.perf_counter() - started) * 1000,
+        }
+    )
     for line in sys.stdin:
         frame = json.loads(line)
         if frame.get("type") == "shutdown":
