@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "provider_id": "coreml-bge-small-en-v1.5",
+  "model_id": "BAAI/bge-small-en-v1.5",
+  "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+  "converted_artifact_sha256": "657c80e72e8280fee0aed1e98364d94d3fddbc9a6890d8a14967b8c3459b00e8",
+  "fixture_sha256": "ede68a7f7a679bb07d412991e031038a6caabf087f5a94b8633962d410921845",
+  "conversion_lock_sha256": "f24a6df59021046c2c30429e3746a0249d1c4125addcd56ad7c45232db84d57f",
+  "preprocessing_contract_sha256": "83b8c0a3f5d59fed1e412068ba50d31198ee5f237f675992baa76262914673bf",
+  "output_schema_sha256": "61a9687f17d57a4d9044faa638419caf7425d802d5149338cb5e3d9fae77c827",
+  "vocabulary_sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+}
