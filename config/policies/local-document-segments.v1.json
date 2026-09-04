@@ -1,0 +1,10 @@
+{
+  "name": "local-document-segments",
+  "version": "1",
+  "description": "Use local native extraction or Apple Vision OCR, then bounded cached BGE document segments.",
+  "tiers": [
+    {"provider": "native-text", "kinds": ["text.extract"], "minimum_confidence": 1.0, "max_attempts": 2, "privacy": "local"},
+    {"provider": "apple-vision-ocr", "kinds": ["document.ocr"], "minimum_confidence": 0.7, "max_attempts": 2, "privacy": "local"},
+    {"provider": "bge-small-en-v1.5-segments", "kinds": ["embedding.text.segment"], "minimum_confidence": 1.0, "max_attempts": 2, "privacy": "local"}
+  ]
+}

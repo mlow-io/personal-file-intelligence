@@ -267,6 +267,8 @@ def reuse_content_evidence(
     kind: str,
     provider: str,
     provider_release_id: str,
+    job_id: str | None = None,
+    max_total_segments: int | None = None,
 ) -> str | None:
     """Materialize immutable byte-derived evidence for another file occurrence."""
     file_row = ledger.connection.execute(
@@ -321,6 +323,39 @@ def reuse_content_evidence(
                 source_vector["normalization"], source_vector["vector_blob"], utc_now(),
             ),
         )
+    source_segments = ledger.connection.execute(
+        """
+        SELECT sv.* FROM segment_vector_artifacts sv
+        JOIN artifacts a ON a.artifact_id=sv.artifact_id
+        WHERE a.content_evidence_id=? ORDER BY a.created_at, sv.ordinal
+        """,
+        (evidence["content_evidence_id"],),
+    ).fetchall()
+    if source_segments:
+        if job_id is not None and max_total_segments is not None:
+            existing_count = ledger.connection.execute(
+                "SELECT COUNT(*) FROM segment_vector_artifacts WHERE job_id=?", (job_id,)
+            ).fetchone()[0]
+            if existing_count + len(source_segments) > max_total_segments:
+                raise ValueError(
+                    f"segment job would store {existing_count + len(source_segments)} vectors above explicit limit {max_total_segments}"
+                )
+        for source in source_segments:
+            ledger.connection.execute(
+                """
+                INSERT OR IGNORE INTO segment_vector_artifacts(
+                    segment_vector_id, artifact_id, job_id, ordinal, source_kind,
+                    character_start, character_end, text_sha256, token_count, dims,
+                    dtype, normalization, vector_blob, created_at
+                ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(uuid.uuid4()), artifact_id, job_id, source["ordinal"], source["source_kind"],
+                    source["character_start"], source["character_end"], source["text_sha256"],
+                    source["token_count"], source["dims"], source["dtype"], source["normalization"],
+                    source["vector_blob"], utc_now(),
+                ),
+            )
     return artifact_id
 
 

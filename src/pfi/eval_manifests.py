@@ -81,6 +81,9 @@ def import_retrieval_manifest(
     version = str(spec.get("version", "")).strip()
     if not name or not version:
         raise ValueError("retrieval manifest requires a name and version")
+    evidence_kind = str(spec.get("evidence_kind", "embedding.text"))
+    if evidence_kind not in {"embedding.text", "embedding.text.segment", "embedding.visual"}:
+        raise ValueError("retrieval manifest evidence_kind is unsupported")
     limits = _limits(spec)
     candidates = spec.get("candidate_paths")
     queries = spec.get("queries")
@@ -193,6 +196,7 @@ def import_retrieval_manifest(
                 "name": name,
                 "version": version,
                 "candidate_snapshot_hash": stable_hash(candidate_snapshot),
+                "evidence_kind": evidence_kind,
             },
         )
     items = []
@@ -216,7 +220,7 @@ def import_retrieval_manifest(
             "name": name,
             "version": version,
             "task": "retrieval",
-            "evidence_kind": "embedding.text",
+            "evidence_kind": evidence_kind,
             "description": str(spec.get("description", "")),
             "metrics": {"k": ks},
             "actor": str(spec.get("actor", "human")),

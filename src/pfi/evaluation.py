@@ -379,6 +379,8 @@ def _eval_request(ledger: Ledger, row: Any, eval_set: Any, release: Any) -> dict
             },
         }
     )
+    if eval_set["task"] == "retrieval":
+        request["task"] = "search_query"
     if row["file_id"]:
         file_row = ledger.connection.execute(
             """

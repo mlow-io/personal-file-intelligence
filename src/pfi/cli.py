@@ -220,7 +220,10 @@ def build_parser() -> argparse.ArgumentParser:
     vector = commands.add_parser("vector-search", help="Search artifact-bound vectors with a pinned model release")
     vector.add_argument("query")
     vector.add_argument("--release", required=True)
-    vector.add_argument("--kind", required=True, choices=["embedding.text", "embedding.visual"])
+    vector.add_argument(
+        "--kind", required=True,
+        choices=["embedding.text", "embedding.text.segment", "embedding.visual"],
+    )
     vector.add_argument("--root")
     vector.add_argument("--limit", type=int, default=25)
     vector.add_argument("--save-selection", action="store_true")

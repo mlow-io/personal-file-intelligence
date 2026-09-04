@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "name": "text-retrieval-bge-small-segments",
+  "version": "1",
+  "requirements": [
+    {
+      "kind": "text.extract",
+      "required": true,
+      "applies_to": {"extensions": [".txt", ".md", ".csv", ".json", ".pdf", ".docx"]},
+      "config": {"evidence_scope": "content"}
+    },
+    {
+      "kind": "embedding.text.segment",
+      "provider": "bge-small-en-v1.5-segments",
+      "required": true,
+      "applies_to": {"extensions": [".txt", ".md", ".csv", ".json", ".pdf", ".docx"]},
+      "config": {
+        "input_evidence": ["text.extract"],
+        "evidence_scope": "content",
+        "segmenter": {
+          "version": "1",
+          "source_kinds": ["text.extract"],
+          "max_tokens": 384,
+          "max_segments_per_file": 64,
+          "max_total_segments": 1000
+        }
+      }
+    }
+  ]
+}

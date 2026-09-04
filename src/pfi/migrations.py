@@ -710,6 +710,44 @@ MIGRATIONS: tuple[Migration, ...] = (
         ALTER TABLE eval_results ADD COLUMN measurements_json TEXT NOT NULL DEFAULT '{}';
         """,
     ),
+    Migration(
+        version=16,
+        name="immutable bounded document segment vectors",
+        sql=r"""
+        CREATE TABLE IF NOT EXISTS segment_vector_artifacts (
+            segment_vector_id TEXT PRIMARY KEY,
+            artifact_id TEXT NOT NULL REFERENCES artifacts(artifact_id),
+            job_id TEXT REFERENCES jobs(job_id),
+            ordinal INTEGER NOT NULL CHECK(ordinal >= 0),
+            source_kind TEXT NOT NULL,
+            character_start INTEGER NOT NULL CHECK(character_start >= 0),
+            character_end INTEGER NOT NULL CHECK(character_end > character_start),
+            text_sha256 TEXT NOT NULL CHECK(length(text_sha256) = 64),
+            token_count INTEGER NOT NULL CHECK(token_count > 0),
+            dims INTEGER NOT NULL CHECK(dims > 0),
+            dtype TEXT NOT NULL,
+            normalization TEXT NOT NULL,
+            vector_blob BLOB NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(artifact_id, ordinal)
+        );
+        CREATE INDEX IF NOT EXISTS idx_segment_vector_artifacts_artifact
+            ON segment_vector_artifacts(artifact_id, ordinal);
+        CREATE INDEX IF NOT EXISTS idx_segment_vector_artifacts_job
+            ON segment_vector_artifacts(job_id);
+
+        DROP TRIGGER IF EXISTS immutable_segment_vector_artifacts_update;
+        CREATE TRIGGER immutable_segment_vector_artifacts_update
+        BEFORE UPDATE ON segment_vector_artifacts BEGIN
+            SELECT RAISE(ABORT, 'segment vectors are immutable');
+        END;
+        DROP TRIGGER IF EXISTS immutable_segment_vector_artifacts_delete;
+        CREATE TRIGGER immutable_segment_vector_artifacts_delete
+        BEFORE DELETE ON segment_vector_artifacts BEGIN
+            SELECT RAISE(ABORT, 'segment vectors are immutable');
+        END;
+        """,
+    ),
 )
 
 

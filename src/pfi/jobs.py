@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import uuid
@@ -25,6 +26,9 @@ VALID_ADAPTERS = {
     "command-json", "external-agent", "persistent-jsonl",
 }
 TERMINAL_ITEM_STATES = {"completed", "failed", "cancelled"}
+MAX_SEGMENT_TOKENS = 512
+MAX_SEGMENTS_PER_FILE = 64
+MAX_SEGMENTS_PER_JOB = 1_000
 
 
 def _load_json(source: str | Path | dict[str, Any]) -> dict[str, Any]:
@@ -209,6 +213,37 @@ def _dependency_kinds(requirement: dict[str, Any]) -> list[str]:
     return [str(value) for value in values]
 
 
+def _segmenter_config(requirement: dict[str, Any]) -> dict[str, Any]:
+    """Validate the hard bounds that make document-vector work admissible."""
+    config = requirement.get("config", {})
+    if not isinstance(config, dict):
+        raise ValueError("requirement config must be an object")
+    segmenter = config.get("segmenter", {})
+    if not isinstance(segmenter, dict):
+        raise ValueError("segmenter configuration must be an object")
+    source_kinds = segmenter.get("source_kinds", [])
+    if not isinstance(source_kinds, list) or not source_kinds or not all(
+        isinstance(value, str) and value for value in source_kinds
+    ):
+        raise ValueError("segment source_kinds must be a non-empty string list")
+    input_kinds = _dependency_kinds(requirement)
+    if not input_kinds or not set(source_kinds).intersection(input_kinds):
+        raise ValueError("segmenter must allow at least one declared input evidence source")
+    try:
+        max_tokens = int(segmenter.get("max_tokens", 384))
+        max_segments = int(segmenter.get("max_segments_per_file", MAX_SEGMENTS_PER_FILE))
+        max_total = int(segmenter.get("max_total_segments", MAX_SEGMENTS_PER_JOB))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("segmenter limits must be integers") from exc
+    if not 1 <= max_tokens <= MAX_SEGMENT_TOKENS:
+        raise ValueError(f"segment max_tokens must be within 1..{MAX_SEGMENT_TOKENS}")
+    if not 1 <= max_segments <= MAX_SEGMENTS_PER_FILE:
+        raise ValueError(f"segment max_segments_per_file must be within 1..{MAX_SEGMENTS_PER_FILE}")
+    if not 1 <= max_total <= MAX_SEGMENTS_PER_JOB:
+        raise ValueError(f"segment max_total_segments must be within 1..{MAX_SEGMENTS_PER_JOB}")
+    return segmenter
+
+
 def _dependencies_ready(ledger: Ledger, file_id: str, requirement: dict[str, Any]) -> bool:
     return all(_current_artifact_for_kind(ledger, file_id, kind) is not None for kind in _dependency_kinds(requirement))
 
@@ -235,6 +270,8 @@ def create_evidence_job(
     definition = json.loads(policy_row["definition_json"])
     prepared: list[tuple[dict[str, Any], list[dict[str, Any]]]] = []
     for need in coverage["needs"]:
+        if need["kind"] == "embedding.text.segment":
+            _segmenter_config(need)
         tiers = _matching_tiers(definition, need["kind"], need.get("provider"))
         if not tiers:
             raise ValueError(f"policy has no tier for evidence kind {need['kind']}")
@@ -334,6 +371,38 @@ def recover_expired_leases(ledger: Ledger, job_id: str | None = None) -> int:
     return cursor.rowcount
 
 
+def _materialize_reused_provenance(
+    ledger: Ledger, *, artifact_id: str, file_id: str, requirement: dict[str, Any]
+) -> None:
+    """Give a reused content artifact the target occurrence and input edges."""
+    file_row = ledger.connection.execute(
+        "SELECT content_sha256 FROM files WHERE file_id=? AND status='active'", (file_id,)
+    ).fetchone()
+    if file_row is None or not file_row["content_sha256"]:
+        raise ValueError("content reuse requires an active SHA-256-pinned file")
+    now = utc_now()
+    ledger.connection.execute(
+        """
+        INSERT OR IGNORE INTO artifact_inputs(
+            artifact_id, input_artifact_id, input_file_id, role, input_hash, created_at
+        ) VALUES(?, NULL, ?, 'source:file', ?, ?)
+        """,
+        (artifact_id, file_id, file_row["content_sha256"], now),
+    )
+    for kind in _dependency_kinds(requirement):
+        source = _current_artifact_for_kind(ledger, file_id, kind)
+        if source is None:
+            raise ValueError(f"missing current input evidence {kind} for reused artifact")
+        ledger.connection.execute(
+            """
+            INSERT OR IGNORE INTO artifact_inputs(
+                artifact_id, input_artifact_id, input_file_id, role, input_hash, created_at
+            ) VALUES(?, ?, NULL, ?, ?, ?)
+            """,
+            (artifact_id, source["artifact_id"], f"evidence:{kind}", source["input_hash"], now),
+        )
+
+
 def _claim_item(ledger: Ledger, job_id: str, worker_id: str, lease_seconds: int) -> dict[str, Any] | None:
     recover_expired_leases(ledger, job_id)
     reusable = ledger.connection.execute(
@@ -348,23 +417,52 @@ def _claim_item(ledger: Ledger, job_id: str, worker_id: str, lease_seconds: int)
         requirement = json.loads(candidate["requirement_json"])
         if requirement.get("config", {}).get("evidence_scope") != "content":
             continue
-        with ledger.transaction() as connection:
-            artifact_id = reuse_content_evidence(
-                ledger,
-                file_id=candidate["file_id"],
-                kind=candidate["kind"],
-                provider=candidate["provider_id"],
-                provider_release_id=candidate["provider_release_id"],
-            )
-            if artifact_id is not None:
-                now = utc_now()
+        segmenter = _segmenter_config(requirement) if candidate["kind"] == "embedding.text.segment" else {}
+        max_total_segments = (
+            int(segmenter.get("max_total_segments", 1000))
+            if candidate["kind"] == "embedding.text.segment"
+            else None
+        )
+        try:
+            with ledger.transaction() as connection:
+                artifact_id = reuse_content_evidence(
+                    ledger,
+                    file_id=candidate["file_id"],
+                    kind=candidate["kind"],
+                    provider=candidate["provider_id"],
+                    provider_release_id=candidate["provider_release_id"],
+                    job_id=job_id,
+                    max_total_segments=max_total_segments,
+                )
+                if artifact_id is not None:
+                    _materialize_reused_provenance(
+                        ledger, artifact_id=artifact_id, file_id=candidate["file_id"], requirement=requirement
+                    )
+                    now = utc_now()
+                    connection.execute(
+                        """
+                        UPDATE job_items SET state='completed', artifact_id=?, completed_at=?,
+                            updated_at=?, lease_owner=NULL, lease_expires_at=NULL
+                        WHERE item_id=? AND state IN ('pending', 'blocked_dependency')
+                        """,
+                        (artifact_id, now, now, candidate["item_id"]),
+                    )
+        except ValueError as exc:
+            # Reuse is normally an optimization, but copying an already-derived
+            # document's chunks must honor the same per-job persistence bound as
+            # a freshly computed result.  Record the limit breach as a terminal
+            # item failure instead of allowing it to escape the job loop.
+            if not str(exc).startswith("segment job would store "):
+                raise
+            now = utc_now()
+            with ledger.transaction() as connection:
                 connection.execute(
                     """
-                    UPDATE job_items SET state='completed', artifact_id=?, completed_at=?,
+                    UPDATE job_items SET state='failed', last_error=?, completed_at=?,
                         updated_at=?, lease_owner=NULL, lease_expires_at=NULL
                     WHERE item_id=? AND state IN ('pending', 'blocked_dependency')
                     """,
-                    (artifact_id, now, now, candidate["item_id"]),
+                    (str(exc), now, now, candidate["item_id"]),
                 )
     blocked = ledger.connection.execute(
         """
@@ -661,6 +759,83 @@ def _assert_input_identity(ledger: Ledger, item: dict[str, Any]) -> None:
         raise ValueError(f"provider input changed before commit: {item['file_id']}")
 
 
+def _segment_vector_rows(
+    item: dict[str, Any], payload: dict[str, Any],
+) -> list[tuple[int, str, int, int, str, int, int, str, str, bytes]]:
+    """Validate a bounded multi-vector provider result before it reaches SQLite.
+
+    Segment text stays in the source evidence artifact.  A segment result may
+    carry only an immutable locator, its text digest, and its vector.
+    """
+    segments = payload.pop("segments", None)
+    if item["kind"] != "embedding.text.segment":
+        if segments is not None:
+            raise ValueError("only embedding.text.segment may return segment vectors")
+        return []
+    if "embedding" in payload:
+        raise ValueError("segment embedding result must not also return a file vector")
+    if not isinstance(segments, list) or not segments:
+        raise ValueError("segment embedding result requires a non-empty segments list")
+    requirement = json.loads(item["requirement_json"])
+    segmenter = _segmenter_config(requirement)
+    max_segments = int(segmenter.get("max_segments_per_file", 64))
+    max_tokens = int(segmenter.get("max_tokens", 384))
+    if not 1 <= max_segments <= MAX_SEGMENTS_PER_FILE or not 1 <= max_tokens <= MAX_SEGMENT_TOKENS:
+        raise ValueError("segmenter limits are outside the supported range")
+    if len(segments) > max_segments:
+        raise ValueError(f"segment result has {len(segments)} segments above per-file limit {max_segments}")
+    configured_source_kinds = segmenter["source_kinds"]
+    source_kinds = {str(value) for value in configured_source_kinds}
+    request = item.get("provider_request", {})
+    available_sources = {
+        str(evidence.get("kind")) for evidence in request.get("evidence_inputs", [])
+    }
+    rows: list[tuple[int, str, int, int, str, int, int, str, str, bytes]] = []
+    previous_end = 0
+    dims: int | None = None
+    for ordinal, segment in enumerate(segments):
+        if not isinstance(segment, dict) or int(segment.get("ordinal", -1)) != ordinal:
+            raise ValueError("segment ordinals must be contiguous and start at zero")
+        source_kind = str(segment.get("source_kind", ""))
+        if source_kind not in available_sources or (source_kinds and source_kind not in source_kinds):
+            raise ValueError("segment source kind is not a declared current evidence input")
+        start = int(segment.get("character_start", -1))
+        end = int(segment.get("character_end", -1))
+        if start < previous_end or end <= start:
+            raise ValueError("segment character ranges must be ordered and non-overlapping")
+        previous_end = end
+        text_sha256 = str(segment.get("text_sha256", ""))
+        if len(text_sha256) != 64 or any(value not in "0123456789abcdef" for value in text_sha256):
+            raise ValueError("segment text_sha256 must be a lowercase SHA-256 digest")
+        token_count = int(segment.get("token_count", 0))
+        if not 1 <= token_count <= max_tokens:
+            raise ValueError("segment token count exceeds the pinned segmenter limit")
+        vector = segment.get("embedding")
+        if not isinstance(vector, list) or not vector:
+            raise ValueError("segment embedding must be a non-empty number list")
+        try:
+            values = [float(value) for value in vector]
+        except (TypeError, ValueError) as exc:
+            raise ValueError("segment embedding contains a non-number") from exc
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError("segment embedding contains a non-finite number")
+        if dims is None:
+            dims = len(values)
+        elif dims != len(values):
+            raise ValueError("segment embeddings must use one shared dimension")
+        dtype = str(segment.get("dtype", "float32"))
+        normalization = str(segment.get("normalization", "l2"))
+        rows.append((
+            ordinal, source_kind, start, end, text_sha256, token_count, len(values),
+            dtype, normalization, array("f", values).tobytes(),
+        ))
+    payload.update({
+        "segment_count": len(rows), "dimensions": dims, "dtype": "float32",
+        "normalization": "l2", "segmenter_version": str(segmenter.get("version", "1")),
+    })
+    return rows
+
+
 def _finish_result(ledger: Ledger, item: dict[str, Any], result: dict[str, Any]) -> str:
     tier, tiers = _tier_for_item(item)
     request = item.get("provider_request")
@@ -683,6 +858,7 @@ def _finish_result(ledger: Ledger, item: dict[str, Any], result: dict[str, Any])
         key: result.get(key) for key in ("status", "confidence", "model", "version", "payload")
     })
     payload = dict(result["payload"])
+    segment_rows = _segment_vector_rows(item, payload)
     embedding = payload.pop("embedding", None)
     if embedding is not None:
         if not isinstance(embedding, list) or not embedding:
@@ -747,6 +923,36 @@ def _finish_result(ledger: Ledger, item: dict[str, Any], result: dict[str, Any])
                 ),
             )
         _completion_checkpoint("vector")
+        if segment_rows:
+            requirement = json.loads(item["requirement_json"])
+            segmenter = _segmenter_config(requirement)
+            max_total = int(segmenter.get("max_total_segments", 1000))
+            existing_count = connection.execute(
+                "SELECT COUNT(*) FROM segment_vector_artifacts WHERE job_id=?", (item["job_id"],)
+            ).fetchone()[0]
+            if existing_count + len(segment_rows) > max_total:
+                raise ValueError(
+                    f"segment job would store {existing_count + len(segment_rows)} vectors above explicit limit {max_total}"
+                )
+            for ordinal, source_kind, start, end, text_sha256, token_count, dims, dtype, normalization, blob in segment_rows:
+                connection.execute(
+                    """
+                    INSERT INTO segment_vector_artifacts(
+                        segment_vector_id, artifact_id, job_id, ordinal, source_kind,
+                        character_start, character_end, text_sha256, token_count, dims,
+                        dtype, normalization, vector_blob, created_at
+                    ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(artifact_id, ordinal) DO NOTHING
+                    """,
+                    (
+                        str(uuid.uuid4()), artifact_id, item["job_id"], ordinal, source_kind,
+                        start, end, text_sha256, token_count, dims, dtype, normalization,
+                        blob, now,
+                    ),
+                )
+            result.setdefault("measurements", {})["segment_count"] = len(segment_rows)
+            result["measurements"]["segment_vector_bytes"] = sum(len(row[-1]) for row in segment_rows)
+        _completion_checkpoint("segment-vectors")
         for evidence_input in request.get("evidence_inputs", []):
             role = f"evidence:{evidence_input['kind']}"
             input_row = connection.execute(

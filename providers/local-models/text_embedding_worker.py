@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -9,7 +10,7 @@ import resource
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 
 def _emit(value: dict[str, Any]) -> None:
@@ -21,16 +22,96 @@ def _peak_rss_bytes() -> int:
     return value if sys.platform == "darwin" else value * 1024
 
 
-def _text(request: dict[str, Any]) -> str:
+def _source_text(request: dict[str, Any]) -> tuple[str, str]:
     for evidence in request.get("evidence_inputs", []):
         if evidence.get("kind") in {"text.extract", "document.ocr"}:
-            text = str(evidence.get("payload", {}).get("text", "")).strip()
-            if text:
-                return text
-    text = str(request.get("text", "")).strip()
+            text = evidence.get("payload", {}).get("text")
+            if isinstance(text, str) and text:
+                return str(evidence["kind"]), text
+    raise ValueError("text embedding requires text or text.extract/document.ocr evidence")
+
+
+def _text(request: dict[str, Any]) -> str:
+    try:
+        _, text = _source_text(request)
+    except ValueError:
+        text = str(request.get("text", ""))
+    # Chunk vectors are bound to exact source offsets and hashes.  Their
+    # internal requests therefore preserve leading/trailing source characters;
+    # ordinary document and query requests retain the established trim policy.
+    if request.get("_preserve_text"):
+        if text:
+            return text
+    else:
+        text = text.strip()
+        if text:
+            return text
+    raise ValueError("text embedding requires text or text.extract/document.ocr evidence")
+
+
+def _segment_limits(request: dict[str, Any], *, model_max_tokens: int) -> tuple[int, int]:
+    config = request.get("requirement", {}).get("config", {})
+    segmenter = config.get("segmenter", {})
+    if not isinstance(segmenter, dict):
+        raise ValueError("segmenter configuration must be an object")
+    max_tokens = int(segmenter.get("max_tokens", 384))
+    max_segments = int(segmenter.get("max_segments_per_file", 64))
+    if not 1 <= max_tokens <= model_max_tokens or not 1 <= max_segments <= 64:
+        raise ValueError("segmenter limits are outside the pinned model bounds")
+    return max_tokens, max_segments
+
+
+def _chunk_end(text: str, start: int, candidate: int) -> int:
+    """Prefer a whitespace boundary without dropping or duplicating source text."""
+    if candidate >= len(text):
+        return len(text)
+    boundary = max(text.rfind(" ", start + 1, candidate), text.rfind("\n", start + 1, candidate))
+    return boundary + 1 if boundary > start else candidate
+
+
+def _segment_text(
+    text: str, *, max_tokens: int, max_segments: int, token_count: Callable[[str], int],
+) -> list[tuple[int, int, int]]:
+    """Create deterministic contiguous source ranges that are safe for BGE input."""
     if not text:
-        raise ValueError("text embedding requires text or text.extract/document.ocr evidence")
-    return text
+        raise ValueError("cannot segment empty text")
+    segments: list[tuple[int, int, int]] = []
+    start = 0
+    while start < len(text):
+        low, high = start + 1, len(text)
+        best = 0
+        while low <= high:
+            middle = (low + high) // 2
+            count = token_count(text[start:middle])
+            if count <= max_tokens:
+                best = middle
+                low = middle + 1
+            else:
+                high = middle - 1
+        if not best:
+            raise ValueError("one source character exceeds the pinned segment token limit")
+        end = _chunk_end(text, start, best)
+        count = token_count(text[start:end])
+        while count > max_tokens and end > start + 1:
+            end -= 1
+            count = token_count(text[start:end])
+        if count > max_tokens:
+            raise ValueError("unable to make a non-truncated document segment")
+        segments.append((start, end, count))
+        if len(segments) > max_segments:
+            raise ValueError(f"document exceeds explicit segment limit {max_segments}")
+        start = end
+    return segments
+
+
+def _segment_source_kind(request: dict[str, Any]) -> tuple[str, str]:
+    allowed = request.get("requirement", {}).get("config", {}).get("segmenter", {}).get("source_kinds", [])
+    if not isinstance(allowed, list):
+        raise ValueError("segment source_kinds must be a list")
+    source_kind, text = _source_text(request)
+    if allowed and source_kind not in {str(value) for value in allowed}:
+        raise ValueError("current evidence input is not an allowed segment source")
+    return source_kind, text
 
 
 class Embedder:
@@ -87,7 +168,88 @@ class Embedder:
         prefix = self.args.query_prefix if task == "search_query" else self.args.document_prefix
         return prefix + _text(request)[: self.args.max_characters], task
 
+    def _document_token_count(self, text: str) -> int:
+        """Count the exact prepared document input without applying truncation."""
+        original_limit = self.tokenizer.model_max_length
+        try:
+            self.tokenizer.model_max_length = max(original_limit, len(text) + len(self.args.document_prefix) + 2)
+            encoded = self.tokenizer(
+                self.args.document_prefix + text,
+                padding=False,
+                truncation=False,
+                return_attention_mask=False,
+            )
+        finally:
+            self.tokenizer.model_max_length = original_limit
+        return len(encoded["input_ids"])
+
+    def _encode_segments(self, requests: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        responses: list[dict[str, Any]] = []
+        for request in requests:
+            source_kind, source_text = _segment_source_kind(request)
+            max_tokens, max_segments = _segment_limits(request, model_max_tokens=self.args.max_tokens)
+            boundaries = _segment_text(
+                source_text, max_tokens=max_tokens, max_segments=max_segments,
+                token_count=self._document_token_count,
+            )
+            embedded: list[dict[str, Any]] = []
+            for offset in range(0, len(boundaries), self.args.max_batch_items):
+                batch = boundaries[offset:offset + self.args.max_batch_items]
+                embedded.extend(self.encode([
+                    {
+                        "kind": "embedding.text", "task": "search_document",
+                        "text": source_text[start:end], "evidence_inputs": [],
+                        "_preserve_text": True,
+                    }
+                    for start, end, _ in batch
+                ]))
+            segments = []
+            for ordinal, ((start, end, token_count), embedded_result) in enumerate(
+                zip(boundaries, embedded, strict=True)
+            ):
+                if embedded_result["measurements"]["truncated"]:
+                    raise ValueError("segment encoder reported truncation")
+                vector = embedded_result["payload"]["embedding"]
+                segments.append(
+                    {
+                        "ordinal": ordinal, "source_kind": source_kind,
+                        "character_start": start, "character_end": end,
+                        "text_sha256": hashlib.sha256(source_text[start:end].encode("utf-8")).hexdigest(),
+                        "token_count": token_count, "embedding": vector,
+                        "dtype": "float32", "normalization": "l2",
+                    }
+                )
+            responses.append(
+                {
+                    "schema_version": 1, "status": "completed", "confidence": 1.0,
+                    "model": self.args.model, "version": self.args.revision,
+                    "payload": {"segments": segments},
+                    "measurements": {
+                        "backend": self.args.backend, "device": self.args.device,
+                        "offline": True, "model_load_ms": self.model_load_ms,
+                        "segment_count": len(segments), "max_segment_tokens": max_tokens,
+                        "truncated": False, "pooling": self.args.pooling,
+                        "query_prefix": self.args.query_prefix,
+                        "document_prefix": self.args.document_prefix,
+                        "dimensions": self.args.dimensions,
+                        "vector_bytes": len(segments) * self.args.dimensions * 4,
+                        "worker_peak_memory_bytes": _peak_rss_bytes(),
+                    },
+                    "privacy": {"scope": "local", "bytes_uploaded": 0},
+                }
+            )
+        return responses
+
     def encode(self, requests: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        segment_requests = [
+            request for request in requests
+            if request.get("kind") == "embedding.text.segment"
+            and str(request.get("task", "search_document")) != "search_query"
+        ]
+        if segment_requests:
+            if len(segment_requests) != len(requests):
+                raise ValueError("segment and ordinary document requests must not share one worker frame")
+            return self._encode_segments(requests)
         prepared = [self._prepared(request) for request in requests]
         texts = [value[0] for value in prepared]
         # The capped token count alone cannot tell an exactly-512-token input
