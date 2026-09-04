@@ -1,14 +1,17 @@
 # M10 Owner Pilot and Bounded Chunk Retrieval Status
 
-**Updated:** September 3, 2026
+**Updated:** September 4, 2026
 
 **Branch:** `m9-coreml-runtime-qualification`
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
 **Current cursor:** The public M10 chunk-retrieval foundation is complete; two
-user-authorized public-source pilots stopped on explicit native-input and
-OCR-policy gates before evaluation or mutation, so owner direction is required
+user-authorized public-source pilots and a later generated scan-PDF route
+fixture stopped on explicit native-input or OCR-policy gates before evaluation
+or mutation. Direct cloud providers are removed. The local Vision route and
+Tesseract baseline exist, but their comparison is stopped pending a suitably
+varied frozen corpus and an explicit confidence-policy decision.
 
 ## Authority map
 
@@ -72,6 +75,33 @@ proposal/capability work, mutation, or undo. The detailed records remain
 outside Git. These results qualify bounded refusal and policy enforcement, not
 the M10 owner workflow.
 
+Direct cloud providers, credentials, policies, releases, and resource admission
+are removed. `agent-review` remains the only external route: an owner exports a
+bounded request and explicitly imports its resulting evidence. PFI never
+dispatches a cloud upload or treats that evidence as mutation authority.
+
+The Apple Vision command provider now handles a scan-only PDF locally through
+PDFKit. It refuses locked, unreadable, oversized, or over-limit input; renders
+at most one page at a time into a private temporary directory; deletes that
+render immediately after recognition; and returns page-to-character locators.
+The repository-safe fixture and OCR evaluation seam prove source binding,
+metrics, and zero-upload contract behavior. They do not qualify Apple Vision
+accuracy or page-level visual retrieval.
+
+A separate Tesseract/Poppler local provider implements the same bounded
+scan-only-PDF contract and is registered only as an OCR evaluation baseline.
+It is not selected, and no newer model is downloaded or introduced.
+
+A fresh, generated non-personal three-page scan-only PDF was hash-pinned in
+state outside Git to smoke-test the new local route. Apple Vision returned all
+three page locators and text, but aggregate confidence was 0.567 (individual
+pages 0.476–0.631), below the immutable 0.70 policy floor. The job failed
+closed. Swap was zero before and after; macOS reported neither thermal nor
+performance warning. Per the stop rule, Tesseract, OCR evaluation metrics,
+selection, retrieval, and every mutation path were not run. This validates a
+safe refusal and the route's bounded behavior; it is not OCR quality evidence
+and does not justify lowering the threshold or selecting either route.
+
 M12 is now decided, not implemented: PFI's first product surface will be a
 read-only MCP adapter over existing bounded CLI inspection results. The evidence
 is that all proven paths are agent-led through `bin/pfi` and the four skills,
@@ -92,8 +122,10 @@ success gate are in
 - Typed query and organization compilers with immutable selections and shadow rules
 - Capability-bound move/copy/quarantine, root locks, journal, recovery inspection, and undo
 - Evaluation sets, pinned model releases, metrics, reports, and isolated predictions
-- EXIF-normalized thumbnails, deterministic dHash/pHash, inferred visual relationships, and native Vision OCR
-- Optional pinned Nomic, SigLIP2, sensitive-media, Gemini embedding, and Gemini VLM provider scaffolds
+- EXIF-normalized thumbnails, deterministic dHash/pHash, inferred visual relationships, and bounded native Vision image/scanned-PDF OCR
+- A local Tesseract/Poppler scanned-PDF OCR baseline with page locators; its
+  comparison with Vision is stopped at the Vision confidence-policy gate
+- Optional pinned Nomic, SigLIP2, and sensitive-media local-provider scaffolds; owner-directed external-agent review is the only external evidence path
 - Four repository-backed Codex/Claude skills sharing the CLI and ledger
 - Offline persistent BGE Small and EmbeddingGemma text providers with immutable preprocessing/output contracts
 - Root-relative hash-pinned retrieval-manifest import and release-specific canonical vector evaluation
@@ -108,7 +140,7 @@ success gate are in
 | v0.2 foundation | Schema migrations, evidence graph, jobs, specs, capabilities, recovery, and complete disposable acceptance reached 17 tests; foundation commit `35f7bc5` |
 | M8 evaluation | Schema v7/v8 evaluation and artifact-vector controls, multi-provider reports, and model-release identity reached 22 tests |
 | Deterministic/native providers | Media fingerprints and near relationships passed fixtures; Swift Vision OCR compiled and recognized a generated invoice |
-| Optional providers | Nomic/SigLIP2 and Gemini runners were registered without weight downloads or cloud calls; cached Falconsai ViT executed only as a runtime probe |
+| Optional providers (historical) | Nomic/SigLIP2 and Gemini runners were once registered without weight downloads or cloud calls; direct Gemini/cloud runners are now removed, while cached Falconsai ViT executed only as a runtime probe |
 | Default ledger | Backed up, migrated to schema v8, bootstrapped with 11 providers/eight workflows/seven policies/seven releases, and passed integrity diagnostics |
 | Architecture audit | M8 hardening design and PDF committed at `294d7b8`; 22 tests, source compilation, four skill validations, and representative PDF rendering passed |
 | Documentation authority | One plan, one status, and one implemented architecture replace overlapping phase/checklist documents; the M8 RFC is retired to the archive. |
@@ -127,6 +159,7 @@ success gate are in
 | M10 public document workflow | Public native text and local OCR fixture evidence is hash-bound with direct immutable `source:file` provenance and compact summary-first inspection. A QuerySpec selects only the OCR receipt, then a typed proposal passes preflight and a single-use one-item/one-byte-bounded approval before journaled move and undo restore the disposable root. No provider writes SQLite or the root. |
 | M11 pHash candidates | Current 64-bit perceptual artifacts build a transient deterministic pigeonhole-band candidate map using the stricter required hash threshold. The candidate cache is bounded by the explicit comparison limit, while every candidate still passes exact pHash and dHash Hamming checks before an inferred/unreviewed relationship is recorded. Public sparse, near-match, and dense refusal fixtures pass. |
 | M10 chunk retrieval foundation | Schema v16 persists immutable source-bound BGE segment vectors with exact-content rematerialization, 64-per-file/1,000-per-job refusal, no-text locators, file-collapsed bounded ranking, immutable selections, and hash-pinned evaluation. One 24-file public-source pilot stopped at two 64-segment refusals and one 100-page extraction refusal; a fresh 24-file short-document pilot passed native 32/32 but stopped when all eight completed Vision results fell below the pinned OCR confidence policy. Both had zero swap; evaluation and mutation remain unqualified. |
+| M10 bounded scanned-PDF OCR route | Apple Vision and an evaluation-only Tesseract/Poppler baseline now open scan-only PDFs locally, refuse above 100 pages/16 million rendered pixels per page/two million characters, render one temporary page at a time, and return page-to-character locators. A generated three-page route fixture returned Vision text but failed the 0.70 confidence floor at 0.567; no comparison, metric, or route selection proceeded. |
 | M12 surface decision | The first product-surface sequence is a read-only MCP adapter over existing bounded agent-inspection operations. The decision makes no client, schema, provider, or authority change; visual-review evidence is insufficient to choose a native review client. |
 
 ## Completed M9 Phase 1
@@ -144,8 +177,9 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 - Trusted `command-json` executables are a plugin boundary, not a sandbox.
 - Rename continuity and hard-link modeling remain best effort.
 - Whole-document segment retrieval intentionally refuses inputs above its
-  extraction and segment ceilings. A future pilot must preflight within those
-  limits; physical page identity/page-level processing remains later M11 work.
+  extraction and segment ceilings. OCR now retains page-to-character locators,
+  but segment rows remain document-character-bound; physical page identity and
+  page-level visual retrieval remain later M11 work.
 - OCR completion does not imply acceptance: the policy retains its configured
   confidence floor and fails closed when no permitted fallback exists. Lowering
   that floor requires a versioned, manually reviewed policy decision.
@@ -154,16 +188,23 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 - Reconsider Core ML adoption only after a complete unchanged owner-pilot baseline and an explicit resource/evaluation decision; the qualified challenger remains unselected.
 - Calibrate sensitive-media thresholds on an owner-labeled private corpus; Apple system analysis is disabled by current host policy.
-- Invoke Gemini challengers only with explicit credentials, privacy policy, and cost approval.
+- Prepare a varied frozen, non-personal, exact-transcription scan-PDF corpus
+  before resuming the Apple Vision/Tesseract comparison. Review whether the
+  0.70 confidence floor is suitable for the intended document classes; any
+  change requires an explicit versioned policy and model decision, not a
+  retry of the failed route fixture. A newer local challenger requires a
+  measured baseline gap.
+- Direct cloud execution is out of scope. An owner-directed agent review may
+  be used only as explicit external evidence, never as automatic escalation.
 - Convert measured winners to Core ML only when conversion improves the actual deployment path.
 - Run broader personal-folder pilots only after the disposable release-candidate acceptance suite passes.
 
 ## Next action
 
-Receive direction for a replacement document-copy root expected to meet the
-100-page PDF, 64×384-token, and pinned 0.70 OCR-confidence gates, or for a
-versioned manually reviewed OCR-policy change. Then run the active M10 pilot
-under `local_only` and the interactive profile. Stop on stale baseline state,
-swap growth, thermal/performance concern, unsafe memory, truncation, failed
-enrichment, or responsiveness loss. Do not implement MCP, UI, physical page
-identity, or page-level vision in this branch.
+Hold at the confidence-policy stop. Before any further OCR run, receive
+explicit direction to create a varied public scanned-PDF corpus and, if needed,
+to review a new versioned confidence policy. Do not rerun the same route
+fixture, run Tesseract, download a challenger, or reopen the owner-pilot root
+until then. Continue to stop on swap growth, thermal/performance concern,
+unsafe memory, truncation, failed enrichment, or responsiveness loss; do not
+implement MCP, UI, or page-level visual retrieval.

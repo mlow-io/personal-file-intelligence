@@ -31,18 +31,6 @@
       "license": "Apache-2.0",
       "download_policy": "lazy"
     },
-    "gemini-embedding-2-768": {
-      "model_id": "gemini-embedding-2",
-      "revision": "stable-observed-2026-08-25",
-      "dimensions": 768,
-      "execution_policy": "optional-cloud-explicit"
-    },
-    "gemini-3.7-flash-vlm-low": {
-      "model_id": "gemini-3.7-flash",
-      "revision": "stable-observed-2026-08-25",
-      "thinking_level": "low",
-      "execution_policy": "optional-cloud-explicit"
-    },
     "falconsai-sensitive-vit": {
       "model_id": "Falconsai/nsfw_image_detection",
       "revision": "04367978d3474804ab1a00a9bd6548b741764069",
@@ -53,6 +41,11 @@
       "model_id": "SCSensitivityAnalyzer",
       "revision": "macOS-system-model-observed-26.6.2",
       "execution_policy": "local-system-policy-dependent"
+    },
+    "tesseract-poppler-local-pdf-ocr": {
+      "model_id": "tesseract-system-poppler",
+      "revision": "system-observed-2026-09-04",
+      "execution_policy": "local-system-binary-only"
     }
   }
 }

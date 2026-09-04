@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "provider_id": "agent-review",
-  "display_name": "Codex, Claude, or another external reviewer",
+  "display_name": "Owner-directed agent reviewer",
   "adapter": "external-agent",
   "capabilities": [
-    {"kind": "*", "local": false, "cost": "variable", "privacy": "explicit-export"}
+    {"kind": "*", "local": false, "cost": "variable", "privacy": "explicit-agent-export"}
   ],
   "config": {}
 }

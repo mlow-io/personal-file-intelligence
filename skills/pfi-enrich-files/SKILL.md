@@ -1,6 +1,6 @@
 ---
 name: pfi-enrich-files
-description: Evaluate providers and fill versioned evidence requirements using deterministic processors, local models, explicit cloud challengers, or bounded review. Use when file search or organization lacks text, visual, semantic, OCR, safety, description, or classification evidence; not as authority to mutate files.
+description: Evaluate providers and fill versioned evidence requirements using deterministic processors, local models, or owner-directed bounded review. Use when file search or organization lacks text, visual, semantic, OCR, safety, description, or classification evidence; not as authority to mutate files.
 ---
 
 # PFI Enrich Files
@@ -28,6 +28,9 @@ For several roots or workflows, prefer one validated `runspec-run` over manually
 
 Model candidates are not selected by reputation. Before choosing a provider/threshold, use immutable releases and hash-pinned evaluation sets. Read [references/evaluation.md](references/evaluation.md) when creating a corpus, comparing releases, or changing a model decision.
 
-Local Nomic/SigLIP2 providers download only on first intentional use. Cloud providers require an explicitly named cloud policy and environment credentials; inspect the bounded corpus before any upload and report uploaded bytes/cost. Never place a credential in a manifest, result, or ledger field.
+Local Nomic/SigLIP2 providers download only on first intentional use. PFI has no
+direct cloud provider. An owner may explicitly export a bounded external-agent
+request and later import its JSONL evidence; PFI never dispatches the upload.
+Never place a credential in a manifest, result, or ledger field.
 
 For sensitive-media escalation, read [references/sensitive-media.md](references/sensitive-media.md). For external evidence format, read [references/evidence-import.md](references/evidence-import.md).

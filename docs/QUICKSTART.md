@@ -67,17 +67,11 @@ bin/pfi vector-search "tax receipt from last summer" --kind embedding.text --rel
 
 Use `visual-retrieval-index`, `local-visual-retrieval`, `embedding.visual`, and `siglip2-base-224@1` for text-to-image retrieval. The first model invocation downloads its exact locked revision; bootstrap itself never does.
 
-Cloud challengers are optional and require an explicit environment and policy:
-
-```sh
-.venv/bin/pip install -e '.[cloud]'
-export GEMINI_API_KEY='set-outside-the-repository'
-export PFI_GEMINI_DATA_TIER='paid-no-training'  # descriptive audit label; verify your account terms
-bin/pfi job-create cloud-document-description --root /absolute/bounded-corpus --policy explicit-gemini-vlm
-bin/pfi job-run JOB_ID --worker-id codex
-```
-
-Do not use the cloud VLM as the final sensitive-media tier. Review the bounded file list first; the ledger records uploaded bytes and service usage, but an audit label does not configure the provider account.
+PFI has no direct cloud provider. If local evidence remains ambiguous, an owner
+may explicitly export a bounded `external-agent` request for agent or human
+review, then import JSONL evidence with `job-result-import`. PFI neither
+dispatches an upload nor treats returned review evidence as filesystem
+authority.
 
 ## Evaluate before selecting
 

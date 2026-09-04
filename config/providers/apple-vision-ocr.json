@@ -9,7 +9,11 @@
   "config": {
     "command": ["providers/apple-vision-ocr/run.sh"],
     "repository_relative": true,
-    "timeout_seconds": 180
+    "timeout_seconds": 600,
+    "max_pdf_pages": 100,
+    "max_pdf_page_pixels": 16000000,
+    "render_dpi": 144,
+    "max_ocr_characters": 2000000
   },
   "resources": {
     "resource_class": "native_ane", "supports_batch": false, "max_batch_items": 1,

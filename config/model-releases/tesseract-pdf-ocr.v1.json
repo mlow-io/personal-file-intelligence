@@ -1,0 +1,10 @@
+{
+  "provider_id": "tesseract-pdf-ocr",
+  "name": "tesseract-poppler-local-pdf-ocr",
+  "version": "1",
+  "model_id": "tesseract-system-poppler",
+  "revision": "system-observed-2026-09-04",
+  "source_uri": "local-system-binaries",
+  "config": {"language": "eng", "render_dpi": 144, "page_segmentation_mode": 3},
+  "state": "candidate"
+}

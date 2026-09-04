@@ -50,9 +50,15 @@ Nonzero exit, timeout, invalid JSON, or invalid payload records a failed attempt
 - `builtin-sensitive-consensus` accepts a final sensitive classification only when two declared local inputs agree; otherwise it emits ambiguity for policy escalation.
 - `external-agent` emits bounded requests for Codex, Claude, a VLM, or human review and waits for `job-result-import` JSONL.
 
-The bundled `apple-vision-ocr` command provider is a Swift package. Its runner builds a cached release executable, uses structured `RecognizeDocumentsRequest` on macOS 26+, and falls back to `VNRecognizeTextRequest` on older supported systems.
+The bundled `apple-vision-ocr` command provider is a Swift package. Its runner builds a cached release executable, uses structured `RecognizeDocumentsRequest` on macOS 26+, and falls back to `VNRecognizeTextRequest` on older supported systems. For a scan-only PDF it opens the original locally, rasterizes one page at a time into a private temporary directory, enforces the configured page/pixel/character limits, deletes each render after recognition, and returns page-to-character locators in the OCR evidence. It never changes the source PDF.
 
-Optional cloud providers never read credentials from manifests or the ledger. `gemini-embedding-2` and `gemini-3.7-flash-vlm` require `GEMINI_API_KEY` in the worker environment. Their result contracts report uploaded bytes, token counts when supplied by the service, estimated list-price cost, and a caller-supplied data-tier label. Cloud VLM work is available only through an explicitly named cloud policy; it is not part of the default local pipeline.
+`tesseract-pdf-ocr` is the local evaluation baseline for the same scan-only-PDF
+contract. It uses Poppler to render one page at a time and Tesseract to produce
+text and word-confidence evidence. It is not a fallback or selected OCR route;
+the two local providers must be compared on a frozen set before either is
+chosen.
+
+PFI has no direct cloud providers, credentials, or automatic cloud escalation. `external-agent` is the sole external path: an owner-directed agent or human receives only an explicitly exported bounded request and returns JSONL through `job-result-import`. If that reviewer uses a cloud model, the returned evidence must name its scope and privacy treatment; PFI neither dispatches the upload nor grants the evidence filesystem authority.
 
 The sensitive-media workflow deliberately uses different model families: Apple’s system Sensitive Content Analysis and a pinned local ViT. Apple’s API is boolean-only and returns no calibrated score; it is unavailable when the OS analysis policy is disabled. Those limitations are persisted in its payload and are reasons to escalate, not to infer safety. The ViT thresholds are candidates until benchmarked on the owner’s corpus.
 

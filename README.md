@@ -16,7 +16,7 @@ The kit maintains one SQLite ledger containing file identity, content hashes, ex
 - Text extraction for plain text, PDF, and DOCX
 - SQLite FTS5 lexical/path search
 - Exact-duplicate reports after hashing
-- Versioned JSONL evidence import from any agent, VLM, or script
+- Versioned JSONL evidence import from owner-directed agents, human review, or local scripts
 - Optional Sentence Transformers embeddings on MPS with brute-force semantic search
 - Configurable multi-tier Hugging Face image-safety escalation on MPS
 - Immutable saved selections
@@ -43,7 +43,7 @@ The kit maintains one SQLite ledger containing file identity, content hashes, ex
 - Root-relative hash-pinned retrieval evaluation imported into the canonical ledger
 - Release-specific vector ranking with persisted quality, latency, memory, throughput, storage, and privacy measurements
 
-There is deliberately no raw delete command, overwrite mode, autonomous purge, cross-volume move, whole-Mac scan, or UI.
+There is deliberately no raw delete command, overwrite mode, autonomous purge, cross-volume move, whole-Mac scan, direct cloud provider, or UI.
 
 ## Start on disposable data
 

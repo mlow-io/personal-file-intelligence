@@ -8,7 +8,7 @@ from typing import Any
 
 RESOURCE_CLASSES = {
     "catalog", "disk_stream", "image_decode", "local_model",
-    "native_ane", "cloud", "db_writer", "external_review",
+    "native_ane", "db_writer", "external_review",
 }
 
 PROFILES: dict[str, dict[str, int]] = {
@@ -66,7 +66,7 @@ def default_resources(adapter: str) -> dict[str, Any]:
         "estimated_peak_item_bytes": 64 * 1024 * 1024 if resource_class in {"local_model", "image_decode"} else 8 * 1024 * 1024,
         "checkpoint_granularity": "item",
         "exclusive_resources": ["gpu-heavy"] if resource_class in {"local_model", "native_ane"} else [],
-        "privacy": "external" if resource_class in {"cloud", "external_review"} else "local",
+        "privacy": "external" if resource_class == "external_review" else "local",
     }
 
 

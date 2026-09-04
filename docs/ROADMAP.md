@@ -10,7 +10,7 @@ The owner approved the gated M9–M12 stretch on August 31, 2026. This roadmap i
 
 1. **Finish M9 Phase 2 Gate 0.** Freeze one approved private corpus outside Git, run the prepare-only check, compare the two pinned offline providers sequentially, prove unchanged-input reuse, and record an `expand`, `hold`, or `stop` decision. Expand only to the already bounded Gate-1 limits when Gate 0 is useful and the host remains responsive.
 2. **Run M9 Phase 3 and prepare M10 in parallel worktrees after a Phase-2 winner exists.** The native-runtime lane may convert only the selected text model and must compare preprocessing/output parity, cold and warm performance, memory, swap, and compute-unit configurations against the reference provider. The document lane may independently build fixtures, extraction/OCR provenance, bounded summaries, and acceptance tests without changing the selected embedding contract.
-3. **Complete one real M10 document workflow.** Exercise native extraction first, Vision OCR only for scan/image material, selected embeddings, summary-first search, immutable selection, reviewed organization proposal, execution, and undo on a bounded owner-selected archive. Optimize only measured bottlenecks.
+3. **Complete one real M10 document workflow.** Exercise native extraction first, then bounded local OCR only for scan/image material or scanned PDFs, selected chunk embeddings, summary-first search, immutable selection, reviewed organization proposal, execution, and undo on a bounded owner-selected archive. Optimize only measured bottlenecks.
 4. **Open M11 as independent gated lanes.** Scale pHash candidate generation while retaining exact Hamming verification; qualify visual retrieval on a small frozen corpus; add page identity and bounded page-level vision after M10; and evaluate sensitive-media agreement with independent local evidence and explicit abstention. Video remains a feasibility lane after image/page work proves useful.
 5. **Make the M12 surface decision from usage evidence.** This is complete:
    choose a read-only MCP adapter as the first client sequence because
@@ -69,13 +69,13 @@ Public tokenizer/vector and resource gates passed for the external Core ML chall
 
 ## M10 — Document workflows
 
-- Combine baseline indexing, native extraction, Apple Vision OCR, and the selected text provider.
+- Combine baseline indexing, native extraction, bounded Apple Vision image/scanned-PDF OCR, and the selected text provider.
 - Pilot bounded document roots using summary-first queries, immutable selections, proposals, and undo.
 - Improve only measured bottlenecks: batched coverage SQL, extraction formats, privacy-preserving review, or vector indexing.
 
 Gate: repeated real workflows save time while staying within memory/thermal budgets and requiring no conversational reconstruction of prior evidence.
 
-Repository-safe foundation complete: a public disposable mixed-document fixture now proves native extraction, local OCR contract persistence, immutable `source:file` provenance, bounded summaries, evidence-scoped selection, typed proposal, preflight, one-use approval, journaled move, and undo. Schema v16 also adds source-bound, tokenizer-capped BGE text chunks, exact-content reuse, and bounded file-collapsed segment retrieval. The next gate is one owner-selected copy of 20–50 mixed documents; Vision accuracy, physical page identity, page-level vision, and a real archive report remain unqualified.
+Repository-safe foundation complete: a public disposable mixed-document fixture now proves native extraction, local OCR contract persistence, immutable `source:file` provenance, bounded summaries, evidence-scoped selection, typed proposal, preflight, one-use approval, journaled move, and undo. Schema v16 also adds source-bound, tokenizer-capped BGE text chunks, exact-content reuse, and bounded file-collapsed segment retrieval. The local Vision adapter now renders scanned PDFs one bounded page at a time and returns page-to-character locators, but this is a route and evaluation seam rather than an OCR-quality selection. The next gate is one owner-selected copy of 20–50 mixed documents; Vision accuracy, page-level visual retrieval, and a real archive report remain unqualified.
 
 ## M11 — Visual and sensitive intelligence
 

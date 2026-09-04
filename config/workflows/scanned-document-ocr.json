@@ -1,16 +1,20 @@
 {
   "schema_version": 1,
   "name": "scanned-document-ocr",
-  "version": "1",
+  "version": "2",
   "requirements": [
     {
       "kind": "document.ocr",
       "required": true,
-      "applies_to": {"mime_prefixes": ["image/"]},
+      "applies_to": {"mime_prefixes": ["image/", "application/pdf"]},
       "config": {
         "preferred_provider": "apple-vision-ocr",
         "structured_output": ["text", "paragraphs", "tables", "lists"],
-        "evidence_scope": "content"
+        "evidence_scope": "content",
+        "max_pdf_pages": 100,
+        "max_pdf_page_pixels": 16000000,
+        "render_dpi": 144,
+        "max_ocr_characters": 2000000
       }
     }
   ]

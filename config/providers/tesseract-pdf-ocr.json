@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "provider_id": "tesseract-pdf-ocr",
+  "display_name": "Tesseract and Poppler local scanned-PDF OCR baseline",
+  "adapter": "command-json",
+  "capabilities": [
+    {"kind": "document.ocr", "local": true, "cost": "device", "privacy": "local"}
+  ],
+  "config": {
+    "command": ["providers/local-pdf-ocr/run.py"],
+    "repository_relative": true,
+    "timeout_seconds": 600
+  },
+  "resources": {
+    "resource_class": "image_decode", "supports_batch": false, "max_batch_items": 1,
+    "max_batch_input_bytes": 67108864, "estimated_model_bytes": 0,
+    "estimated_peak_item_bytes": 268435456, "exclusive_resources": ["ocr-cpu"], "privacy": "local"
+  }
+}

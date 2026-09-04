@@ -77,3 +77,8 @@ A `command-json` provider receives one request containing `job_item_id`, stable 
 ```
 
 An external-agent JSONL result adds the exported `job_item_id`. The engine supplies file, kind, provider, input identity, and attempt provenance from the durable job record rather than trusting the worker to reconstruct them.
+
+PFI has no direct cloud-provider adapter. An owner may explicitly export a bounded
+agent-review request; if the chosen reviewer uses a cloud model, that is external
+review evidence and must retain its privacy scope. It never becomes automatic
+escalation or filesystem authority.

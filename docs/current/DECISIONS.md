@@ -239,3 +239,20 @@ second unbounded text corpus or exposing segments as independent files would
 weaken provenance, privacy, and occurrence identity. Immutable source-bound
 locators preserve reproducibility and bounded retrieval while keeping SQLite
 and the existing file-selection/mutation boundary authoritative.
+
+## ADR-031 - Direct cloud providers are removed; external review remains owner-directed
+
+**Status:** Accepted — supersedes ADR-021
+
+**Decision:** PFI registers no direct cloud provider, credential, cloud resource
+class, or automatic cloud-escalation policy. The sole external path is the
+existing `external-agent` adapter: an owner explicitly exports a bounded review
+request and imports a result keyed to the durable job item. If that reviewer
+uses cloud infrastructure, its output remains external-review evidence with
+declared privacy scope; PFI does not initiate the upload and never grants its
+result filesystem authority.
+
+**Reason:** This preserves a useful agent-review escape hatch without creating
+a second, opaque network execution surface inside a local personal-file tool.
+It also keeps all ordinary extraction, OCR, embeddings, visual work, and
+sensitive-media triage locally bounded.

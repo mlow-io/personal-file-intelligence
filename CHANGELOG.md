@@ -20,6 +20,13 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Added bounded transient M11 perceptual-hash candidate generation with deterministic pigeonhole bands, explicit candidate-pair refusal, visible comparison measurements, and retained exact dual-Hamming verification.
 - Added the evidence-based M12 surface decision: a later read-only MCP adapter is the first client sequence, while a native visual-review client remains contingent on owner workflow evidence.
 - Added schema v16 immutable bounded BGE document-segment vectors, tokenizer-capped local chunking, exact-content rematerialization, file-collapsed segment search, and hash-pinned segment retrieval evaluation.
+- Added bounded local scan-only-PDF handling to Apple Vision OCR: sequential
+  private page rendering, page/pixel/text refusal limits, and page-to-character
+  locators. A public no-download OCR evaluation seam now proves immutable
+  source binding and metrics plumbing without claiming model quality.
+- Added a local Tesseract/Poppler scan-only-PDF OCR baseline behind the same
+  resource and provenance bounds, explicitly for sequential qualification
+  against Apple Vision rather than automatic fallback.
 
 ### Changed
 
@@ -33,6 +40,16 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Replaced the all-pairs M11 pHash gate with a transient candidate map without introducing a second persisted index or changing inferred/unreviewed relationship authority.
 - Kept M12 as a decision-only milestone: it changes no schema, provider, model, client, or mutation capability and preserves the existing CLI/engine and SQLite authority boundaries.
 - Ran two user-authorized public-source M10 pilots outside Git and stopped at required gates: the first hit two 64-segment and one 100-page native-input refusals; the second passed native 32/32 but its eight completed Vision OCR results fell below the pinned confidence policy. Swap stayed at zero; evaluation, capability, mutation, and undo did not run; no private content or evidence entered Git.
+- Removed direct Gemini/cloud provider manifests, releases, policies, runners,
+  dependency extras, and cloud resource admission. Owner-directed external
+  agent review remains the sole explicit external-evidence route.
+- Replaced the local-document OCR policy with version 2, which permits bounded
+  Apple Vision only and never auto-escalates to external agent review. Added a
+  pinned Apple Vision OCR release for hash-pinned evaluation.
+- Stopped the first generated non-personal scan-PDF route fixture at Apple
+  Vision's 0.567 aggregate-confidence refusal under the immutable 0.70 floor.
+  Swap remained zero and macOS reported no thermal/performance warning;
+  Tesseract, metrics, selection, retrieval, and mutation were not run.
 
 ## 0.3.0-rc1 - 2026-08-29 - M8 Headless Pipeline Lab
 

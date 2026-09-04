@@ -3,7 +3,7 @@
 **Status:** Active — public foundation complete; public-source pilots stopped
 at explicit native-input and OCR-policy gates
 
-**Updated:** September 3, 2026
+**Updated:** September 4, 2026
 
 **Branch:** `m9-coreml-runtime-qualification`
 
@@ -35,6 +35,18 @@ implementation sequence, not current work.
 - [x] Public fixtures cover migration, immutability, source provenance,
   content reuse, cap refusal without segment persistence, no-text result
   payloads, ranking, selection, and hash-pinned evaluation.
+- [x] Direct cloud provider manifests, releases, policies, runners, and
+  credentials are removed. Owner-directed `external-agent` review remains the
+  sole explicitly exported external-evidence route.
+- [x] Apple Vision now accepts scan-only PDFs through a bounded local PDFKit
+  route: at most 100 pages, 16 million pixels per rendered page, 2 million OCR
+  characters, one private temporary page render at a time, and returned
+  page-to-character locators. The public fixture proves the ordinary
+  source-bound OCR and hash-pinned evaluation contracts without selecting OCR
+  quality.
+- [x] A separate local Tesseract/Poppler scanned-PDF provider uses the same
+  page, pixel, character, timeout, source-bound, and zero-upload boundaries.
+  It is registered as an evaluation-only baseline, not a selected OCR route.
 
 ## Pilot-stop result and next gate
 
@@ -52,7 +64,32 @@ returned completed text but reported confidence below the pinned 0.70 minimum;
 the no-fallback policy correctly made all eight OCR items terminal failures.
 This is a successful refusal, not a qualified M10 workflow: retrieval
 evaluation, query judgments, proposal, capability, mutation, and undo were not
-run. Detailed state and aggregate records remain outside Git.
+run. Detailed state and aggregate records remain outside Git. The route now
+handles scan-only PDFs, but this does not retroactively qualify Vision accuracy
+or alter that confidence refusal.
+
+## OCR qualification before another owner pilot
+
+- [x] Freeze one generated, non-personal three-page scanned-PDF route fixture
+  with its exact transcript and field/layout checks outside Git. It is a
+  route/policy smoke fixture, not a selection-quality corpus.
+- [x] Run Apple Vision alone under the interactive profile. It returned text
+  but its aggregate confidence was 0.567, below the immutable 0.70 floor
+  (page range 0.476–0.631), so the sole job item failed closed. Swap stayed at
+  zero and macOS reported no thermal or performance warning.
+- [x] Stop the comparison at that confidence-policy failure. Tesseract was not
+  run, no character-error or field/layout score was accepted, no challenger
+  was downloaded, and no OCR route was selected.
+- [ ] Before a new comparison, prepare a sufficiently varied, frozen public
+  non-personal scanned-PDF corpus and review whether the 0.70 confidence floor
+  is meaningful for the intended document classes. Any threshold change needs
+  a new policy version and an explicit model decision; it must not be lowered
+  merely to pass this route fixture. Then compare Apple Vision and the bundled
+  Tesseract/Poppler baseline sequentially under the interactive profile.
+- [ ] Record character error rate, field/layout checks, confidence calibration,
+  page/render limits, cold/warm latency, peak memory, swap, thermal state, and
+  responsiveness. Stop on the existing resource guardrails. Select no OCR
+  route until the frozen corpus and a model-decision record support it.
 
 - [ ] Receive direction for one replacement `PILOT_ROOT`: a dedicated 20–50
   file mixed native and scanned copy under 50 MiB whose native PDFs are at or
@@ -79,8 +116,9 @@ run. Detailed state and aggregate records remain outside Git.
 
 Acceptance: all six queries have a useful top-three result or an owner-recorded
 miss; decision-driving OCR is manually accepted; no resource stop occurs; and
-the approved file is restored exactly. This opens neither physical page
-identity/page vision, visual retrieval, sensitive-media work, nor MCP/UI.
+the approved file is restored exactly. Page-to-character locators are now OCR
+evidence only; this opens neither page-level visual retrieval, visual
+embeddings, sensitive-media work, nor MCP/UI.
 
 ## Validation commands
 

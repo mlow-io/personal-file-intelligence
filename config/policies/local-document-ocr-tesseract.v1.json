@@ -1,0 +1,14 @@
+{
+  "name": "local-document-ocr-tesseract",
+  "version": "1",
+  "description": "Evaluation-only local Tesseract/Poppler scanned-PDF OCR baseline; no external fallback.",
+  "tiers": [
+    {
+      "provider": "tesseract-pdf-ocr",
+      "kinds": ["document.ocr"],
+      "minimum_confidence": 0.7,
+      "max_attempts": 2,
+      "privacy": "local"
+    }
+  ]
+}

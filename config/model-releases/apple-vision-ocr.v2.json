@@ -1,0 +1,15 @@
+{
+  "provider_id": "apple-vision-ocr",
+  "name": "apple-vision-structured-document-ocr",
+  "version": "2",
+  "model_id": "Vision-RecognizeDocumentsRequest",
+  "revision": "macOS-system-framework-observed-2026-09-04",
+  "source_uri": "local-system-framework",
+  "config": {
+    "max_pdf_pages": 100,
+    "max_pdf_page_pixels": 16000000,
+    "render_dpi": 144,
+    "max_ocr_characters": 2000000
+  },
+  "state": "candidate"
+}

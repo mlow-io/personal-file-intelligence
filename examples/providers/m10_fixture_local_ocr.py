@@ -16,21 +16,32 @@ def main() -> int:
     request = json.load(sys.stdin)
     if request.get("kind") != "document.ocr":
         raise ValueError("fixture provider only supports document.ocr")
-    if Path(str(request.get("absolute_path", ""))).name != "scanned-receipt.png":
-        raise ValueError("fixture provider only accepts scanned-receipt.png")
+    filename = Path(str(request.get("absolute_path", ""))).name
+    if filename not in {"scanned-receipt.png", "scanned-receipt.pdf"}:
+        raise ValueError("fixture provider only accepts the public scanned image or PDF fixture")
     text = "Cedar Market\nReceipt 0042\nTotal $18.50"
+    page = {
+        "page_index": 1,
+        "character_start": 0,
+        "character_end": len(text),
+        "text": text,
+        "confidence": 0.98,
+    }
+    document = {
+        "title": "Receipt 0042",
+        "text": text,
+        "paragraphs": ["Cedar Market", "Receipt 0042", "Total $18.50"],
+        "tables": [],
+        "lists": [],
+        "confidence": 0.98,
+        "page_index": 1,
+    }
     payload = {
         "text": text,
         "character_count": len(text),
-        "engine": "fixture-local-ocr",
-        "documents": [{
-            "title": "Receipt 0042",
-            "text": text,
-            "paragraphs": ["Cedar Market", "Receipt 0042", "Total $18.50"],
-            "tables": [],
-            "lists": [],
-            "confidence": 0.98,
-        }],
+        "engine": "fixture-local-ocr-pdf" if filename.endswith(".pdf") else "fixture-local-ocr",
+        "documents": [document],
+        "pages": [page],
     }
     json.dump({
         "schema_version": 1,

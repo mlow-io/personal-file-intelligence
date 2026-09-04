@@ -31,6 +31,16 @@
             "paragraphs": ["Cedar Market", "Receipt 0042", "Total $18.50"],
             "tables": [],
             "lists": [],
+            "confidence": 0.98,
+            "page_index": 1
+          }
+        ],
+        "pages": [
+          {
+            "page_index": 1,
+            "character_start": 0,
+            "character_end": 38,
+            "text": "Cedar Market\nReceipt 0042\nTotal $18.50",
             "confidence": 0.98
           }
         ]
@@ -39,6 +49,43 @@
         "evidence_kind": "document.ocr",
         "provider": "fixture-local-ocr",
         "privacy_scope": "local"
+      }
+    },
+    {
+      "id": "scanned-pdf",
+      "relative_path": "scanned-receipt.pdf",
+      "kind": "scanned_pdf",
+      "bytes_hex": "255044462d312e340a255046492d4d3130204649585452450a",
+      "ocr_result": {
+        "text": "Cedar Market\nReceipt 0042\nTotal $18.50",
+        "character_count": 38,
+        "engine": "fixture-local-ocr-pdf",
+        "documents": [
+          {
+            "title": "Receipt 0042",
+            "text": "Cedar Market\nReceipt 0042\nTotal $18.50",
+            "paragraphs": ["Cedar Market", "Receipt 0042", "Total $18.50"],
+            "tables": [],
+            "lists": [],
+            "confidence": 0.98,
+            "page_index": 1
+          }
+        ],
+        "pages": [
+          {
+            "page_index": 1,
+            "character_start": 0,
+            "character_end": 38,
+            "text": "Cedar Market\nReceipt 0042\nTotal $18.50",
+            "confidence": 0.98
+          }
+        ]
+      },
+      "expected": {
+        "evidence_kind": "document.ocr",
+        "provider": "fixture-local-ocr",
+        "privacy_scope": "local",
+        "page_locator": true
       }
     },
     {

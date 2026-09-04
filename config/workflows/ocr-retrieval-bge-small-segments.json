@@ -1,20 +1,26 @@
 {
   "schema_version": 1,
   "name": "ocr-retrieval-bge-small-segments",
-  "version": "1",
+  "version": "2",
   "requirements": [
     {
       "kind": "document.ocr",
       "provider": "apple-vision-ocr",
       "required": true,
-      "applies_to": {"mime_prefixes": ["image/"]},
-      "config": {"evidence_scope": "content"}
+      "applies_to": {"mime_prefixes": ["image/", "application/pdf"]},
+      "config": {
+        "evidence_scope": "content",
+        "max_pdf_pages": 100,
+        "max_pdf_page_pixels": 16000000,
+        "render_dpi": 144,
+        "max_ocr_characters": 2000000
+      }
     },
     {
       "kind": "embedding.text.segment",
       "provider": "bge-small-en-v1.5-segments",
       "required": true,
-      "applies_to": {"mime_prefixes": ["image/"]},
+      "applies_to": {"mime_prefixes": ["image/", "application/pdf"]},
       "config": {
         "input_evidence": ["document.ocr"],
         "evidence_scope": "content",

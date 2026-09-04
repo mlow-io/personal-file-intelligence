@@ -20,7 +20,6 @@ ml = [
   "transformers>=4.45",
 ]
 dev = ["pytest>=8.0"]
-cloud = ["google-genai>=2.19,<3"]
 
 [project.scripts]
 pfi = "pfi.cli:main"

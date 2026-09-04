@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from pfi.db import Ledger
+from pfi.evaluation import create_eval_set, register_model_release, run_evaluation
 from pfi.jobs import create_evidence_job, register_policy, register_provider, run_job
 from pfi.knowledge import artifact_provenance, evidence_coverage, register_workflow
 from pfi.plans import apply_proposal, create_approval, preflight, undo_transaction
@@ -26,7 +27,7 @@ def _materialize_fixture(root: Path, definition: dict) -> dict[str, str]:
     expected_text: dict[str, str] = {}
     for document in definition["documents"]:
         path = root / document["relative_path"]
-        if document["kind"] == "scanned_image":
+        if document["kind"] in {"scanned_image", "scanned_pdf"}:
             path.write_bytes(bytes.fromhex(document["bytes_hex"]))
             continue
         if document["kind"] == "native_text_long":
@@ -68,7 +69,7 @@ def test_m10_document_workflow_has_hash_bound_provenance_and_bounded_summaries(t
                 {
                     "kind": "document.ocr",
                     "provider": "fixture-local-ocr",
-                    "applies_to": {"extensions": [".png"], "requires_content_sha256": True},
+                    "applies_to": {"extensions": [".png", ".pdf"], "requires_content_sha256": True},
                     "config": {"evidence_scope": "content", "structured_output": ["text", "paragraphs", "tables", "lists"]},
                 },
             ],
@@ -101,7 +102,7 @@ def test_m10_document_workflow_has_hash_bound_provenance_and_bounded_summaries(t
         # corpus.  The only way to obtain a body is via a deliberate artifact
         # inspection handle after the plan is scoped.
         before = evidence_summary(ledger, "m10-document-fixture", root_id=scan["root_id"], limit=2, max_bytes=4096)
-        assert before["need_count"] == 3
+        assert before["need_count"] == 4
         assert before["byte_count"] <= 4096 and before["truncated"] is True
         assert all("payload" not in item for item in before["items"])
         selection = selection_summary(ledger, create_selection(
@@ -129,7 +130,7 @@ def test_m10_document_workflow_has_hash_bound_provenance_and_bounded_summaries(t
             JOIN files f ON f.file_id=a.file_id ORDER BY f.relative_path
             """
         ).fetchall()
-        assert len(rows) == 3
+        assert len(rows) == 4
         for row in rows:
             assert row["input_hash"] == row["content_sha256"]
             provenance = artifact_provenance(ledger, row["artifact_id"])
@@ -144,7 +145,19 @@ def test_m10_document_workflow_has_hash_bound_provenance_and_bounded_summaries(t
         assert payloads["native-note.txt"]["text"] == expected_text["native-note.txt"]
         assert payloads["mixed-long-document.txt"]["text"] == expected_text["mixed-long-document.txt"]
         assert len(payloads["mixed-long-document.txt"]["text"]) >= 6000
-        assert payloads["scanned-receipt.png"] == definition["documents"][1]["ocr_result"]
+        expected_ocr = {
+            document["relative_path"]: document["ocr_result"]
+            for document in definition["documents"] if "ocr_result" in document
+        }
+        assert payloads["scanned-receipt.png"] == expected_ocr["scanned-receipt.png"]
+        assert payloads["scanned-receipt.pdf"] == expected_ocr["scanned-receipt.pdf"]
+        assert payloads["scanned-receipt.pdf"]["pages"] == [{
+            "page_index": 1,
+            "character_start": 0,
+            "character_end": 38,
+            "text": "Cedar Market\nReceipt 0042\nTotal $18.50",
+            "confidence": 0.98,
+        }]
         assert ledger.connection.execute("SELECT COUNT(*) FROM transactions").fetchone()[0] == 0
 
 
@@ -233,3 +246,47 @@ def test_m10_document_workflow_moves_only_a_reviewed_ocr_selection_and_undoes(tm
         )
         assert undone["state"] == "undone"
         assert receipt.exists() and not destination.exists()
+
+
+def test_m10_scanned_pdf_fixture_is_hash_pinned_for_local_ocr_evaluation(tmp_path: Path) -> None:
+    """The PDF route has a local, no-download evaluation seam before model selection."""
+    definition = _fixture()
+    scanned_pdf = next(document for document in definition["documents"] if document["kind"] == "scanned_pdf")
+    root = tmp_path / "public-scanned-pdf-fixture"
+    root.mkdir()
+    _materialize_fixture(root, {"documents": [scanned_pdf]})
+
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        scan = scan_root(ledger, root, hash_all=True)
+        file_id = ledger.connection.execute("SELECT file_id FROM files").fetchone()["file_id"]
+        register_provider(ledger, {
+            "schema_version": 1,
+            "provider_id": "fixture-local-ocr",
+            "adapter": "command-json",
+            "capabilities": [{"kind": "document.ocr", "local": True, "privacy": "local"}],
+            "config": {"command": [sys.executable, str(OCR_PROVIDER)], "timeout_seconds": 5},
+            "resources": {"max_batch_items": 1, "max_batch_input_bytes": 1024 * 1024, "estimated_peak_item_bytes": 1024},
+        })
+        release = register_model_release(ledger, {
+            "provider_id": "fixture-local-ocr",
+            "name": "fixture-local-ocr-pdf",
+            "version": "1",
+            "model_id": "fixture-local-ocr",
+            "revision": "public-fixture-v1",
+            "config": {"route": "pdf-page-locator"},
+        })
+        evaluation = create_eval_set(ledger, {
+            "name": "public-scanned-pdf-ocr",
+            "version": "1",
+            "task": "ocr",
+            "evidence_kind": "document.ocr",
+            "items": [{
+                "file_id": file_id,
+                "annotation": {"text": scanned_pdf["ocr_result"]["text"], "fields": {"total": "18.50"}},
+            }],
+        })
+        result = run_evaluation(ledger, evaluation["eval_set_id"], release["release_id"], resource_profile="interactive")
+        assert result["state"] == "completed"
+        assert result["metrics"]["character_error_rate"] == 0.0
+        assert result["metrics"]["bytes_uploaded"] == 0
+        assert scan["root_id"]
