@@ -50,6 +50,13 @@ All notable implementation changes are recorded here. Architecture reasoning bel
   Vision's 0.567 aggregate-confidence refusal under the immutable 0.70 floor.
   Swap remained zero and macOS reported no thermal/performance warning;
   Tesseract, metrics, selection, retrieval, and mutation were not run.
+- Qualified the sole authorized Granite Docling MLX candidate only in external
+  state, pinning its revision, complete artifact hashes, runtime, processor,
+  prompt, and image/output limits. Its nine-PDF evaluation stopped at one
+  malformed multi-column output and two resident-worker resource-admission
+  pauses; despite 1.50 GiB peak RSS, zero swap, and no thermal warning, the
+  incomplete run rejects Granite for M10. No provider was integrated and no
+  other challenger was downloaded.
 
 ## 0.3.0-rc1 - 2026-08-29 - M8 Headless Pipeline Lab
 

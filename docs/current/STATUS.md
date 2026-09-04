@@ -9,9 +9,9 @@
 **Current cursor:** The public M10 chunk-retrieval foundation is complete; two
 user-authorized public-source pilots and a later generated scan-PDF route
 fixture stopped on explicit native-input or OCR-policy gates before evaluation
-or mutation. Direct cloud providers are removed. The local Vision route and
-Tesseract baseline exist, but their comparison is stopped pending a suitably
-varied frozen corpus and an explicit confidence-policy decision.
+or mutation. Direct cloud providers are removed. The single authorized Granite
+Docling MLX qualification is now rejected at its malformed-output/resource
+admission stop; no OCR route or owner/private pilot is open.
 
 ## Authority map
 
@@ -102,6 +102,26 @@ selection, retrieval, and every mutation path were not run. This validates a
 safe refusal and the route's bounded behavior; it is not OCR quality evidence
 and does not justify lowering the threshold or selecting either route.
 
+The next qualification corpus is a separate frozen nine-PDF/eleven-page public
+non-personal corpus outside Git. It covers clean and degraded scans,
+multi-column layouts, forms, tables, formulas, mixed layouts, and born-digital
+PDFs with exact reference transcripts and layout/field checks. The sole newly
+authorized download, `ibm-granite/granite-docling-258M-mlx`, was pinned at
+revision `e9939db25d2f296c8678d0491c4609a8c596c50a` with all 15 artifact
+hashes, Apache-2.0 license, isolated MLX 0.29.1/`mlx-vlm` 0.3.3 runtime,
+DocTags prompt/output contract, processor/tokenizer settings, and image limits
+outside Git.
+
+Granite's interactive persistent-worker evaluation stopped at 6/9 completed
+files. The multi-column page emitted malformed DocTags; two later items then
+paused because available memory dropped below the resident-worker safety
+budget. The six completed outputs had 0.579 character error rate; observed
+worker peak RSS was 1.50 GiB, below the 3 GiB ceiling. Swap remained zero and
+macOS reported no thermal/performance warning. The incomplete run is not a
+quality or layout win, so Granite is rejected for M10: it is not registered in
+the repository, no baseline comparison proceeded, and all weights, runtime,
+predictions, ledgers, and detailed reports remain outside Git.
+
 M12 is now decided, not implemented: PFI's first product surface will be a
 read-only MCP adapter over existing bounded CLI inspection results. The evidence
 is that all proven paths are agent-led through `bin/pfi` and the four skills,
@@ -188,12 +208,11 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 - Reconsider Core ML adoption only after a complete unchanged owner-pilot baseline and an explicit resource/evaluation decision; the qualified challenger remains unselected.
 - Calibrate sensitive-media thresholds on an owner-labeled private corpus; Apple system analysis is disabled by current host policy.
-- Prepare a varied frozen, non-personal, exact-transcription scan-PDF corpus
-  before resuming the Apple Vision/Tesseract comparison. Review whether the
-  0.70 confidence floor is suitable for the intended document classes; any
-  change requires an explicit versioned policy and model decision, not a
-  retry of the failed route fixture. A newer local challenger requires a
-  measured baseline gap.
+- The frozen non-personal corpus now exists, but the sole authorized Granite
+  challenger stopped on malformed output and resource admission before baseline
+  comparison. Do not add another challenger or resume it without new owner
+  direction; any future Vision confidence-policy change still requires a
+  versioned policy and model decision, not a retry of a failed fixture.
 - Direct cloud execution is out of scope. An owner-directed agent review may
   be used only as explicit external evidence, never as automatic escalation.
 - Convert measured winners to Core ML only when conversion improves the actual deployment path.
@@ -201,10 +220,8 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Hold at the confidence-policy stop. Before any further OCR run, receive
-explicit direction to create a varied public scanned-PDF corpus and, if needed,
-to review a new versioned confidence policy. Do not rerun the same route
-fixture, run Tesseract, download a challenger, or reopen the owner-pilot root
-until then. Continue to stop on swap growth, thermal/performance concern,
-unsafe memory, truncation, failed enrichment, or responsiveness loss; do not
-implement MCP, UI, or page-level visual retrieval.
+Hold at the Granite malformed-output/resource-admission stop. Do not rerun
+Granite, run the deferred baselines, download a challenger, or reopen the
+owner-pilot root without new owner direction. Continue to stop on swap growth,
+thermal/performance concern, unsafe memory, truncation, failed enrichment, or
+responsiveness loss; do not implement MCP, UI, or page-level visual retrieval.

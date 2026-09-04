@@ -80,16 +80,31 @@ or alter that confidence refusal.
 - [x] Stop the comparison at that confidence-policy failure. Tesseract was not
   run, no character-error or field/layout score was accepted, no challenger
   was downloaded, and no OCR route was selected.
-- [ ] Before a new comparison, prepare a sufficiently varied, frozen public
-  non-personal scanned-PDF corpus and review whether the 0.70 confidence floor
-  is meaningful for the intended document classes. Any threshold change needs
-  a new policy version and an explicit model decision; it must not be lowered
-  merely to pass this route fixture. Then compare Apple Vision and the bundled
-  Tesseract/Poppler baseline sequentially under the interactive profile.
-- [ ] Record character error rate, field/layout checks, confidence calibration,
-  page/render limits, cold/warm latency, peak memory, swap, thermal state, and
-  responsiveness. Stop on the existing resource guardrails. Select no OCR
-  route until the frozen corpus and a model-decision record support it.
+- [x] Freeze a compact public, non-personal corpus outside Git with nine PDFs
+  and eleven pages spanning clean/degraded scans, multi-column layouts, forms,
+  tables, formulas, mixed layouts, and born-digital PDFs. Its exact
+  transcripts, field/layout checks, source hashes, ledger, and detailed
+  evidence remain external.
+- [x] Pin and download only `ibm-granite/granite-docling-258M-mlx` outside
+  Git: revision `e9939db25d2f296c8678d0491c4609a8c596c50a`, 15 complete
+  artifact hashes (including the 630,696,724-byte weight), Apache-2.0 license,
+  isolated MLX 0.29.1/`mlx-vlm` 0.3.3 runtime, DocTags prompt/output contract,
+  processor/tokenizer configuration, image settings, and runtime identity. No
+  other challenger was downloaded.
+- [x] Run Granite through one resident MLX worker under the interactive
+  profile. It stopped at 6/9 completed files: the multi-column page returned
+  malformed DocTags, then two later items were paused because available memory
+  fell below the resident-worker safety budget. The run was not resumed and
+  Apple Vision/Tesseract were not run on this corpus.
+- [x] Record the bounded stop: completed-item character error rate was 0.579;
+  worker peak RSS was 1.50 GiB, below the 3 GiB ceiling; swap stayed zero and
+  macOS reported no thermal or performance warning. The incomplete run does
+  not support a quality, layout, table, formula, latency, or throughput claim.
+- [x] **Reject Granite for this M10 gate.** It is neither selected nor retained
+  as a PFI provider/challenger: source, model weights, isolated runtime,
+  predictions, ledger, and detailed report remain outside Git. Do not lower
+  the existing Vision 0.70 policy, download another challenger, or resume the
+  owner/private pilot in this pass.
 
 - [ ] Receive direction for one replacement `PILOT_ROOT`: a dedicated 20–50
   file mixed native and scanned copy under 50 MiB whose native PDFs are at or
