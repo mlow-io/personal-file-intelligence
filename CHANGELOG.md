@@ -32,7 +32,7 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Promoted the public M10 fixture from contract-only OCR coverage to a complete reviewed and recoverable document workflow while retaining hash-bound provenance and summary-first inspection.
 - Replaced the all-pairs M11 pHash gate with a transient candidate map without introducing a second persisted index or changing inferred/unreviewed relationship authority.
 - Kept M12 as a decision-only milestone: it changes no schema, provider, model, client, or mutation capability and preserves the existing CLI/engine and SQLite authority boundaries.
-- Ran a user-authorized public-source M10 pilot outside Git and stopped at the required native-input gate: two documents exceeded the 64-segment cap and one PDF exceeded the 100-page extraction cap, while swap stayed at zero. OCR, evaluation, capability, mutation, and undo did not run; no private content or evidence entered Git.
+- Ran two user-authorized public-source M10 pilots outside Git and stopped at required gates: the first hit two 64-segment and one 100-page native-input refusals; the second passed native 32/32 but its eight completed Vision OCR results fell below the pinned confidence policy. Swap stayed at zero; evaluation, capability, mutation, and undo did not run; no private content or evidence entered Git.
 
 ## 0.3.0-rc1 - 2026-08-29 - M8 Headless Pipeline Lab
 
