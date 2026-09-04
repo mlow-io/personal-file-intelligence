@@ -221,3 +221,21 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 **Decision:** The durable catalog, content identities, immutable evidence releases, and run history are the reusable memory for later agent sessions. Selected-root reconciliation precedes enrichment, unchanged evidence is reused, and only missing, changed, stale, failed, or audit-selected work is scheduled. Agent-facing APIs return bounded aggregates, facets, stable handles, cursors, and representative samples before raw rows or content. `RunSpec`, `QuerySpec`, and `OrganizationSpec` remain the typed composition surface; PFI will not add an arbitrary workflow DSL until measured use requires capabilities those contracts cannot safely express.
 
 **Reason:** Reconstructing filesystem knowledge in each chat wastes disk I/O, local compute, cloud tokens, money, and context. Returning the entire manifest merely moves the overflow into the agent. Durable evidence plus summary-first targeted escalation makes the agent faster and more informed while preserving resource ceilings, exact provenance, and drill-down when uncertainty warrants it.
+
+## ADR-030 - Document chunks are immutable source-bound vector evidence
+
+**Status:** Accepted
+
+**Decision:** Schema v16 represents document retrieval chunks as immutable rows
+attached to an `embedding.text.segment` artifact. The source text remains only
+in the current extraction/OCR artifact; chunk rows retain an ordinal, source
+kind, character range, text digest, tokenizer count, and vector. The engine
+alone validates and commits the bounded multi-vector result, rematerializes it
+for exact duplicate content, and ranks the best segment back to a file without
+returning copied text. Physical page identity is deferred.
+
+**Reason:** Whole-document BGE inputs truncate long material, but storing a
+second unbounded text corpus or exposing segments as independent files would
+weaken provenance, privacy, and occurrence identity. Immutable source-bound
+locators preserve reproducibility and bounded retrieval while keeping SQLite
+and the existing file-selection/mutation boundary authoritative.

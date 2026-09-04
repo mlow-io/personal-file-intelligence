@@ -4,7 +4,7 @@
 
 This repository is the hardened headless implementation of the shared RoteOrganizerMac and MediaVault direction. It optimizes for useful personal operation through Codex, Claude, scripts, and the JSON CLI before investing in a native UI.
 
-This document describes the implemented schema-v15 headless system. The retired M8 design RFC is historical context, not active authority; [`current/PLAN.md`](current/PLAN.md) and [`current/STATUS.md`](current/STATUS.md) record completion evidence and deliberate post-release work.
+This document describes the implemented schema-v16 headless system. The retired M8 design RFC is historical context, not active authority; [`current/PLAN.md`](current/PLAN.md) and [`current/STATUS.md`](current/STATUS.md) record completion evidence and deliberate post-release work.
 
 ## Authority order
 
@@ -74,7 +74,16 @@ Schema v14 makes completed evidence append-only in both code and SQLite triggers
 
 Every job-owned artifact also records a direct immutable `source:file` provenance edge in the same completion transaction. The edge names the catalogued occurrence and exact input SHA-256, so an inspector need not infer source identity from an artifact lookup field or provider payload. This remains evidence provenance; it does not authorize a filesystem mutation.
 
-Schema v15 adds structured per-item evaluation measurements. The M9 text lane imports root-relative, hash-pinned retrieval manifests, embeds documents through ordinary durable jobs, ranks queries against canonical release-specific vector artifacts, and persists quality, latency, throughput, memory, storage, failure, and privacy measurements. BGE Small and EmbeddingGemma are offline persistent-worker reference contracts; their tokenizer/task prompt, truncation, pooling, normalization, dtype, dimensions, model revision, and artifact hash are explicit and immutable.
+Schema v15 adds structured per-item evaluation measurements. Schema v16 adds
+immutable bounded document-segment vectors: a parent evidence artifact remains
+file-bound and records source/file plus upstream-artifact provenance, while each
+segment row holds only its ordinal, source kind, character range, text SHA-256,
+token count, and vector. Segment text remains in the source extraction/OCR
+artifact. Exact duplicate content rematerializes the same segment vectors with
+new occurrence provenance. BGE Small and EmbeddingGemma are offline
+persistent-worker reference contracts; their tokenizer/task prompt,
+truncation, pooling, normalization, dtype, dimensions, model revision, and
+artifact hash are explicit and immutable.
 
 ## Resumable execution and providers
 
@@ -97,7 +106,7 @@ Persistent supervised local-model workers keep one pinned release loaded across 
 
 Resource classes separate catalog enumeration, disk streaming, image decode, local model, native ANE/Core ML, cloud, external review, and database writes. Interactive, balanced, and overnight profiles vary item/byte/declared-peak ceilings without removing hard limits. The current synchronous executor retains at most one expensive item outside SQLite; persistent workers additionally enforce declared batch-item and batch-byte limits. New work pauses without losing completed evidence under unsafe available-memory, thermal, or low-power state, while impossible byte/peak declarations fail explicitly.
 
-Potentially superlinear work declares its estimate before execution. Perceptual-hash matching builds a transient deterministic pigeonhole-band candidate map from the stricter required 64-bit pHash/dHash distance, then applies exact Hamming checks to both hashes before recording an inferred relationship. The generated pair cache refuses above the caller's explicit comparison budget and reports both possible and generated counts; it is not a persisted index or an alternate authority. Vector search streams vectors through an O(k)-memory top-k heap and reports candidate count, dimensions, bytes read, and latency until a rebuildable ANN index is justified. Image pixels, PDF pages, extracted bytes, DOCX XML expansion, provider frames, summary rows, and summary bytes have explicit ceilings.
+Potentially superlinear work declares its estimate before execution. Perceptual-hash matching builds a transient deterministic pigeonhole-band candidate map from the stricter required 64-bit pHash/dHash distance, then applies exact Hamming checks to both hashes before recording an inferred relationship. The generated pair cache refuses above the caller's explicit comparison budget and reports both possible and generated counts; it is not a persisted index or an alternate authority. File and segment vector search stream through an O(k)-memory top-k heap and report candidate count, dimensions, bytes read, and latency. Segment retrieval collapses the best bounded segment back to its file and exposes a locator, never a copied text payload. Segmentation uses the pinned tokenizer, refuses truncation, and caps 64 segments per file/1,000 per job. Image pixels, PDF pages, extracted bytes, DOCX XML expansion, provider frames, summary rows, and summary bytes have explicit ceilings.
 
 ## Typed intent compiler
 
@@ -146,4 +155,4 @@ Search, hashing, extraction, embeddings, and classification are non-mutating. Or
 
 Implemented and acceptance-tested: referenced-root indexing, incremental hashes, deterministic media evidence, strict provider contracts, atomic immutable evidence, content reuse, resource admission, persistent-worker supervision, typed search/selection/proposal compilation, capability-bound mutation, recovery, and undo.
 
-Deliberately outside this release: private-corpus calibration, Core ML conversion, paid cloud calls, whole-Mac unattended indexing, MCP, SwiftUI, managed-vault storage, approximate vector indexes, and distributed services. The generic provider and evaluation contracts accept later text, SigLIP2, sensitive-media, and cloud benchmarking without changing ledger ownership or mutation safety.
+Deliberately outside this release: private-corpus calibration, Core ML adoption as an ordinary provider (the qualified challenger remains unselected), paid cloud calls, whole-Mac unattended indexing, MCP, SwiftUI, managed-vault storage, approximate vector indexes, and distributed services. The generic provider and evaluation contracts accept later text, SigLIP2, sensitive-media, and cloud benchmarking without changing ledger ownership or mutation safety.

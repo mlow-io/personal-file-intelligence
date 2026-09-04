@@ -8,10 +8,11 @@
 
 PFI remains headless and Codex-operated. Codex directly drives the JSON CLI and
 workflow skills while cached local models and deterministic components plug
-into the same provider contracts. M12 selects a future read-only MCP adapter
-as the first client sequence because agent operation is proven and visual
-review is not; it does not yet add a client. See `PLAN.md` for the active gate,
-`STATUS.md` for current evidence, `../ROADMAP.md` for phased direction, and
+into the same provider contracts. The active M10 gate adds bounded,
+source-bound text-segment retrieval before one owner-selected document-copy
+pilot; it does not add a client. M12's future read-only MCP adapter remains the
+selected first client sequence. See `PLAN.md` for the active gate, `STATUS.md`
+for current evidence, `../ROADMAP.md` for phased direction, and
 `../ARCHITECTURE.md` for the canonical technical design.
 
 ## Objective

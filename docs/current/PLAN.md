@@ -1,75 +1,73 @@
-# Active M12 Product-surface Decision Plan
+# Active M10 Owner Pilot and Bounded Chunk Retrieval Plan
 
-**Status:** Complete — await separately authorized read-only adapter work
+**Status:** Active — public foundation complete; await the owner-selected pilot root
 
 **Updated:** September 3, 2026
 
 **Branch:** `m9-coreml-runtime-qualification`
 
-**Goal:** Choose the first client surface from implemented workflow evidence,
-without implementing a client or changing the headless engine.
+**Goal:** Prove that a small owner-controlled document copy can be retrieved,
+reviewed, moved, and restored without conversational reconstruction, swapping,
+or a new authority. The public chunk-retrieval foundation is complete; the
+private pilot remains deliberately unrun.
 
-The M12 decision is recorded in
-[`../evaluations/M12_PRODUCT_SURFACE_DECISION_2026-09-03.md`](../evaluations/M12_PRODUCT_SURFACE_DECISION_2026-09-03.md).
-This is the only active checklist; the implemented technical authority remains
-[`../ARCHITECTURE.md`](../ARCHITECTURE.md).
+This is the only active checklist. The implemented authority remains
+[`../ARCHITECTURE.md`](../ARCHITECTURE.md); M12 remains a later read-only MCP
+implementation sequence, not current work.
 
-## Decision
+## Implemented public foundation
 
-PFI selects a read-only MCP adapter as the first product surface because the
-only proven workflows are Codex/Claude operations through `bin/pfi` and four
-skills. No owner visual-review evidence establishes a native client as the
-more valuable first surface.
+- [x] Schema v16 persists immutable `embedding.text.segment` vectors with an
+  occurrence-bound parent artifact, source/file and upstream-evidence
+  provenance, immutable rows, and exact-content rematerialization.
+- [x] The cached Python/MPS BGE Small contract has a separate pinned segment
+  release. It uses the frozen document prompt, tokenizer, pooling,
+  normalization, and dimensions; no Core ML selection changes.
+- [x] Segment generation has no raw-text duplicate store: source evidence stays
+  authoritative, while rows carry only ordinal, character range, source kind,
+  SHA-256, token count, and vector. It refuses truncation, more than 64
+  segments per file, or more than 1,000 vectors per job.
+- [x] `vector-search --kind embedding.text.segment` returns a bounded best
+  segment locator per file and saves only immutable file selections. The
+  retrieval manifest can pin this evidence kind and still grade file results.
+- [x] Public fixtures cover migration, immutability, source provenance,
+  content reuse, cap refusal without segment persistence, no-text result
+  payloads, ranking, selection, and hash-pinned evaluation.
 
-## Recorded acceptance
+## Owner-only pilot gate
 
-- [x] Audit the implemented CLI, skills, M10 public acceptance, and M11
-  deferrals against the M12 choice.
-- [x] Select the read-only MCP adapter sequence and define its scope,
-  exclusions, and later success gate.
-- [x] Preserve headless operation and all existing ledger, capability,
-  journaling, recovery, and undo boundaries; add neither a client nor an ADR.
+- [ ] Receive one exact `PILOT_ROOT`: a dedicated copy of 20–50 mixed native
+  and scanned documents, no larger than 50 MiB. Do not substitute a home,
+  Desktop, production archive, or a broad folder.
+- [ ] Put state, backup, root-relative six-query manifest, OCR review notes,
+  relevance judgments, and aggregate report outside Git. Use `local_only`, a
+  verified ledger backup, and the interactive profile.
+- [ ] Run the resumable baseline; stop on partial/stale catalog state. Run the
+  native and OCR segment workflows sequentially with one resident BGE worker;
+  stop immediately on swap growth, thermal/performance warning, unsafe memory,
+  truncation, failed item, or responsiveness loss.
+- [ ] Manually verify each OCR output that drives a top-three result or the one
+  proposed move. Import the six root-relative, hash-pinned query judgments and
+  require a useful top-three document for every query or a privately recorded
+  owner cause.
+- [ ] Inspect bounded summaries and segment locators, shadow-compile one
+  single-file move, and pause for explicit approval. Only then create a
+  15-minute, one-item, exact-byte capability, apply, verify recovery state,
+  and undo the unchanged result.
 
-Acceptance: the decision names the next sequence and is supported by the
-canonical evidence record. It makes no claim that an MCP adapter exists or
-that a visual review client is unnecessary forever.
-
-## Later adapter gate
-
-Before implementation, authorize a dedicated gate that maps only existing
-read-only inspection operations one-to-one, retains bounded JSON/cursors and
-stable handles, uses no direct SQLite access, and proves zero ledger or
-filesystem mutation. It must exclude any approval or execution capability.
-
-## Explicit deferrals
-
-- MCP server implementation, a native/menu-bar/SwiftUI client, client-owned
-  state, database schema changes, and direct SQLite access.
-- Any ledger or filesystem write, including indexing, enrichment, selection or
-  proposal creation, approvals, apply, and undo.
-- Owner visual-review work, M10 archive pilot, M11 visual/page/sensitive/video
-  work, managed-vault mode, and commercial packaging.
+Acceptance: all six queries have a useful top-three result or an owner-recorded
+miss; decision-driving OCR is manually accepted; no resource stop occurs; and
+the approved file is restored exactly. This opens neither physical page
+identity/page vision, visual retrieval, sensitive-media work, nor MCP/UI.
 
 ## Validation commands
 
 ```sh
-python3 - <<'PY'
-from pathlib import Path
-
-for path in Path("docs").rglob("*.md"):
-    in_fence = False
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line.startswith("```"):
-            in_fence = not in_fence
-            continue
-        if in_fence:
-            continue
-        if "](" not in line:
-            continue
-        for target in (part.split(")", 1)[0] for part in line.split("](")[1:]):
-            if "://" not in target and not target.startswith("#"):
-                assert (path.parent / target.split("#", 1)[0]).exists(), (path, target)
-PY
+PYTHONPATH=src python3 -m pytest -q
+python3 -m compileall -q src examples/providers providers scripts
+bin/pfi --help
+swift build --package-path providers/apple-vision-ocr
+swift build --package-path providers/apple-sensitive-content
 git diff --check
 git status --short
 ```

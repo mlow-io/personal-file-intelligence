@@ -75,7 +75,7 @@ Public tokenizer/vector and resource gates passed for the external Core ML chall
 
 Gate: repeated real workflows save time while staying within memory/thermal budgets and requiring no conversational reconstruction of prior evidence.
 
-Repository-safe foundation complete: a public disposable mixed-document fixture now proves native extraction, local OCR contract persistence, immutable `source:file` provenance, bounded summaries, evidence-scoped selection, typed proposal, preflight, one-use approval, journaled move, and undo. This does not qualify Vision accuracy, selected-embedding page/chunk retrieval, or a real owner archive.
+Repository-safe foundation complete: a public disposable mixed-document fixture now proves native extraction, local OCR contract persistence, immutable `source:file` provenance, bounded summaries, evidence-scoped selection, typed proposal, preflight, one-use approval, journaled move, and undo. Schema v16 also adds source-bound, tokenizer-capped BGE text chunks, exact-content reuse, and bounded file-collapsed segment retrieval. The next gate is one owner-selected copy of 20–50 mixed documents; Vision accuracy, physical page identity, page-level vision, and a real archive report remain unqualified.
 
 ## M11 — Visual and sensitive intelligence
 

@@ -1,4 +1,4 @@
-# M12 Product-surface Decision Status
+# M10 Owner Pilot and Bounded Chunk Retrieval Status
 
 **Updated:** September 3, 2026
 
@@ -6,13 +6,13 @@
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** M12 selects a read-only MCP adapter as the first client
-sequence; await a separately authorized adapter gate
+**Current cursor:** The public M10 chunk-retrieval foundation is complete; await
+one exact owner-selected dedicated document-copy root for the private pilot
 
 ## Authority map
 
 - [`NORTH_STAR.md`](NORTH_STAR.md): purpose and invariants
-- [`../ARCHITECTURE.md`](../ARCHITECTURE.md): implemented schema-v15 architecture and canonical PDF source
+- [`../ARCHITECTURE.md`](../ARCHITECTURE.md): implemented schema-v16 architecture and canonical PDF source
 - [`../archive/M8_EXECUTION_HARDENING.md`](../archive/M8_EXECUTION_HARDENING.md): retired design RFC retained only for history
 - [`PLAN.md`](PLAN.md): only active checklist and acceptance criteria
 - [`STATUS.md`](STATUS.md): current cursor, validation, risks, and remaining external work
@@ -41,6 +41,17 @@ The M10 repository-safe document lane is now complete. Its checked-in fixture ma
 
 The bounded M11 foundation is also complete. Current hash-bound perceptual artifacts build a transient deterministic pigeonhole-band candidate map from the stricter of the required pHash/dHash thresholds. Any relationship that could satisfy both thresholds remains a candidate; every candidate is then checked with the existing exact two-hash Hamming comparison. The candidate-pair cache refuses before exceeding the explicit budget, and output exposes possible versus generated comparisons and the strategy. The public fixture proves a one-bit match survives candidate generation, sparse hashes perform zero exact comparisons despite six theoretical pairs, and dense hashes refuse at the cap. The map is not persisted and does not become a second authority.
 
+Schema v16 now provides the repository-safe M10 chunk foundation. A separate,
+pinned Python/MPS BGE segment release uses the frozen document contract to emit
+at most 64 non-truncated, source-bound vectors per file and 1,000 per job. The
+engine atomically persists only locators, text SHA-256 values, token counts, and
+vectors under an immutable parent artifact; source extraction/OCR remains the
+sole text record. Exact duplicate content rematerializes vectors with new
+occurrence provenance. Segment retrieval is file-collapsed and bounded, exposes
+no copied text, and can be evaluated with the existing hash-pinned manifest
+path. Public tests pass; no private archive, query, OCR result, vector, or
+report has been opened or committed.
+
 M12 is now decided, not implemented: PFI's first product surface will be a
 read-only MCP adapter over existing bounded CLI inspection results. The evidence
 is that all proven paths are agent-led through `bin/pfi` and the four skills,
@@ -54,7 +65,7 @@ success gate are in
 
 ## Working foundation
 
-- Schema v15 ledger with forward migrations, diagnostics, verified backup, streaming portable export, and structured evaluation measurements
+- Schema v16 ledger with forward migrations, diagnostics, verified backup, streaming portable export, structured evaluation measurements, and immutable bounded segment vectors
 - Selected-root scan, streamed SHA-256, text extraction, FTS5, and exact duplicates
 - Versioned artifacts, corrections, taxonomies, provenance, and typed relationships
 - Durable jobs, item attempts, leases, escalation policies, and external-agent import
@@ -95,6 +106,7 @@ success gate are in
 | M9 Phase 3 native decision | The Swift/Core ML challenger passed exact public tokenizer/vector/rank parity, ready-identity, persistent-worker, reuse, and sequential resource tests. Public `.cpuOnly` improved cold load, fixture throughput, and measured memory without swap or thermal warnings, but the owner-only retrieval confirmation stopped on incomplete/stale baseline input before model work. Python/MPS remains selected; no native provider release is registered for ordinary work. |
 | M10 public document workflow | Public native text and local OCR fixture evidence is hash-bound with direct immutable `source:file` provenance and compact summary-first inspection. A QuerySpec selects only the OCR receipt, then a typed proposal passes preflight and a single-use one-item/one-byte-bounded approval before journaled move and undo restore the disposable root. No provider writes SQLite or the root. |
 | M11 pHash candidates | Current 64-bit perceptual artifacts build a transient deterministic pigeonhole-band candidate map using the stricter required hash threshold. The candidate cache is bounded by the explicit comparison limit, while every candidate still passes exact pHash and dHash Hamming checks before an inferred/unreviewed relationship is recorded. Public sparse, near-match, and dense refusal fixtures pass. |
+| M10 chunk retrieval foundation | Schema v16 persists immutable source-bound BGE segment vectors with exact-content rematerialization, 64-per-file/1,000-per-job refusal, no-text locators, file-collapsed bounded ranking, immutable selections, and hash-pinned evaluation. The owner-only archive pilot remains pending. |
 | M12 surface decision | The first product-surface sequence is a read-only MCP adapter over existing bounded agent-inspection operations. The decision makes no client, schema, provider, or authority change; visual-review evidence is insufficient to choose a native review client. |
 
 ## Completed M9 Phase 1
@@ -114,7 +126,7 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Model and external validation deliberately remaining
 
-- Convert only the selected BGE release to Core ML and compare it against the pinned reference output.
+- Reconsider Core ML adoption only after a complete unchanged owner-pilot baseline and an explicit resource/evaluation decision; the qualified challenger remains unselected.
 - Calibrate sensitive-media thresholds on an owner-labeled private corpus; Apple system analysis is disabled by current host policy.
 - Invoke Gemini challengers only with explicit credentials, privacy policy, and cost approval.
 - Convert measured winners to Core ML only when conversion improves the actual deployment path.
@@ -122,8 +134,8 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Do not implement MCP or a UI in this branch. A later scoped adapter gate may
-expose only one-to-one read-only inspection operations with bounded results,
-no direct SQLite access, and zero ledger/filesystem mutation. Reconsider a
-native review client only after a bounded owner visual-review study establishes
-that agent operation is no longer the dominant proven workflow.
+Receive the exact owner-selected dedicated document-copy root, then run the
+active M10 pilot under `local_only` and the interactive profile. Stop on stale
+baseline state, swap growth, thermal/performance concern, unsafe memory,
+truncation, failed enrichment, or responsiveness loss. Do not implement MCP,
+UI, physical page identity, or page-level vision in this branch.
