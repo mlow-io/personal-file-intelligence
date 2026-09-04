@@ -6,8 +6,9 @@
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** The public M10 chunk-retrieval foundation is complete; await
-one exact owner-selected dedicated document-copy root for the private pilot
+**Current cursor:** The public M10 chunk-retrieval foundation is complete; the
+first user-authorized public-source pilot stopped on explicit native document
+ceilings before OCR or mutation, so a compliant replacement root is required
 
 ## Authority map
 
@@ -51,6 +52,17 @@ occurrence provenance. Segment retrieval is file-collapsed and bounded, exposes
 no copied text, and can be evaluated with the existing hash-pinned manifest
 path. Public tests pass; no private archive, query, OCR result, vector, or
 report has been opened or committed.
+
+The first user-authorized public-source M10 pilot used a dedicated 24-file,
+about-9.5-MiB root outside Git. Its final local-only interactive baseline was
+complete, doctor-clean, SHA-256-pinned, and backed up; swap remained zero and
+the BGE worker exited after the job. The native job completed 26 of 30 items
+but stopped on two documents above the explicit 64-segment ceiling and a
+492-page PDF above the 100-page extraction ceiling, leaving its downstream
+segment item blocked. Per the active stop rule, OCR enrichment, retrieval
+evaluation, query judgments, proposal/capability work, mutation, and undo were
+not run. The detailed record remains outside Git. This qualifies the refusal
+controls, not the M10 owner workflow.
 
 M12 is now decided, not implemented: PFI's first product surface will be a
 read-only MCP adapter over existing bounded CLI inspection results. The evidence
@@ -106,7 +118,7 @@ success gate are in
 | M9 Phase 3 native decision | The Swift/Core ML challenger passed exact public tokenizer/vector/rank parity, ready-identity, persistent-worker, reuse, and sequential resource tests. Public `.cpuOnly` improved cold load, fixture throughput, and measured memory without swap or thermal warnings, but the owner-only retrieval confirmation stopped on incomplete/stale baseline input before model work. Python/MPS remains selected; no native provider release is registered for ordinary work. |
 | M10 public document workflow | Public native text and local OCR fixture evidence is hash-bound with direct immutable `source:file` provenance and compact summary-first inspection. A QuerySpec selects only the OCR receipt, then a typed proposal passes preflight and a single-use one-item/one-byte-bounded approval before journaled move and undo restore the disposable root. No provider writes SQLite or the root. |
 | M11 pHash candidates | Current 64-bit perceptual artifacts build a transient deterministic pigeonhole-band candidate map using the stricter required hash threshold. The candidate cache is bounded by the explicit comparison limit, while every candidate still passes exact pHash and dHash Hamming checks before an inferred/unreviewed relationship is recorded. Public sparse, near-match, and dense refusal fixtures pass. |
-| M10 chunk retrieval foundation | Schema v16 persists immutable source-bound BGE segment vectors with exact-content rematerialization, 64-per-file/1,000-per-job refusal, no-text locators, file-collapsed bounded ranking, immutable selections, and hash-pinned evaluation. The owner-only archive pilot remains pending. |
+| M10 chunk retrieval foundation | Schema v16 persists immutable source-bound BGE segment vectors with exact-content rematerialization, 64-per-file/1,000-per-job refusal, no-text locators, file-collapsed bounded ranking, immutable selections, and hash-pinned evaluation. A user-authorized 24-file public-source pilot stopped correctly at two 64-segment refusals and one 100-page extraction refusal, with zero swap; OCR, evaluation, and mutation remain unqualified. |
 | M12 surface decision | The first product-surface sequence is a read-only MCP adapter over existing bounded agent-inspection operations. The decision makes no client, schema, provider, or authority change; visual-review evidence is insufficient to choose a native review client. |
 
 ## Completed M9 Phase 1
@@ -123,6 +135,9 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 - External review exports absolute paths; privacy-preserving contact sheets/redaction remain future work.
 - Trusted `command-json` executables are a plugin boundary, not a sandbox.
 - Rename continuity and hard-link modeling remain best effort.
+- Whole-document segment retrieval intentionally refuses inputs above its
+  extraction and segment ceilings. A future pilot must preflight within those
+  limits; physical page identity/page-level processing remains later M11 work.
 
 ## Model and external validation deliberately remaining
 
@@ -134,8 +149,9 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Receive the exact owner-selected dedicated document-copy root, then run the
-active M10 pilot under `local_only` and the interactive profile. Stop on stale
-baseline state, swap growth, thermal/performance concern, unsafe memory,
-truncation, failed enrichment, or responsiveness loss. Do not implement MCP,
-UI, physical page identity, or page-level vision in this branch.
+Create a replacement dedicated document-copy root that meets the 100-page PDF
+and 64×384-token per-document ceilings, then run the active M10 pilot under
+`local_only` and the interactive profile. Stop on stale baseline state, swap
+growth, thermal/performance concern, unsafe memory, truncation, failed
+enrichment, or responsiveness loss. Do not implement MCP, UI, physical page
+identity, or page-level vision in this branch.

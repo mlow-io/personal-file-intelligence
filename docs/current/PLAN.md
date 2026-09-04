@@ -1,6 +1,7 @@
 # Active M10 Owner Pilot and Bounded Chunk Retrieval Plan
 
-**Status:** Active — public foundation complete; await the owner-selected pilot root
+**Status:** Active — public foundation complete; the first public-source pilot
+stopped at explicit native document ceilings
 
 **Updated:** September 3, 2026
 
@@ -8,8 +9,9 @@
 
 **Goal:** Prove that a small owner-controlled document copy can be retrieved,
 reviewed, moved, and restored without conversational reconstruction, swapping,
-or a new authority. The public chunk-retrieval foundation is complete; the
-private pilot remains deliberately unrun.
+or a new authority. The public chunk-retrieval foundation is complete. The
+first user-authorized public-source pilot stopped as designed on native-input
+refusals; it did not proceed to OCR, evaluation, or mutation.
 
 This is the only active checklist. The implemented authority remains
 [`../ARCHITECTURE.md`](../ARCHITECTURE.md); M12 remains a later read-only MCP
@@ -34,14 +36,26 @@ implementation sequence, not current work.
   content reuse, cap refusal without segment persistence, no-text result
   payloads, ranking, selection, and hash-pinned evaluation.
 
-## Owner-only pilot gate
+## Pilot-stop result and next gate
 
-- [ ] Receive one exact `PILOT_ROOT`: a dedicated copy of 20–50 mixed native
-  and scanned documents, no larger than 50 MiB. Do not substitute a home,
-  Desktop, production archive, or a broad folder.
-- [ ] Put state, backup, root-relative six-query manifest, OCR review notes,
-  relevance judgments, and aggregate report outside Git. Use `local_only`, a
-  verified ledger backup, and the interactive profile.
+A dedicated 24-file public-source root (about 9.5 MiB) was prepared outside
+Git under the user's explicit authorization. Its final `local_only` interactive
+baseline was complete, doctor-clean, SHA-256-pinned, and backed up; swap was
+zero before and after native work. The native text/segment job completed 26 of
+30 items, then stopped on two documents above the 64-segment cap and one
+492-page PDF above the 100-page extraction cap. This is a successful refusal,
+not a qualified M10 workflow: OCR, retrieval evaluation, query judgments,
+proposal, capability, mutation, and undo were not run. The detailed state and
+aggregate record remain outside Git.
+
+- [ ] Create one replacement `PILOT_ROOT`: a dedicated 20–50-file mixed native
+  and scanned copy under 50 MiB. Every native PDF must be at or below the
+  100-page extraction ceiling and its extracted text must fit within 64
+  non-truncated 384-token segments. Do not substitute a home, Desktop,
+  production archive, or broad folder.
+- [ ] Put its state, backup, root-relative six-query manifest, OCR review
+  notes, relevance judgments, and aggregate report outside Git. Use
+  `local_only`, a verified ledger backup, and the interactive profile.
 - [ ] Run the resumable baseline; stop on partial/stale catalog state. Run the
   native and OCR segment workflows sequentially with one resident BGE worker;
   stop immediately on swap growth, thermal/performance warning, unsafe memory,
