@@ -77,6 +77,13 @@ Gate: repeated real workflows save time while staying within memory/thermal budg
 
 Repository-safe foundation complete: a public disposable mixed-document fixture now proves native extraction, local OCR contract persistence, immutable `source:file` provenance, bounded summaries, evidence-scoped selection, typed proposal, preflight, one-use approval, journaled move, and undo. Schema v16 also adds source-bound, tokenizer-capped BGE text chunks, exact-content reuse, and bounded file-collapsed segment retrieval. The local Vision adapter now renders scanned PDFs one bounded page at a time and returns page-to-character locators, but this is a route and evaluation seam rather than an OCR-quality selection. The next gate is one owner-selected copy of 20–50 mixed documents; Vision accuracy, page-level visual retrieval, and a real archive report remain unqualified.
 
+Before any owner copy, a separate public-first semantic-evidence lane may compare
+explicitly armed cloud JSON candidates on bounded local BGE source chunks. It
+keeps local chunk vectors as retrieval authority, sends no paths or images,
+retains no raw responses, and records aggregate quality/cost/latency evidence
+under a small explicit budget. It changes neither the OCR policy nor
+organization authority.
+
 ## M11 — Visual and sensitive intelligence
 
 - Qualify CLIP/SigLIP-style retrieval after the document lane is stable.

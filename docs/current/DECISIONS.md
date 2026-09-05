@@ -240,19 +240,27 @@ weaken provenance, privacy, and occurrence identity. Immutable source-bound
 locators preserve reproducibility and bounded retrieval while keeping SQLite
 and the existing file-selection/mutation boundary authoritative.
 
-## ADR-031 - Direct cloud providers are removed; external review remains owner-directed
+## ADR-032 - Direct cloud JSON is a disabled, text-only semantic-evidence lane
 
-**Status:** Accepted — supersedes ADR-021
+**Status:** Accepted — supersedes ADR-031
 
-**Decision:** PFI registers no direct cloud provider, credential, cloud resource
-class, or automatic cloud-escalation policy. The sole external path is the
-existing `external-agent` adapter: an owner explicitly exports a bounded review
-request and imports a result keyed to the durable job item. If that reviewer
-uses cloud infrastructure, its output remains external-review evidence with
-declared privacy scope; PFI does not initiate the upload and never grants its
-result filesystem authority.
+**Decision:** PFI may register direct cloud JSON candidates, but every bundled
+candidate boots disabled and needs both explicit provider arming and a
+per-command cloud-text opt-in. It accepts only engine-selected, byte-capped
+source text segments and returns strict schema-validated semantic evidence:
+grounded summaries, document type, taxonomy labels, entities, dates,
+uncertainty, and segment citations. The engine pins provider/model/release,
+prompt SHA-256, schema, taxonomy, source SHA, source locators, configuration,
+usage, cost, latency, and normalized result; raw transport responses are not
+retained. A provider cannot write SQLite, mutate a source, inspect paths,
+accept images/files, use tools, browse, or authorize organization.
 
-**Reason:** This preserves a useful agent-review escape hatch without creating
-a second, opaque network execution surface inside a local personal-file tool.
-It also keeps all ordinary extraction, OCR, embeddings, visual work, and
-sensitive-media triage locally bounded.
+Cloud qualification is public-first, sequential, and cost-capped; a small
+owner copy remains a separate later opt-in. Local BGE source chunks remain the
+retrieval index in v1—cloud summaries are not embedded.
+
+**Reason:** Semantic enrichment can add useful review material without
+conflating text extraction/OCR, vector retrieval, and human organization
+judgment. The two-key opt-in and narrow payload preserve the local-first
+pipeline while making later provider/prompt comparison measurable and
+reproducible.

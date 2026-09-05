@@ -28,6 +28,13 @@ All notable implementation changes are recorded here. Architecture reasoning bel
   resource and provenance bounds, explicitly for sequential qualification
   against Apple Vision rather than automatic fallback.
 
+- Added disabled-by-default direct cloud JSON semantic-evidence candidates for
+  OpenAI GPT-5.6 Luna, Gemini 3.5 Flash-Lite, and DeepSeek V4 Flash with
+  pinned prompts, schemas, taxonomy, price books, release identity, and a
+  public-only evaluation template. The engine sends only bounded local source
+  chunks, validates cited JSON, and retains normalized evidence/measurements
+  rather than raw responses.
+
 ### Changed
 
 - Established BGE Small as the provisional low-memory reference while preserving EmbeddingGemma as the private-corpus quality challenger.
@@ -57,6 +64,15 @@ All notable implementation changes are recorded here. Architecture reasoning bel
   pauses; despite 1.50 GiB peak RSS, zero swap, and no thermal warning, the
   incomplete run rejects Granite for M10. No provider was integrated and no
   other challenger was downloaded.
+- Retained BGE Small source-bound segment retrieval after a non-personal,
+  SHA-pinned public qualification: it achieved useful top-three results on
+  10/12 reviewed long-document queries versus 2/12 whole-document vectors,
+  with zero swap, no resource stop, reuse, and a clean ledger. Detailed corpus
+  and evidence remain outside Git.
+- Superseded the direct-cloud removal decision with an explicit, disabled,
+  text-only semantic-evidence lane. It requires provider arming plus a
+  per-command cloud opt-in, remains outside retrieval-vector and organization
+  authority, and is public-first under a no-more-than-$3 evaluation ceiling.
 
 ## 0.3.0-rc1 - 2026-08-29 - M8 Headless Pipeline Lab
 

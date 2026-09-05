@@ -1,17 +1,16 @@
 # Active M10 Owner Pilot and Bounded Chunk Retrieval Plan
 
-**Status:** Active — public foundation complete; public-source pilots stopped
-at explicit native-input and OCR-policy gates
+**Status:** Active — local document/OCR qualification is stopped; public-first
+cloud semantic-evidence qualification is prepared but has made no network call
 
-**Updated:** September 4, 2026
+**Updated:** September 5, 2026
 
 **Branch:** `m9-coreml-runtime-qualification`
 
-**Goal:** Prove that a small owner-controlled document copy can be retrieved,
-reviewed, moved, and restored without conversational reconstruction, swapping,
-or a new authority. The public chunk-retrieval foundation is complete. The
-user-authorized public-source pilots stopped as designed on native-input and
-OCR-policy refusals; neither proceeded to retrieval evaluation or mutation.
+**Goal:** Preserve local chunk retrieval while qualifying, on frozen public
+text only, whether tightly bounded cloud JSON can add grounded semantic
+evidence for later review. This does not reopen the stopped OCR gate or an
+owner organization pilot.
 
 This is the only active checklist. The implemented authority remains
 [`../ARCHITECTURE.md`](../ARCHITECTURE.md); M12 remains a later read-only MCP
@@ -35,9 +34,14 @@ implementation sequence, not current work.
 - [x] Public fixtures cover migration, immutability, source provenance,
   content reuse, cap refusal without segment persistence, no-text result
   payloads, ranking, selection, and hash-pinned evaluation.
-- [x] Direct cloud provider manifests, releases, policies, runners, and
-  credentials are removed. Owner-directed `external-agent` review remains the
-  sole explicitly exported external-evidence route.
+- [x] Three disabled-by-default direct cloud JSON candidates have immutable
+  manifests/releases, exact prompt SHA-256, model identity, price book,
+  taxonomy, context/output ceilings, and no credential in Git. They cannot run
+  unless explicitly armed and invoked with cloud-text opt-in.
+- [x] The engine sends only a maximum of six current source BGE segments within
+  16 KiB, validates citations/schema/taxonomy on return, records normalized
+  evidence and measurements only, and never gives a cloud provider SQLite,
+  source-path, image, tool, or organization access.
 - [x] Apple Vision now accepts scan-only PDFs through a bounded local PDFKit
   route: at most 100 pages, 16 million pixels per rendered page, 2 million OCR
   characters, one private temporary page render at a time, and returned
@@ -67,6 +71,34 @@ evaluation, query judgments, proposal, capability, mutation, and undo were not
 run. Detailed state and aggregate records remain outside Git. The route now
 handles scan-only PDFs, but this does not retroactively qualify Vision accuracy
 or alter that confidence refusal.
+
+## Public cloud semantic-evidence qualification
+
+- [x] Retain BGE Small source chunks as the sole local semantic-retrieval
+  index. On an external frozen 30-document, 12-query non-personal corpus,
+  file-collapsed 384-token segments reached useful top-three results on 10/12
+  queries (Recall@1 .750, Recall@3 .833, MRR .792), versus 2/12 for
+  whole-document vectors. The 30/30 segment workflow emitted 321 rows with
+  zero swap, no resource/thermal/responsiveness stop, SHA rescan reuse, fresh
+  zero-work reuse, and a clean doctor. Corpus and detailed evidence stay
+  outside Git; this is retrieval evidence, never organization authority.
+- [x] Cloud summaries are not vectorized or treated as organization authority.
+- [x] Add the `semantic.document` workflow, provider boundary, strict grounded
+  schema, disabled OpenAI/Gemini/DeepSeek candidates, explicit arming command,
+  public manifest template, per-request latency/token/upload/cost recording,
+  and sequential benchmark interface. No key, request, owner text, or vendor
+  response has been used or retained.
+- [ ] Freeze a varied non-personal native-text corpus and reviewed development
+  and held-out annotations outside Git. Run local BGE segment retrieval first;
+  stop on a failed source/segment prerequisite.
+- [ ] With keys supplied later, arm one candidate at a time and run only the
+  public corpus through `provider-benchmark --allow-cloud-text` with an
+  explicit total ceiling no greater than $3. Compare both pinned prompts on
+  development items, then one locked prompt on held-out items.
+- [ ] Record only aggregate quality, citation, malformed-output, latency,
+  token, upload, and cost results in Git. Select the least-cost candidate that
+  meets the predeclared public gate, or retain no default. Do not run owner
+  text until this decision and a separate explicit owner opt-in.
 
 ## OCR qualification before another owner pilot
 

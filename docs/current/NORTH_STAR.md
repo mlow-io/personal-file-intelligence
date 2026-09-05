@@ -10,7 +10,8 @@ PFI remains headless and Codex-operated. Codex directly drives the JSON CLI and
 workflow skills while cached local models and deterministic components plug
 into the same provider contracts. The active M10 gate adds bounded,
 source-bound text-segment retrieval before one owner-selected document-copy
-pilot; it does not add a client. M12's future read-only MCP adapter remains the
+pilot. A separate public-first cloud semantic-evidence qualification may enrich
+later review from bounded text chunks; it does not add a client. M12's future read-only MCP adapter remains the
 selected first client sequence. See `PLAN.md` for the active gate, `STATUS.md`
 for current evidence, `../ROADMAP.md` for phased direction, and
 `../ARCHITECTURE.md` for the canonical technical design.
@@ -68,6 +69,8 @@ Selected roots and managed import sources
 - Baseline indexing is incremental, checkpointed, and safe under incomplete scans or changing files.
 - Work is bounded by item, byte, memory, and complexity budgets; eligible tasks are not automatically parallel tasks.
 - Providers cannot write the canonical ledger; validated results enter through one engine-owned persistence path.
+- Optional cloud evidence is explicit, text-only, source-bound, and
+  non-authoritative; it never grants organization or filesystem authority.
 - Skills, CLI, MCP, and a future native UI share one engine and ledger.
 - Platform and model components remain replaceable when their contracts are satisfied.
 

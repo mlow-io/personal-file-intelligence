@@ -89,18 +89,24 @@ artifact hash are explicit and immutable.
 
 Coverage needs become durable `job_items`; each processing attempt records its provider, worker, tier, request, result or error, and time. A worker claims one item with an expiring lease. Completed items are never repeated when the job resumes, while an expired lease can be explicitly returned to the queue.
 
-Providers advertise capabilities and use one of four adapters:
+Providers advertise capabilities and use bounded adapters:
 
 - `builtin-text` for the bundled deterministic extractors.
 - `command-json` for a trusted local executable receiving one JSON request on standard input and returning one evidence result.
 - `external-agent` for bounded work exported to Codex, Claude, a VLM, or another reviewer and later imported as JSONL.
 - `persistent-jsonl` for a supervised local process that loads once, announces readiness and memory, accepts bounded batch frames, emits heartbeats and per-item results, and unloads at the run boundary.
+- `cloud-json` for an explicitly armed, direct text-only semantic-evidence
+  candidate. The engine compiles a capped set of current source segments,
+  validates the pinned prompt hash and taxonomy before transport, and accepts
+  only schema-validated, source-cited JSON. It sends no paths, filenames,
+  images, tools, or raw filesystem requests; it retains normalized evidence,
+  request/response hashes, usage, and latency but never a raw vendor response.
 
 Versioned escalation policies choose eligible providers by evidence kind and advance on ambiguity, low confidence, or exhausted retries. Eligibility does not itself grant concurrency. A resource governor admits work according to resource class, budget profile, item/byte/memory/complexity ceilings, measured peak usage, and host pressure.
 
 Providers never write SQLite. They accept schema-validated JSON and return a schema-validated result envelope. The engine performs I/O and inference outside database transactions, then atomically commits the artifact, vector, provenance, attempt, measurements, and terminal job-item state through one writer path. Cheap catalog rows use bounded microbatches; expensive provider results checkpoint per item or small batch.
 
-Persistent supervised local-model workers keep one pinned release loaded across a bounded job run and process framed JSONL. The implemented supervisor validates a ready frame, caps item and byte counts, accepts heartbeats, times out idle workers, restarts a dead worker on subsequent work, and unloads at the run boundary. The checked-in stub proves the protocol without downloading weights. Python, Swift/Vision/Core ML, and explicitly imported agent-review evidence share the same provider-result contract; only the engine owns canonical state. PFI has no direct cloud provider adapter.
+Persistent supervised local-model workers keep one pinned release loaded across a bounded job run and process framed JSONL. The implemented supervisor validates a ready frame, caps item and byte counts, accepts heartbeats, times out idle workers, restarts a dead worker on subsequent work, and unloads at the run boundary. The checked-in stub proves the protocol without downloading weights. Python, Swift/Vision/Core ML, direct cloud JSON, and explicitly imported agent-review evidence share the same provider-result contract; only the engine owns canonical state.
 
 ## Resource and complexity bounds
 

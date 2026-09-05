@@ -1,6 +1,6 @@
 # M10 Owner Pilot and Bounded Chunk Retrieval Status
 
-**Updated:** September 4, 2026
+**Updated:** September 5, 2026
 
 **Branch:** `m9-coreml-runtime-qualification`
 
@@ -9,9 +9,10 @@
 **Current cursor:** The public M10 chunk-retrieval foundation is complete; two
 user-authorized public-source pilots and a later generated scan-PDF route
 fixture stopped on explicit native-input or OCR-policy gates before evaluation
-or mutation. Direct cloud providers are removed. The single authorized Granite
-Docling MLX qualification is now rejected at its malformed-output/resource
-admission stop; no OCR route or owner/private pilot is open.
+or mutation. Granite Docling MLX is rejected at its malformed-output/resource
+admission stop; no OCR route or owner/private pilot is open. A separate,
+disabled, public-first cloud JSON semantic-evidence lane is implemented but no
+credential, network request, public corpus run, or cloud selection exists.
 
 ## Authority map
 
@@ -56,6 +57,19 @@ no copied text, and can be evaluated with the existing hash-pinned manifest
 path. Public tests pass; no private archive, query, OCR result, vector, or
 report has been opened or committed.
 
+The selected local BGE segment lane has now passed an external non-personal
+qualification on 30 SHA-pinned Project Gutenberg native-text packets (490,873
+bytes) and 12 reviewed queries. Whole-document vectors produced useful top-3
+results for 2/12 queries (Recall@1 .083, Recall@3 .167, MRR .111); source-bound
+384-token, file-collapsed segments produced 10/12 (Recall@1 .750, Recall@3
+.833, MRR .792). Segment work completed 30/30 files, emitted 321 bounded rows,
+peaked at 621,314,048 child-RSS bytes, and had zero swap, resource pauses,
+thermal/performance warnings, uploads, tokens, or API cost. SHA rescan reused
+30/30 inputs; a fresh repeat produced zero work; doctor was clean. The external
+corpus, ledger, and detailed evidence remain outside Git. This retains BGE
+segments for local retrieval; it does not select semantic enrichment or grant
+organization authority.
+
 The first user-authorized public-source M10 pilot used a dedicated 24-file,
 about-9.5-MiB root outside Git. Its final local-only interactive baseline was
 complete, doctor-clean, SHA-256-pinned, and backed up; swap remained zero and
@@ -75,10 +89,14 @@ proposal/capability work, mutation, or undo. The detailed records remain
 outside Git. These results qualify bounded refusal and policy enforcement, not
 the M10 owner workflow.
 
-Direct cloud providers, credentials, policies, releases, and resource admission
-are removed. `agent-review` remains the only external route: an owner exports a
-bounded request and explicitly imports its resulting evidence. PFI never
-dispatches a cloud upload or treats that evidence as mutation authority.
+Direct cloud JSON is now a narrow alternative to owner-directed agent review,
+not an OCR, embedding, or organization route. OpenAI GPT-5.6 Luna, Gemini 3.5
+Flash-Lite, and DeepSeek V4 Flash manifests bootstrap disabled and contain no
+credential. Any later run requires both explicit arming and cloud-text opt-in;
+the engine supplies at most six current BGE source chunks/16 KiB, sends no path
+or image, validates strict cited JSON on return, and persists only normalized
+evidence plus source/model/prompt/schema/configuration identity and measured
+usage. No cloud summary becomes a vector or mutation authority.
 
 The Apple Vision command provider now handles a scan-only PDF locally through
 PDFKit. It refuses locked, unreadable, oversized, or over-limit input; renders
@@ -213,15 +231,18 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
   comparison. Do not add another challenger or resume it without new owner
   direction; any future Vision confidence-policy change still requires a
   versioned policy and model decision, not a retry of a failed fixture.
-- Direct cloud execution is out of scope. An owner-directed agent review may
-  be used only as explicit external evidence, never as automatic escalation.
+- Public-first cloud semantic comparison is ready but unrun: freeze the public
+  corpus/annotations outside Git, then explicitly arm one provider at a time
+  with supplied keys and a total ceiling at or below $3. No owner source enters
+  this lane before a recorded public decision and new opt-in.
 - Convert measured winners to Core ML only when conversion improves the actual deployment path.
 - Run broader personal-folder pilots only after the disposable release-candidate acceptance suite passes.
 
 ## Next action
 
-Hold at the Granite malformed-output/resource-admission stop. Do not rerun
-Granite, run the deferred baselines, download a challenger, or reopen the
-owner-pilot root without new owner direction. Continue to stop on swap growth,
+First finish the non-personal BGE retrieval qualification and freeze the public
+semantic corpus. Then, only after keys are supplied, run the disabled cloud
+candidates sequentially within the explicit $3 ceiling. Hold the rejected
+Granite/OCR lane and owner pilot; continue to stop on swap growth,
 thermal/performance concern, unsafe memory, truncation, failed enrichment, or
-responsiveness loss; do not implement MCP, UI, or page-level visual retrieval.
+responsiveness loss. Do not implement MCP, UI, or page-level visual retrieval.
