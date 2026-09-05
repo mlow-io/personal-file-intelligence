@@ -1,0 +1,25 @@
+{
+  "provider_id": "deepseek-v4-flash",
+  "name": "deepseek-v4-flash-grounded-core",
+  "version": "1",
+  "model_id": "deepseek-v4-flash",
+  "revision": "DeepSeek-V4-Flash-0731",
+  "source_uri": "https://api-docs.deepseek.com/quick_start/pricing/",
+  "config": {
+    "prompt_template": "config/prompts/grounded-core.v1.json",
+    "prompt_template_hash": "26721498c045198095dbed410798b657f66d2b8d4d2f6ed5d024a3807d4c81b9",
+    "semantic_schema": "semantic-document-result.v1",
+    "semantic_schema_version": 1,
+    "taxonomy": "personal-documents@1",
+    "text_only": true,
+    "tools_disabled": true,
+    "max_context_segments": 6,
+    "max_context_bytes": 16384,
+    "max_output_tokens": 600,
+    "thinking_mode": "disabled",
+    "temperature": 0,
+    "price_book": {"currency": "USD", "retrieved_at": "2026-09-05", "rate_basis": "peak", "input_per_million": 0.44, "output_per_million": 1.32}
+  },
+  "state": "candidate",
+  "mutability": "vendor_alias_not_immutable"
+}

@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "name": "public-semantic-document-qualification",
+  "version": "1",
+  "task": "semantic-document",
+  "evidence_kind": "semantic.document",
+  "description": "External public-only qualification template. Replace source identifiers and SHA-256 values only with frozen, redistributable public documents; do not place owner files in this manifest.",
+  "actor": "owner-directed-public-evaluation",
+  "reason": "Compare cloud semantic evidence providers with bounded source citations, cost, and latency.",
+  "taxonomy": "personal-documents@1",
+  "prompts": ["grounded-core@1", "evidence-first@1"],
+  "providers": ["openai-gpt-5.6-luna", "gemini-3.5-flash-lite", "deepseek-v4-flash"],
+  "execution": {
+    "text_only": true,
+    "tools_disabled": true,
+    "max_context_segments": 6,
+    "max_context_bytes": 16384,
+    "max_output_tokens": 600,
+    "max_total_cost_usd": 3.0,
+    "concurrency": 1
+  },
+  "items": [
+    {
+      "source_id": "REPLACE_WITH_PUBLIC_SOURCE_ID",
+      "source_sha256": "REPLACE_WITH_64_CHAR_LOWERCASE_SHA256",
+      "split": "development",
+      "annotation": {
+        "document_type": "REPLACE_WITH_REVIEWED_TYPE",
+        "labels": ["reference"],
+        "summary_review_required": true,
+        "citation_review_required": true
+      }
+    },
+    {
+      "source_id": "REPLACE_WITH_ANOTHER_PUBLIC_SOURCE_ID",
+      "source_sha256": "REPLACE_WITH_64_CHAR_LOWERCASE_SHA256",
+      "split": "held-out",
+      "annotation": {
+        "document_type": "REPLACE_WITH_REVIEWED_TYPE",
+        "labels": ["reference"],
+        "summary_review_required": true,
+        "citation_review_required": true
+      }
+    }
+  ],
+  "metrics": [
+    "schema_valid_coverage",
+    "unsupported_citation_rate",
+    "document_type_agreement",
+    "taxonomy_macro_f1",
+    "human_summary_usefulness",
+    "input_tokens",
+    "output_tokens",
+    "api_cost_usd",
+    "latency_ms",
+    "bytes_uploaded",
+    "retry_count"
+  ]
+}

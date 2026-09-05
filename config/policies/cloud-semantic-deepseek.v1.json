@@ -1,0 +1,6 @@
+{
+  "name": "cloud-semantic-deepseek",
+  "version": "1",
+  "description": "Explicit opt-in bounded text-only semantic evidence through the disabled-by-default DeepSeek candidate.",
+  "tiers": [{"provider": "deepseek-v4-flash", "kinds": ["semantic.document"], "max_attempts": 1, "privacy": "explicit-cloud-text"}]
+}

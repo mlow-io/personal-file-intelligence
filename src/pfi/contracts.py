@@ -24,6 +24,7 @@ SCHEMA_NAMES = {
     "organization-spec",
     "review-result",
     "evaluation-result",
+    "semantic-document-result",
 }
 
 

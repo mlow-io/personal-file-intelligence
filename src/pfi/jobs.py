@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .db import Ledger
+from .cloud import execute_cloud_json
 from .contracts import validate_contract
 from .evidence import extract_text_verified, put_artifact, reuse_content_evidence
 from .knowledge import evidence_coverage
@@ -23,7 +24,7 @@ from .worker import PersistentJSONLWorker
 
 VALID_ADAPTERS = {
     "builtin-text", "builtin-media", "builtin-sensitive-consensus",
-    "command-json", "external-agent", "persistent-jsonl",
+    "command-json", "external-agent", "persistent-jsonl", "cloud-json",
 }
 TERMINAL_ITEM_STATES = {"completed", "failed", "cancelled"}
 MAX_SEGMENT_TOKENS = 512
@@ -51,6 +52,13 @@ def register_provider(ledger: Ledger, source: str | Path | dict[str, Any]) -> di
         command = config.get("command")
         if not isinstance(command, list) or not command or not all(isinstance(value, str) for value in command):
             raise ValueError(f"{adapter} provider config requires a non-empty command string list")
+    if adapter == "cloud-json":
+        required = {"transport", "endpoint", "credential_env", "model_id", "prompt_template"}
+        missing = sorted(key for key in required if not str(config.get(key, "")).strip())
+        if missing:
+            raise ValueError(f"cloud-json provider config missing: {', '.join(missing)}")
+        if not bool(config.get("text_only")) or not bool(config.get("tools_disabled")):
+            raise ValueError("cloud-json providers must be text-only with tools disabled")
     spec["resources"] = normalize_resources(adapter, spec.get("resources"))
     now = utc_now()
     manifest_hash = stable_hash(spec)
@@ -114,6 +122,21 @@ def list_providers(ledger: Ledger) -> dict[str, Any]:
         item["config"] = json.loads(item.pop("config_json"))
         items.append(item)
     return {"providers": items}
+
+
+def set_provider_enabled(ledger: Ledger, provider_id: str, *, enabled: bool) -> dict[str, Any]:
+    """Explicitly arm or disarm a registered provider without changing its release."""
+    row = ledger.connection.execute(
+        "SELECT provider_id, current_release_id FROM providers WHERE provider_id=?", (provider_id,)
+    ).fetchone()
+    if row is None:
+        raise ValueError(f"provider unavailable: {provider_id}")
+    ledger.connection.execute(
+        "UPDATE providers SET enabled=?, updated_at=? WHERE provider_id=?",
+        (int(enabled), utc_now(), provider_id),
+    )
+    ledger.connection.commit()
+    return {"provider_id": provider_id, "enabled": enabled, "provider_release_id": row["current_release_id"]}
 
 
 def register_policy(ledger: Ledger, source: str | Path | dict[str, Any]) -> dict[str, Any]:
@@ -589,6 +612,7 @@ def _execute_provider(
     resource_profile: str = "balanced",
     resource_limits: dict[str, int] | None = None,
     worker_runtimes: dict[str, PersistentJSONLWorker] | None = None,
+    allow_cloud_text: bool = False,
 ) -> dict[str, Any]:
     request = _file_request(ledger, item)
     item["input_identity"] = request["input_identity"]
@@ -601,6 +625,7 @@ def _execute_provider(
         resource_profile=resource_profile,
         resource_limits=resource_limits,
         worker_runtimes=worker_runtimes,
+        allow_cloud_text=allow_cloud_text,
     )
 
 
@@ -613,6 +638,7 @@ def execute_provider_request(
     resource_profile: str = "balanced",
     resource_limits: dict[str, int] | None = None,
     worker_runtimes: dict[str, PersistentJSONLWorker] | None = None,
+    allow_cloud_text: bool = False,
 ) -> dict[str, Any]:
     """Execute one provider without granting it access to the ledger.
 
@@ -659,6 +685,14 @@ def execute_provider_request(
     )
     if provider["adapter"] == "external-agent":
         return {"awaiting_external": True, "request": request}
+    if provider["adapter"] == "cloud-json":
+        if not allow_cloud_text:
+            raise ValueError("cloud-json execution requires explicit allow_cloud_text")
+        result = execute_cloud_json(ledger, request, config)
+        measurements = dict(result.get("measurements", {}))
+        measurements["resource_admission"] = admission
+        result["measurements"] = measurements
+        return validate_contract("provider-result", result)
     if provider["adapter"] == "persistent-jsonl":
         runtime = existing_runtime
         if runtime is None:
@@ -1083,6 +1117,7 @@ def run_job(
     ledger: Ledger, job_id: str, *, worker_id: str, limit: int | None = None,
     lease_seconds: int = 300, resource_profile: str = "balanced",
     resource_limits: dict[str, int] | None = None,
+    allow_cloud_text: bool = False,
 ) -> dict[str, Any]:
     if ledger.connection.execute("SELECT 1 FROM jobs WHERE job_id=?", (job_id,)).fetchone() is None:
         raise ValueError(f"unknown job: {job_id}")
@@ -1096,10 +1131,15 @@ def run_job(
             if item is None:
                 break
             try:
-                result = _execute_provider(
-                    ledger, item, resource_profile=resource_profile, resource_limits=resource_limits,
-                    worker_runtimes=worker_runtimes,
-                )
+                kwargs: dict[str, Any] = {
+                    "resource_profile": resource_profile, "resource_limits": resource_limits,
+                    "worker_runtimes": worker_runtimes,
+                }
+                # Keep the ordinary local execution call shape stable for
+                # adapters and test seams; cloud is an extra explicit mode.
+                if allow_cloud_text:
+                    kwargs["allow_cloud_text"] = True
+                result = _execute_provider(ledger, item, **kwargs)
                 if result.get("awaiting_external"):
                     now = utc_now()
                     ledger.connection.execute(

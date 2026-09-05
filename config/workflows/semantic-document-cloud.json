@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "name": "semantic-document-cloud",
+  "version": "1",
+  "description": "Explicit opt-in, bounded text-only cloud semantic evidence. Source chunks remain the only retrieval vectors.",
+  "requirements": [
+    {
+      "kind": "semantic.document",
+      "required": true,
+      "applies_to": {"extensions": [".txt", ".md", ".csv", ".json", ".pdf", ".docx"]},
+      "config": {
+        "evidence_scope": "content",
+        "input_evidence": ["text.extract", "embedding.text.segment"],
+        "taxonomy": "personal-documents@1",
+        "text_only": true,
+        "tools_disabled": true,
+        "organization_authority": false
+      }
+    }
+  ]
+}

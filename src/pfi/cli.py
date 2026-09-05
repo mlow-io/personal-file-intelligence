@@ -37,6 +37,7 @@ from .jobs import (
     register_policy,
     register_provider,
     run_job,
+    set_provider_enabled,
 )
 from .evaluation import (
     add_eval_annotation,
@@ -301,6 +302,9 @@ def build_parser() -> argparse.ArgumentParser:
     provider_load = commands.add_parser("provider-load", help="Register or update a local evidence provider")
     provider_load.add_argument("spec")
     commands.add_parser("providers", help="List evidence providers and capabilities")
+    provider_enable = commands.add_parser("provider-enable", help="Explicitly arm one registered provider")
+    provider_enable.add_argument("provider_id")
+    provider_enable.add_argument("--disable", action="store_true", help="Disarm instead of arm")
     policy_load = commands.add_parser("policy-load", help="Register an immutable escalation policy")
     policy_load.add_argument("spec")
     commands.add_parser("policies", help="List escalation policies")
@@ -333,6 +337,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--resource-profile", choices=["interactive", "balanced", "overnight"],
         default="balanced",
     )
+    eval_run.add_argument("--allow-cloud-text", action="store_true", help="Allow explicit bounded cloud-text provider calls")
     eval_import = commands.add_parser("eval-result-import", help="Import external-agent evaluation JSONL")
     eval_import.add_argument("jsonl")
     eval_report = commands.add_parser("eval-report", help="Persist and emit an evaluation report")
@@ -348,6 +353,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--resource-profile", choices=["interactive", "balanced", "overnight"],
         default="balanced",
     )
+    benchmark.add_argument("--allow-cloud-text", action="store_true", help="Allow explicit bounded cloud-text provider calls")
+    benchmark.add_argument("--max-total-cost-usd", type=float, help="Hard public-cloud evaluation ceiling, at most 3.00")
 
     job_create = commands.add_parser("job-create", help="Create resumable work for unmet workflow evidence")
     job_create.add_argument("workflow")
@@ -364,6 +371,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--resource-profile", choices=["interactive", "balanced", "overnight"],
         default="balanced",
     )
+    job_run.add_argument("--allow-cloud-text", action="store_true", help="Allow explicit bounded cloud-text provider calls")
     job_show = commands.add_parser("job-show", help="Inspect a job and all item states")
     job_show.add_argument("job_id")
     job_cancel = commands.add_parser("job-cancel", help="Cancel unfinished items in a job")
@@ -731,6 +739,8 @@ def dispatch(args: argparse.Namespace) -> Any:
             return register_provider(ledger, args.spec)
         if args.command == "providers":
             return list_providers(ledger)
+        if args.command == "provider-enable":
+            return set_provider_enabled(ledger, args.provider_id, enabled=not args.disable)
         if args.command == "policy-load":
             return register_policy(ledger, args.spec)
         if args.command == "policies":
@@ -757,7 +767,7 @@ def dispatch(args: argparse.Namespace) -> Any:
         if args.command == "eval-run":
             return run_evaluation(
                 ledger, args.eval_set, args.release, split=args.split,
-                resource_profile=args.resource_profile,
+                resource_profile=args.resource_profile, allow_cloud_text=args.allow_cloud_text,
             )
         if args.command == "eval-result-import":
             return import_eval_results(ledger, args.jsonl)
@@ -773,6 +783,7 @@ def dispatch(args: argparse.Namespace) -> Any:
             result = provider_benchmark(
                 ledger, args.eval_set, args.release, split=args.split, repeat=args.repeat,
                 resource_profile=args.resource_profile,
+                allow_cloud_text=args.allow_cloud_text, max_total_cost_usd=args.max_total_cost_usd,
             )
             if args.markdown:
                 destination = Path(args.markdown).expanduser().resolve()
@@ -794,6 +805,7 @@ def dispatch(args: argparse.Namespace) -> Any:
                 ledger, args.job_id, worker_id=args.worker_id,
                 limit=args.limit, lease_seconds=args.lease_seconds,
                 resource_profile=args.resource_profile,
+                allow_cloud_text=args.allow_cloud_text,
             )
         if args.command == "job-show":
             return job_details(ledger, args.job_id)

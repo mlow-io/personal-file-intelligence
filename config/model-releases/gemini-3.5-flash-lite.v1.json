@@ -1,0 +1,25 @@
+{
+  "provider_id": "gemini-3.5-flash-lite",
+  "name": "gemini-3.5-flash-lite-grounded-core",
+  "version": "1",
+  "model_id": "gemini-3.5-flash-lite",
+  "revision": "gemini-3.5-flash-lite-alias-observed-2026-09-05",
+  "source_uri": "https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite",
+  "config": {
+    "prompt_template": "config/prompts/grounded-core.v1.json",
+    "prompt_template_hash": "26721498c045198095dbed410798b657f66d2b8d4d2f6ed5d024a3807d4c81b9",
+    "semantic_schema": "semantic-document-result.v1",
+    "semantic_schema_version": 1,
+    "taxonomy": "personal-documents@1",
+    "text_only": true,
+    "tools_disabled": true,
+    "max_context_segments": 6,
+    "max_context_bytes": 16384,
+    "max_output_tokens": 600,
+    "thinking_budget": 0,
+    "temperature": 0,
+    "price_book": {"currency": "USD", "retrieved_at": "2026-09-05", "input_per_million": 0.3, "output_per_million": 2.5}
+  },
+  "state": "candidate",
+  "mutability": "vendor_alias_not_immutable"
+}

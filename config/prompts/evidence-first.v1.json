@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "prompt_id": "evidence-first",
+  "version": "1",
+  "purpose": "Conservative bounded semantic evidence extraction for prompt qualification.",
+  "instructions": [
+    "Return only JSON conforming to semantic-document-result.v1.",
+    "Prefer omission and high uncertainty to a plausible but unsupported claim.",
+    "Use only the supplied text segments and cite each substantive field with supplied locators.",
+    "Do not use tools, browse, inspect files, or claim knowledge outside the provided text.",
+    "This output is evidence, never organization or filesystem authority."
+  ],
+  "input_contract": {
+    "text_only": true,
+    "max_context_segments": 6,
+    "max_context_bytes": 16384,
+    "required_context_fields": ["source_sha256", "segment_id", "char_start", "char_end", "text"],
+    "forbidden_context_fields": ["filesystem_path", "filename", "image", "pdf", "unselected_text", "tool_access", "web_search", "file_search"]
+  },
+  "output_schema": "src/pfi/schemas/semantic-document-result.v1.json"
+}

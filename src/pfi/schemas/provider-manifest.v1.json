@@ -9,7 +9,7 @@
     "schema_version": {"const": 1},
     "provider_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$"},
     "display_name": {"type": "string", "minLength": 1, "maxLength": 200},
-    "adapter": {"enum": ["builtin-text", "builtin-media", "builtin-sensitive-consensus", "command-json", "external-agent", "persistent-jsonl"]},
+    "adapter": {"enum": ["builtin-text", "builtin-media", "builtin-sensitive-consensus", "command-json", "external-agent", "persistent-jsonl", "cloud-json"]},
     "capabilities": {
       "type": "array", "minItems": 1, "maxItems": 128,
       "items": {

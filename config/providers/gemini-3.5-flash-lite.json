@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "provider_id": "gemini-3.5-flash-lite",
+  "display_name": "Gemini 3.5 Flash-Lite (bounded cloud JSON, disabled by default)",
+  "adapter": "cloud-json",
+  "enabled": false,
+  "capabilities": [
+    {"kind": "semantic.document", "local": false, "cost": "metered", "privacy": "explicit-cloud-text"}
+  ],
+  "config": {
+    "transport": "gemini-interactions",
+    "endpoint": "https://generativelanguage.googleapis.com/v1beta/interactions",
+    "credential_env": "PFI_GEMINI_API_KEY",
+    "model_id": "gemini-3.5-flash-lite",
+    "model_version": "gemini-3.5-flash-lite",
+    "prompt_template": "config/prompts/grounded-core.v1.json",
+    "prompt_template_hash": "26721498c045198095dbed410798b657f66d2b8d4d2f6ed5d024a3807d4c81b9",
+    "semantic_schema_version": 1,
+    "taxonomy": "personal-documents@1",
+    "taxonomy_labels": ["finance", "health", "identity-and-legal", "home", "work-and-career", "education", "creative", "reference", "temporary", "unknown"],
+    "max_context_segments": 6,
+    "max_context_bytes": 16384,
+    "max_output_tokens": 600,
+    "max_total_cost_usd": 3.0,
+    "price_usd_per_million_input": 0.3,
+    "price_usd_per_million_output": 2.5,
+    "text_only": true,
+    "tools_disabled": true,
+    "thinking_budget": 0,
+    "temperature": 0
+  },
+  "resources": {
+    "resource_class": "cloud_api",
+    "supports_batch": false,
+    "max_batch_items": 1,
+    "max_batch_input_bytes": 16384,
+    "exclusive_resources": ["network"],
+    "privacy": "explicit-cloud-text",
+    "cost_ceiling_usd": 3.0
+  }
+}

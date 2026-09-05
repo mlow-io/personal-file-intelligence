@@ -19,7 +19,7 @@ from .vectors import rank_vector
 from .worker import PersistentJSONLWorker
 
 
-VALID_TASKS = {"classification", "ocr", "retrieval", "generic"}
+VALID_TASKS = {"classification", "ocr", "retrieval", "semantic-document", "generic"}
 
 
 def _load_json(source: str | Path | dict[str, Any]) -> dict[str, Any]:
@@ -396,6 +396,27 @@ def _eval_request(ledger: Ledger, row: Any, eval_set: Any, release: Any) -> dict
                 "byte_size": file_row["byte_size"],
             }
         )
+    if eval_set["task"] == "semantic-document":
+        if not row["file_id"]:
+            raise ValueError("semantic-document evaluation requires a SHA-pinned ledger file")
+        evidence_inputs = []
+        for kind in ("text.extract", "embedding.text.segment"):
+            artifact = ledger.connection.execute(
+                """
+                SELECT a.* FROM artifacts a
+                WHERE a.file_id=? AND a.kind=? AND a.status='completed' AND a.superseded_by IS NULL
+                ORDER BY a.created_at DESC LIMIT 1
+                """,
+                (row["file_id"], kind),
+            ).fetchone()
+            if artifact is None:
+                raise ValueError(f"semantic-document evaluation requires current {kind} evidence")
+            evidence_inputs.append({
+                "artifact_id": artifact["artifact_id"], "kind": artifact["kind"],
+                "provider": artifact["provider"], "model": artifact["model"],
+                "version": artifact["version"], "payload": json.loads(artifact["payload_json"]),
+            })
+        request["evidence_inputs"] = evidence_inputs
     return request
 
 
@@ -467,7 +488,7 @@ def _usage(result: dict[str, Any]) -> dict[str, Any]:
 
 def run_evaluation(
     ledger: Ledger, eval_set_value: str, release_value: str, *, split: str | None = None,
-    resource_profile: str = "balanced",
+    resource_profile: str = "balanced", allow_cloud_text: bool = False,
 ) -> dict[str, Any]:
     eval_set = _resolve_named_row(ledger, "eval_sets", "eval_set_id", eval_set_value)
     release = _resolve_named_row(ledger, "model_releases", "release_id", release_value)
@@ -526,6 +547,7 @@ def run_evaluation(
                     provider_release_id=release["provider_release_id"],
                     resource_profile=resource_profile,
                     worker_runtimes=worker_runtimes,
+                    allow_cloud_text=allow_cloud_text,
                 )
                 latency_ms = (time.perf_counter() - started) * 1000
                 child_peak_delta = max(
@@ -915,17 +937,51 @@ def evaluation_report(ledger: Ledger, eval_run_id: str) -> dict[str, Any]:
 def provider_benchmark(
     ledger: Ledger, eval_set_value: str, release_values: list[str], *,
     split: str | None = None, repeat: int = 1, resource_profile: str = "balanced",
+    allow_cloud_text: bool = False, max_total_cost_usd: float | None = None,
 ) -> dict[str, Any]:
     if len(release_values) < 1:
         raise ValueError("provider benchmark requires at least one --release")
     if repeat < 1 or repeat > 20:
         raise ValueError("provider benchmark repeat must be between 1 and 20")
+    if max_total_cost_usd is not None and not 0 < max_total_cost_usd <= 3.0:
+        raise ValueError("cloud benchmark cost ceiling must be greater than zero and at most $3.00")
+    if allow_cloud_text and max_total_cost_usd is None:
+        raise ValueError("cloud benchmark requires an explicit --max-total-cost-usd ceiling")
+    reserved_cost = 0.0
+    if allow_cloud_text:
+        eval_set = _resolve_named_row(ledger, "eval_sets", "eval_set_id", eval_set_value)
+        count_sql = "SELECT COUNT(*) AS count FROM eval_items WHERE eval_set_id=?"
+        count_params: list[Any] = [eval_set["eval_set_id"]]
+        if split:
+            count_sql += " AND split=?"
+            count_params.append(split)
+        item_count = int(ledger.connection.execute(count_sql, count_params).fetchone()["count"])
+        for release_value in release_values:
+            release = _resolve_named_row(ledger, "model_releases", "release_id", release_value)
+            provider = ledger.connection.execute(
+                "SELECT adapter, config_json FROM providers WHERE provider_id=?", (release["provider_id"],)
+            ).fetchone()
+            if provider is None or provider["adapter"] != "cloud-json":
+                continue
+            config = json.loads(provider["config_json"])
+            # A conservative reservation uses the whole permitted text-byte
+            # context as four bytes/token plus the declared output ceiling.
+            estimate_per_item = (
+                (int(config["max_context_bytes"]) / 4 * float(config["price_usd_per_million_input"]))
+                + (int(config["max_output_tokens"]) * float(config["price_usd_per_million_output"]))
+            ) / 1_000_000
+            reserved_cost += estimate_per_item * item_count * repeat
+        if reserved_cost > float(max_total_cost_usd):
+            raise ValueError(
+                f"worst-case cloud benchmark reservation ${reserved_cost:.4f} exceeds "
+                f"the ${float(max_total_cost_usd):.2f} ceiling"
+            )
     runs = []
     for release_value in release_values:
         for iteration in range(1, repeat + 1):
             result = run_evaluation(
                 ledger, eval_set_value, release_value, split=split,
-                resource_profile=resource_profile,
+                resource_profile=resource_profile, allow_cloud_text=allow_cloud_text,
             )
             run = ledger.connection.execute(
                 """
@@ -965,5 +1021,7 @@ def provider_benchmark(
     return {
         "eval_set": eval_set_value, "split": split, "repeat": repeat,
         "resource_profile": resource_profile,
+        "allow_cloud_text": allow_cloud_text, "max_total_cost_usd": max_total_cost_usd,
+        "reserved_max_cost_usd": reserved_cost if allow_cloud_text else None,
         "run_count": len(runs), "runs": runs, "markdown": "\n".join(lines),
     }

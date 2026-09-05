@@ -1,0 +1,6 @@
+{
+  "name": "cloud-semantic-gemini",
+  "version": "1",
+  "description": "Explicit opt-in bounded text-only semantic evidence through the disabled-by-default Gemini candidate.",
+  "tiers": [{"provider": "gemini-3.5-flash-lite", "kinds": ["semantic.document"], "max_attempts": 1, "privacy": "explicit-cloud-text"}]
+}

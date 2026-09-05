@@ -8,7 +8,7 @@ from typing import Any
 
 RESOURCE_CLASSES = {
     "catalog", "disk_stream", "image_decode", "local_model",
-    "native_ane", "db_writer", "external_review",
+    "native_ane", "db_writer", "external_review", "cloud_api",
 }
 
 PROFILES: dict[str, dict[str, int]] = {
@@ -55,6 +55,7 @@ def default_resources(adapter: str) -> dict[str, Any]:
         "builtin-media": "image_decode",
         "builtin-sensitive-consensus": "local_model",
         "external-agent": "external_review",
+        "cloud-json": "cloud_api",
         "persistent-jsonl": "local_model",
     }.get(adapter, "local_model")
     return {

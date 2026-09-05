@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "prompt_id": "grounded-core",
+  "version": "1",
+  "purpose": "Extract bounded semantic evidence from engine-selected text segments.",
+  "instructions": [
+    "Return only JSON conforming to semantic-document-result.v1.",
+    "Use only the supplied text segments; do not infer unsupported facts.",
+    "Every summary statement, document type, label, entity, and date needs one or more supplied segment locators.",
+    "Use unknown document type or label only when the supplied taxonomy permits it.",
+    "This output is evidence, never organization or filesystem authority."
+  ],
+  "input_contract": {
+    "text_only": true,
+    "max_context_segments": 6,
+    "max_context_bytes": 16384,
+    "required_context_fields": ["source_sha256", "segment_id", "char_start", "char_end", "text"],
+    "forbidden_context_fields": ["filesystem_path", "filename", "image", "pdf", "unselected_text", "tool_access", "web_search", "file_search"]
+  },
+  "output_schema": "src/pfi/schemas/semantic-document-result.v1.json"
+}
