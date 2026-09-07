@@ -76,6 +76,32 @@ def test_cancelled_scan_keeps_prior_catalog_state(tmp_path: Path) -> None:
         ]
 
 
+def test_checkpoint_hook_sees_committed_catalog_work_before_traversal_finishes(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    for index in range(3):
+        (root / f"item-{index}.txt").write_text(str(index), encoding="utf-8")
+    observed: list[dict[str, object]] = []
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        def checkpoint(event: dict[str, object]) -> None:
+            active = ledger.connection.execute(
+                "SELECT COUNT(*) FROM files WHERE root_id=? AND status='active'", (event["root_id"],)
+            ).fetchone()[0]
+            state = ledger.connection.execute(
+                "SELECT state, enumeration_complete FROM scans WHERE scan_id=?", (event["scan_id"],)
+            ).fetchone()
+            observed.append({**event, "active": active, "state": state["state"], "complete": state["enumeration_complete"]})
+
+        result = scan_root(ledger, root, batch_size=2, on_checkpoint=checkpoint)
+
+    assert result["state"] == "complete"
+    assert observed[0] == {
+        "scan_id": result["scan_id"], "root_id": result["root_id"], "discovered_count": 2,
+        "hashed_count": 0, "last_relative_path": "item-1.txt", "enumeration_complete": False,
+        "active": 2, "state": "running", "complete": 0,
+    }
+
+
 def test_scan_rejects_content_that_changes_during_hash(tmp_path: Path, monkeypatch) -> None:
     root = tmp_path / "root"
     root.mkdir()

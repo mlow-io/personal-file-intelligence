@@ -251,6 +251,7 @@ def scan_root(
     audit_rehash_limit: int = 0,
     batch_size: int = 250,
     cancel_check: Callable[[], bool] | None = None,
+    on_checkpoint: Callable[[dict[str, Any]], None] | None = None,
     worker_id: str | None = None,
     lease_seconds: int = 300,
     scan_id: str | None = None,
@@ -356,6 +357,17 @@ def scan_root(
             ),
         )
         ledger.connection.commit()
+        if on_checkpoint is not None:
+            on_checkpoint({
+                "scan_id": scan_id,
+                "root_id": root_id,
+                "discovered_count": discovered,
+                "hashed_count": hashed,
+                "last_relative_path": last_relative_path,
+                # A checkpoint is an observation of committed work, never a
+                # claim that traversal is complete or disappearance-safe.
+                "enumeration_complete": False,
+            })
 
     try:
         for directory, dirnames, filenames in os.walk(
