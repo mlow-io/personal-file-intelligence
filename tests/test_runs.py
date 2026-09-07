@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import sys
 from pathlib import Path
 
 from pfi.db import Ledger
@@ -70,3 +72,29 @@ def test_runspec_refuses_root_limits_before_enrichment(tmp_path: Path) -> None:
         })
         assert result["run"]["state"] == "failed"
         assert "max_input_bytes" in result["run"]["error"]
+
+
+def test_runspec_reuses_persistent_worker_across_compatible_workflow_jobs(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "note.txt").write_text("session reuse", encoding="utf-8")
+    stub = Path(__file__).parents[1] / "examples" / "providers" / "persistent_stub.py"
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        for name, kind in (("first", "fixture.first"), ("second", "fixture.second")):
+            register_workflow(ledger, {"schema_version": 1, "name": name, "version": "1", "requirements": [{"kind": kind}]})
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "persistent", "adapter": "persistent-jsonl",
+            "capabilities": [{"kind": "fixture.first"}, {"kind": "fixture.second"}],
+            "config": {"command": [sys.executable, str(stub)], "timeout_seconds": 5},
+            "resources": {"max_batch_items": 4, "max_batch_input_bytes": 1048576, "estimated_model_bytes": 1, "estimated_peak_item_bytes": 1},
+        })
+        register_policy(ledger, {"name": "local", "version": "1", "tiers": [{"provider": "persistent", "kinds": ["fixture.first", "fixture.second"]}]})
+        result = run_spec(ledger, {
+            "schema_version": 1, "roots": [str(root)], "index_profile": "baseline",
+            "workflows": [{"name": "first", "version": "1", "policy": "local"}, {"name": "second", "version": "1", "policy": "local"}],
+            "resource_profile": "interactive", "limits": {"max_files": 10, "max_input_bytes": 100000, "max_pairwise_comparisons": 10, "max_media_items": 10},
+            "failure_policy": "stop", "stop_before": "approval",
+        }, worker_id="pytest")
+        assert result["run"]["state"] == "complete"
+        attempts = [json.loads(row["measurements_json"]) for row in ledger.connection.execute("SELECT measurements_json FROM job_attempts ORDER BY started_at")]
+        assert [attempt["persistent_worker_start_count"] for attempt in attempts] == [1, 1]

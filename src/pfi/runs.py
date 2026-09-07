@@ -8,7 +8,8 @@ from typing import Any
 from .contracts import validate_contract
 from .cases import attach_run_to_case, link_case_object, verify_case_for_run_spec
 from .db import Ledger
-from .jobs import create_evidence_job, run_job
+from .jobs import close_worker_runtimes, create_evidence_job, run_job
+from .worker import PersistentJSONLWorker
 from .pipeline import (
     _begin_step,
     _finish_step,
@@ -95,12 +96,13 @@ def _enforce_root_limits(ledger: Ledger, root_id: str, limits: dict[str, int]) -
         raise ValueError(f"root contains {row['input_bytes']} bytes, above RunSpec max_input_bytes")
 
 
-def run_spec(
+def _run_spec(
     ledger: Ledger,
     source: str | Path | dict[str, Any] | None = None,
     *,
     resume_run_id: str | None = None,
     worker_id: str = "pfi-runspec",
+    worker_runtimes: dict[str, PersistentJSONLWorker],
 ) -> dict[str, Any]:
     if resume_run_id:
         parent = ledger.connection.execute(
@@ -206,6 +208,7 @@ def run_spec(
                         key: value for key, value in limits.items()
                         if key in {"max_item_input_bytes", "max_declared_peak_bytes"}
                     },
+                    worker_runtimes=worker_runtimes,
                 )
                 state = "complete" if result["state"] == "completed" else "partial"
                 _finish_step(
@@ -228,3 +231,21 @@ def run_spec(
         error="; ".join(failures[:20]) if failures else None,
     )
     return pipeline_run_details(ledger, run_id)
+
+
+def run_spec(
+    ledger: Ledger,
+    source: str | Path | dict[str, Any] | None = None,
+    *,
+    resume_run_id: str | None = None,
+    worker_id: str = "pfi-runspec",
+) -> dict[str, Any]:
+    """Run one bounded specification with one explicit persistent-worker session."""
+    worker_runtimes: dict[str, PersistentJSONLWorker] = {}
+    try:
+        return _run_spec(
+            ledger, source, resume_run_id=resume_run_id, worker_id=worker_id,
+            worker_runtimes=worker_runtimes,
+        )
+    finally:
+        close_worker_runtimes(worker_runtimes)
