@@ -245,6 +245,17 @@ def test_persistent_worker_loads_once_for_multiple_durable_items(tmp_path: Path)
         assert len({item["batch_provider_release_id"] for item in attempts}) == 1
 
 
+def test_persistent_batch_intersects_provider_and_profile_queue_limits() -> None:
+    resources = {
+        "max_batch_items": 16,
+        "max_batch_input_bytes": 500,
+    }
+    assert jobs_module._batch_bounds(
+        resources, profile="balanced", limits={"max_queue_items": 3, "max_queue_bytes": 200}
+    ) == (3, 200)
+    assert jobs_module._batch_bounds(resources, profile="interactive", limits=None)[0] == 8
+
+
 def test_unexpected_job_exception_closes_persistent_worker(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

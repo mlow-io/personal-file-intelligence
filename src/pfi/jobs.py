@@ -16,7 +16,7 @@ from .contracts import validate_contract
 from .evidence import extract_text_verified, put_artifact, reuse_content_evidence
 from .knowledge import evidence_coverage
 from .media import process_media
-from .resources import ResourceAdmissionError, admit, normalize_resources
+from .resources import PROFILES, ResourceAdmissionError, admit, normalize_resources
 from .sensitive import consensus_result
 from .util import canonical_json, stable_hash, utc_now
 from .worker import PersistentJSONLWorker
@@ -556,6 +556,19 @@ def _persistent_resources(ledger: Ledger, item: dict[str, Any]) -> dict[str, Any
         return None
     resources = normalize_resources(row["adapter"], json.loads(row["manifest_json"]).get("resources"))
     return resources if resources["supports_batch"] else None
+
+
+def _batch_bounds(
+    resources: dict[str, Any], *, profile: str, limits: dict[str, int] | None,
+) -> tuple[int, int]:
+    """Intersect provider and active aggregate queue limits before claiming."""
+    if profile not in PROFILES:
+        raise ValueError(f"unknown resource profile: {profile}")
+    budget = {**PROFILES[profile], **(limits or {})}
+    return (
+        min(int(resources["max_batch_items"]), int(budget["max_queue_items"])),
+        min(int(resources["max_batch_input_bytes"]), int(budget["max_queue_bytes"])),
+    )
 
 
 def _batch_contract_key(requirement_json: str) -> str:
@@ -1299,12 +1312,15 @@ def run_job(
                 break
             resources = _persistent_resources(ledger, item)
             if resources is not None:
-                remaining = resources["max_batch_items"] if limit is None else min(
-                    resources["max_batch_items"], limit - processed
+                batch_items, batch_source_bytes = _batch_bounds(
+                    resources, profile=resource_profile, limits=resource_limits,
+                )
+                remaining = batch_items if limit is None else min(
+                    batch_items, limit - processed
                 )
                 items = _claim_compatible_persistent_items(
                     ledger, item, worker_id=worker_id, lease_seconds=lease_seconds,
-                    max_items=remaining, max_source_bytes=resources["max_batch_input_bytes"],
+                    max_items=remaining, max_source_bytes=batch_source_bytes,
                 )
                 completed, errors = _execute_persistent_batch(
                     ledger, items, resources=resources, resource_profile=resource_profile,
