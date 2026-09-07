@@ -946,6 +946,124 @@ MIGRATIONS: tuple[Migration, ...] = (
         END;
         """,
     ),
+    Migration(
+        version=18,
+        name="durable case envelope append only events and typed links",
+        sql=r"""
+        CREATE TABLE IF NOT EXISTS cases (
+            case_id TEXT PRIMARY KEY,
+            schema_version INTEGER NOT NULL CHECK(schema_version = 1),
+            objective TEXT NOT NULL,
+            operating_mode TEXT NOT NULL CHECK(operating_mode IN ('read_only', 'shadow_organization')),
+            constraints_json TEXT NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('open', 'waiting-for-review', 'ready', 'completed', 'abandoned')),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_cases_status_created
+            ON cases(status, created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS case_roots (
+            case_root_id TEXT PRIMARY KEY,
+            case_id TEXT NOT NULL REFERENCES cases(case_id),
+            path TEXT NOT NULL,
+            root_id TEXT REFERENCES roots(root_id),
+            preview_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(case_id, path)
+        );
+        CREATE INDEX IF NOT EXISTS idx_case_roots_case ON case_roots(case_id, created_at);
+
+        CREATE TABLE IF NOT EXISTS case_links (
+            case_link_id TEXT PRIMARY KEY,
+            case_id TEXT NOT NULL REFERENCES cases(case_id),
+            link_type TEXT NOT NULL CHECK(link_type IN (
+                'root', 'pipeline-run', 'job', 'selection', 'cluster-run',
+                'proposal', 'transaction'
+            )),
+            target_id TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            note TEXT,
+            created_at TEXT NOT NULL,
+            UNIQUE(case_id, link_type, target_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_case_links_case_type
+            ON case_links(case_id, link_type, created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS case_events (
+            case_event_id TEXT PRIMARY KEY,
+            case_id TEXT NOT NULL REFERENCES cases(case_id),
+            event_type TEXT NOT NULL CHECK(event_type IN (
+                'created', 'status-changed', 'root-proposed', 'root-admitted',
+                'linked', 'resumed', 'note'
+            )),
+            actor TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_case_events_case_created
+            ON case_events(case_id, created_at DESC);
+
+        DROP TRIGGER IF EXISTS cases_immutable_envelope_update;
+        CREATE TRIGGER cases_immutable_envelope_update
+        BEFORE UPDATE ON cases
+        WHEN OLD.case_id <> NEW.case_id
+             OR OLD.schema_version <> NEW.schema_version
+             OR OLD.objective <> NEW.objective
+             OR OLD.operating_mode <> NEW.operating_mode
+             OR OLD.constraints_json <> NEW.constraints_json
+             OR OLD.created_at <> NEW.created_at
+        BEGIN
+            SELECT RAISE(ABORT, 'case objective, mode, and constraints are immutable; append an event instead');
+        END;
+
+        DROP TRIGGER IF EXISTS cases_no_delete;
+        CREATE TRIGGER cases_no_delete
+        BEFORE DELETE ON cases BEGIN
+            SELECT RAISE(ABORT, 'cases are durable; mark the case abandoned instead');
+        END;
+
+        DROP TRIGGER IF EXISTS case_roots_admission_only_update;
+        CREATE TRIGGER case_roots_admission_only_update
+        BEFORE UPDATE ON case_roots
+        WHEN OLD.case_root_id <> NEW.case_root_id
+             OR OLD.case_id <> NEW.case_id
+             OR OLD.path <> NEW.path
+             OR OLD.preview_json <> NEW.preview_json
+             OR OLD.created_at <> NEW.created_at
+             OR (OLD.root_id IS NOT NULL AND (NEW.root_id IS NULL OR NEW.root_id <> OLD.root_id))
+        BEGIN
+            SELECT RAISE(ABORT, 'case roots are append-only; only admission of a proposed root may set root_id');
+        END;
+
+        DROP TRIGGER IF EXISTS case_roots_no_delete;
+        CREATE TRIGGER case_roots_no_delete
+        BEFORE DELETE ON case_roots BEGIN
+            SELECT RAISE(ABORT, 'case roots are append-only');
+        END;
+
+        DROP TRIGGER IF EXISTS immutable_case_links_update;
+        CREATE TRIGGER immutable_case_links_update
+        BEFORE UPDATE ON case_links BEGIN
+            SELECT RAISE(ABORT, 'case links are append-only');
+        END;
+        DROP TRIGGER IF EXISTS immutable_case_links_delete;
+        CREATE TRIGGER immutable_case_links_delete
+        BEFORE DELETE ON case_links BEGIN
+            SELECT RAISE(ABORT, 'case links are append-only');
+        END;
+        DROP TRIGGER IF EXISTS immutable_case_events_update;
+        CREATE TRIGGER immutable_case_events_update
+        BEFORE UPDATE ON case_events BEGIN
+            SELECT RAISE(ABORT, 'case events are append-only');
+        END;
+        DROP TRIGGER IF EXISTS immutable_case_events_delete;
+        CREATE TRIGGER immutable_case_events_delete
+        BEFORE DELETE ON case_events BEGIN
+            SELECT RAISE(ABORT, 'case events are append-only');
+        END;
+        """,
+    ),
 )
 
 

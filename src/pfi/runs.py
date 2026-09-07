@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from .contracts import validate_contract
+from .cases import attach_run_to_case, link_case_object, verify_case_for_run_spec
 from .db import Ledger
 from .jobs import create_evidence_job, run_job
 from .pipeline import (
@@ -113,7 +114,11 @@ def run_spec(
         if source is None:
             raise ValueError("a RunSpec is required when not resuming")
         spec = validate_contract("run-spec", _load_spec(source))
+        if spec.get("case_id"):
+            verify_case_for_run_spec(ledger, spec["case_id"], spec)
         run_id = _create_run(ledger, spec)
+        if spec.get("case_id"):
+            attach_run_to_case(ledger, spec["case_id"], run_id)
     roots = _resolved_roots(ledger, spec["roots"])
     limits = {key: int(value) for key, value in spec.get("limits", {}).items()}
     failures: list[str] = []
@@ -158,6 +163,12 @@ def run_spec(
                         _set_run_state(ledger, run_id, "failed", error=str(exc))
                         return pipeline_run_details(ledger, run_id)
         current_root = _root_after_index(ledger, root_path) if not root["root_id"] else root
+        if spec.get("case_id") and not resume_run_id:
+            link_case_object(
+                ledger, spec["case_id"], link_type="root",
+                target_id=current_root["root_id"], actor="pfi-runspec",
+                note="runspec-root",
+            )
         try:
             _enforce_root_limits(ledger, current_root["root_id"], limits)
         except ValueError as exc:

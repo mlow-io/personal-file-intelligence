@@ -64,6 +64,16 @@ from .plans import (
 )
 from .pipeline import baseline_index, pipeline_run_details
 from .runs import run_spec
+from .cases import (
+    CASE_STATUSES,
+    LINK_TARGET_TABLES,
+    case_details,
+    case_summary,
+    create_case,
+    link_case_object,
+    preview_root,
+    resume_case,
+)
 from .scanner import (
     HYDRATION_POLICIES,
     exact_duplicate_groups,
@@ -194,6 +204,53 @@ def build_parser() -> argparse.ArgumentParser:
     run_spec_command.add_argument("spec", nargs="?")
     run_spec_command.add_argument("--resume", dest="resume_run_id")
     run_spec_command.add_argument("--worker-id", default="pfi-runspec")
+
+    case_preview = commands.add_parser(
+        "case-root-preview",
+        help="Observe a directory tree before admission; register, index, and mutate nothing",
+    )
+    case_preview.add_argument("path")
+    case_preview.add_argument("--max-entries", type=int, default=20000, help="Entry ceiling (1-100000)")
+    case_preview.add_argument("--max-depth", type=int, default=32, help="Depth ceiling (1-64)")
+    case_preview.add_argument("--include-hidden", action="store_true")
+
+    case_create = commands.add_parser(
+        "case-create",
+        help="Create a durable Case v1 envelope from a CaseSpec",
+        description=(
+            "Create a CaseSpec v1 JSON file recording the owner objective, operating\n"
+            "mode, constraints, and proposed roots. A checked-in example is in\n"
+            "examples/cases/example.case-spec.v1.json; see\n"
+            "src/pfi/schemas/case-spec.v1.json for the complete schema."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    case_create.add_argument("spec", help="CaseSpec v1 JSON (see examples/cases/)")
+
+    case_show = commands.add_parser("case-show", help="Inspect a case envelope, links, and append-only events")
+    case_show.add_argument("case_id")
+    case_show.add_argument("--cursor")
+    case_show.add_argument("--limit", type=int, default=50)
+    case_show.add_argument("--max-bytes", type=int, default=131072)
+
+    case_summary_command = commands.add_parser("case-summary", help="Return the compact bounded view of one case")
+    case_summary_command.add_argument("case_id")
+    case_summary_command.add_argument("--cursor")
+    case_summary_command.add_argument("--limit", type=int, default=25)
+    case_summary_command.add_argument("--max-bytes", type=int, default=131072)
+
+    case_link = commands.add_parser("case-link", help="Append one typed link from a case to an existing durable object")
+    case_link.add_argument("case_id")
+    case_link.add_argument("--type", required=True, dest="link_type", choices=sorted(LINK_TARGET_TABLES))
+    case_link.add_argument("--target", required=True)
+    case_link.add_argument("--actor", default="owner")
+    case_link.add_argument("--note")
+
+    case_resume = commands.add_parser("case-resume", help="Return bounded resume state for one case handle")
+    case_resume.add_argument("case_id")
+    case_resume.add_argument("--set-status", choices=list(CASE_STATUSES))
+    case_resume.add_argument("--actor", default="owner")
+    case_resume.add_argument("--max-bytes", type=int, default=131072)
 
     summary = commands.add_parser("summary", help="Return a bounded agent-facing ledger summary")
     summary.add_argument("kind", choices=["job", "selection", "duplicates", "evidence"])
@@ -558,6 +615,7 @@ def dispatch(args: argparse.Namespace) -> Any:
                     "providers", "model_releases", "eval_sets", "eval_runs", "jobs",
                     "pipeline_runs", "selections", "proposals", "transactions",
                     "cluster_runs", "cluster_groups", "cluster_interpretations", "cluster_revisions",
+                    "cases", "case_roots", "case_links", "case_events",
                 )
             }
             active_files = ledger.connection.execute("SELECT COUNT(*) AS count FROM files WHERE status='active'").fetchone()["count"]
@@ -628,6 +686,33 @@ def dispatch(args: argparse.Namespace) -> Any:
         if args.command == "runspec-run":
             return run_spec(
                 ledger, args.spec, resume_run_id=args.resume_run_id, worker_id=args.worker_id
+            )
+        if args.command == "case-root-preview":
+            return preview_root(
+                args.path, max_entries=args.max_entries, max_depth=args.max_depth,
+                include_hidden=args.include_hidden,
+            )
+        if args.command == "case-create":
+            return create_case(ledger, args.spec)
+        if args.command == "case-show":
+            return case_details(
+                ledger, args.case_id, cursor=args.cursor, limit=args.limit,
+                max_bytes=args.max_bytes,
+            )
+        if args.command == "case-summary":
+            return case_summary(
+                ledger, args.case_id, cursor=args.cursor, limit=args.limit,
+                max_bytes=args.max_bytes,
+            )
+        if args.command == "case-link":
+            return link_case_object(
+                ledger, args.case_id, link_type=args.link_type, target_id=args.target,
+                actor=args.actor, note=args.note,
+            )
+        if args.command == "case-resume":
+            return resume_case(
+                ledger, args.case_id, actor=args.actor, set_status=args.set_status,
+                max_bytes=args.max_bytes,
             )
         if args.command == "summary":
             if args.kind == "job":

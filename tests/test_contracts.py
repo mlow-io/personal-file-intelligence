@@ -12,8 +12,8 @@ def test_shared_language_neutral_contract_fixtures() -> None:
     fixtures = Path(__file__).parents[1] / "contracts/fixtures/contract-cases.v1.json"
     result = validate_fixture_file(fixtures)
     assert result == {
-        "case_count": 24,
-        "passed_count": 24,
+        "case_count": 26,
+        "passed_count": 26,
         "failed_count": 0,
         "failures": [],
     }

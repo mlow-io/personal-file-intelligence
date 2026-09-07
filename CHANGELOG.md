@@ -13,6 +13,24 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 
 ### Added
 
+- Added schema v18 durable Case v1: owner objective, operating mode, bounded
+  constraints, status lifecycle, append-only trigger-enforced events and typed
+  links to existing roots, runs, jobs, selections, cluster runs, proposals,
+  and transactions. Cases never duplicate linked objects or grant proposal,
+  capability, or filesystem authority.
+- Added bounded pre-registration root preview (`case-root-preview`) returning
+  counts, bytes, extension facets, depth/fan-out, inaccessible or placeholder
+  material, and likely packages/sidecars. The preview is an observation, not
+  catalog truth: it registers, indexes, hydrates, and mutates nothing.
+- Added compact `case-create`, `case-show`, `case-summary`, `case-link`, and
+  `case-resume` CLI operations with stable case handles, cursor paging, byte
+  ceilings, and root admission through typed links. RunSpecs may declare a
+  `case_id`; broader-than-case `stop_before`/`max_roots` RunSpecs are refused
+  before any run is created.
+- Added a checked-in CaseSpec example, case-spec contract fixtures, and
+  focused migration/immutability/bounded-output/refusal-side-effect/preview/
+  linking/resume/doctor/backup/export plus black-box CLI tests on disposable
+  fixtures.
 - Added schema v17 bounded immutable cluster runs, run-local groups and
   memberships, validation measurements, agent/owner interpretation history,
   and derived revision records. Cluster inputs pin immutable selections and

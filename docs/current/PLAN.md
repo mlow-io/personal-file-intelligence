@@ -218,22 +218,24 @@ respects the owner's recorded intent.
 
 ## Milestone 7 — Durable case envelope and bounded admission
 
-- [ ] Add a thin, durable Case v1 containing the owner objective, operating
+- [x] Add a thin, durable Case v1 containing the owner objective, operating
   mode, constraints, status, and append-only events. A case links existing
-  runs, jobs, searches, inspections, cluster views, decisions, selections,
-  proposals, transactions, and outcomes; it does not duplicate them or grant
-  authority.
-- [ ] Add bounded pre-registration root/tree preview with counts, bytes, type
+  roots, pipeline runs, jobs, selections, cluster runs, proposals, and
+  transactions; it does not duplicate them or grant authority. Inspection,
+  decision, capability, and outcome link types arrive with their durable
+  objects in Milestone 9.
+- [x] Add bounded pre-registration root/tree preview with counts, bytes, type
   facets, depth/fan-out, inaccessible or placeholder material, and likely
   packages/sidecars. Preview remains observation rather than catalog truth.
-- [ ] Add compact `case-create`, `case-show`, `case-summary`, `case-link`, and
+- [x] Add compact `case-create`, `case-show`, `case-summary`, `case-link`, and
   `case-resume` operations with stable handles and cursor/byte limits.
-- [ ] Attach RunSpecs and subsequent derived work to a case without turning
+- [x] Attach RunSpecs and subsequent derived work to a case without turning
   the case into a general DAG or a second scheduler.
 
 Acceptance: a fresh agent can resume the user's objective and bounded scope by
 one case handle, preview a root before admission, and reach every associated
-technical object without reconstructing the workflow from conversation.
+currently implemented technical object without reconstructing the workflow
+from conversation.
 
 ## Milestone 8 — Bounded streaming admission and batch execution
 

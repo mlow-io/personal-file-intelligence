@@ -3,144 +3,404 @@
     "name": "provider manifest valid",
     "schema": "provider-manifest",
     "valid": true,
-    "payload": {"schema_version": 1, "provider_id": "fixture", "adapter": "command-json", "capabilities": [{"kind": "text.summary"}], "config": {"command": ["fixture"]}}
+    "payload": {
+      "schema_version": 1,
+      "provider_id": "fixture",
+      "adapter": "command-json",
+      "capabilities": [
+        {
+          "kind": "text.summary"
+        }
+      ],
+      "config": {
+        "command": [
+          "fixture"
+        ]
+      }
+    }
   },
   {
     "name": "provider manifest rejects shell-shaped command string",
     "schema": "provider-manifest",
     "valid": false,
-    "payload": {"schema_version": 1, "provider_id": "fixture", "adapter": "shell", "capabilities": [{"kind": "text.summary"}], "config": {}}
+    "payload": {
+      "schema_version": 1,
+      "provider_id": "fixture",
+      "adapter": "shell",
+      "capabilities": [
+        {
+          "kind": "text.summary"
+        }
+      ],
+      "config": {}
+    }
   },
   {
     "name": "provider request valid",
     "schema": "provider-request",
     "valid": true,
-    "payload": {"schema_version": 1, "request_id": "request-1", "job_item_id": "item-1", "file_id": "file-1", "relative_path": "note.txt", "mime_type": "text/plain", "byte_size": 4, "content_sha256": null, "kind": "text.summary", "requirement": {}, "evidence_inputs": []}
+    "payload": {
+      "schema_version": 1,
+      "request_id": "request-1",
+      "job_item_id": "item-1",
+      "file_id": "file-1",
+      "relative_path": "note.txt",
+      "mime_type": "text/plain",
+      "byte_size": 4,
+      "content_sha256": null,
+      "kind": "text.summary",
+      "requirement": {},
+      "evidence_inputs": []
+    }
   },
   {
     "name": "provider request rejects negative bytes",
     "schema": "provider-request",
     "valid": false,
-    "payload": {"schema_version": 1, "request_id": "request-1", "kind": "text.summary", "byte_size": -1, "requirement": {}, "evidence_inputs": []}
+    "payload": {
+      "schema_version": 1,
+      "request_id": "request-1",
+      "kind": "text.summary",
+      "byte_size": -1,
+      "requirement": {},
+      "evidence_inputs": []
+    }
   },
   {
     "name": "provider result valid",
     "schema": "provider-result",
     "valid": true,
-    "payload": {"schema_version": 1, "status": "completed", "model": "fixture", "version": "1", "confidence": 0.9, "payload": {"summary": "bounded"}}
+    "payload": {
+      "schema_version": 1,
+      "status": "completed",
+      "model": "fixture",
+      "version": "1",
+      "confidence": 0.9,
+      "payload": {
+        "summary": "bounded"
+      }
+    }
   },
   {
     "name": "provider result rejects confidence above one",
     "schema": "provider-result",
     "valid": false,
-    "payload": {"schema_version": 1, "status": "completed", "model": "fixture", "version": "1", "confidence": 1.1, "payload": {}}
+    "payload": {
+      "schema_version": 1,
+      "status": "completed",
+      "model": "fixture",
+      "version": "1",
+      "confidence": 1.1,
+      "payload": {}
+    }
   },
   {
     "name": "workflow release valid",
     "schema": "workflow-release",
     "valid": true,
-    "payload": {"schema_version": 1, "name": "fixture", "version": "1", "requirements": [{"kind": "text.extract", "config": {"evidence_scope": "content"}}]}
+    "payload": {
+      "schema_version": 1,
+      "name": "fixture",
+      "version": "1",
+      "requirements": [
+        {
+          "kind": "text.extract",
+          "config": {
+            "evidence_scope": "content"
+          }
+        }
+      ]
+    }
   },
   {
     "name": "workflow release requires requirements",
     "schema": "workflow-release",
     "valid": false,
-    "payload": {"schema_version": 1, "name": "fixture", "version": "1", "requirements": []}
+    "payload": {
+      "schema_version": 1,
+      "name": "fixture",
+      "version": "1",
+      "requirements": []
+    }
   },
   {
     "name": "run spec valid",
     "schema": "run-spec",
     "valid": true,
-    "payload": {"schema_version": 1, "roots": ["/tmp/fixture"], "index_profile": "baseline", "workflows": [], "resource_profile": "interactive", "limits": {}, "failure_policy": "stop", "stop_before": "approval"}
+    "payload": {
+      "schema_version": 1,
+      "roots": [
+        "/tmp/fixture"
+      ],
+      "index_profile": "baseline",
+      "workflows": [],
+      "resource_profile": "interactive",
+      "limits": {},
+      "failure_policy": "stop",
+      "stop_before": "approval"
+    }
   },
   {
     "name": "run spec rejects mutation stop boundary",
     "schema": "run-spec",
     "valid": false,
-    "payload": {"schema_version": 1, "roots": ["/tmp/fixture"], "resource_profile": "interactive", "stop_before": "execute"}
+    "payload": {
+      "schema_version": 1,
+      "roots": [
+        "/tmp/fixture"
+      ],
+      "resource_profile": "interactive",
+      "stop_before": "execute"
+    }
   },
   {
     "name": "query spec valid",
     "schema": "query-spec",
     "valid": true,
-    "payload": {"schema_version": 1, "include": [{"op": "extension_in", "values": ["txt"]}], "exclude": [], "limit": 100}
+    "payload": {
+      "schema_version": 1,
+      "include": [
+        {
+          "op": "extension_in",
+          "values": [
+            "txt"
+          ]
+        }
+      ],
+      "exclude": [],
+      "limit": 100
+    }
   },
   {
     "name": "query spec rejects unknown top-level fields",
     "schema": "query-spec",
     "valid": false,
-    "payload": {"schema_version": 1, "include": [], "surprise": true}
+    "payload": {
+      "schema_version": 1,
+      "include": [],
+      "surprise": true
+    }
   },
   {
     "name": "organization spec valid",
     "schema": "organization-spec",
     "valid": true,
-    "payload": {"schema_version": 1, "selection_id": "selection-1", "rules": [{"when": [], "action": "move", "destination_folder": "Documents"}]}
+    "payload": {
+      "schema_version": 1,
+      "selection_id": "selection-1",
+      "rules": [
+        {
+          "when": [],
+          "action": "move",
+          "destination_folder": "Documents"
+        }
+      ]
+    }
   },
   {
     "name": "organization spec requires rules",
     "schema": "organization-spec",
     "valid": false,
-    "payload": {"schema_version": 1, "selection_id": "selection-1", "rules": []}
+    "payload": {
+      "schema_version": 1,
+      "selection_id": "selection-1",
+      "rules": []
+    }
   },
   {
     "name": "review result valid",
     "schema": "review-result",
     "valid": true,
-    "payload": {"schema_version": 1, "job_item_id": "item-1", "status": "completed", "model": "reviewer", "version": "1", "payload": {"decision": "safe"}}
+    "payload": {
+      "schema_version": 1,
+      "job_item_id": "item-1",
+      "status": "completed",
+      "model": "reviewer",
+      "version": "1",
+      "payload": {
+        "decision": "safe"
+      }
+    }
   },
   {
     "name": "review result rejects missing item handle",
     "schema": "review-result",
     "valid": false,
-    "payload": {"schema_version": 1, "status": "completed", "model": "reviewer", "version": "1", "payload": {}}
+    "payload": {
+      "schema_version": 1,
+      "status": "completed",
+      "model": "reviewer",
+      "version": "1",
+      "payload": {}
+    }
   },
   {
     "name": "evaluation result valid",
     "schema": "evaluation-result",
     "valid": true,
-    "payload": {"schema_version": 1, "eval_run_id": "run-1", "eval_item_id": "item-1", "state": "completed", "prediction": {"label": "receipt"}, "privacy": {"scope": "local"}}
+    "payload": {
+      "schema_version": 1,
+      "eval_run_id": "run-1",
+      "eval_item_id": "item-1",
+      "state": "completed",
+      "prediction": {
+        "label": "receipt"
+      },
+      "privacy": {
+        "scope": "local"
+      }
+    }
   },
   {
     "name": "evaluation result rejects negative latency",
     "schema": "evaluation-result",
     "valid": false,
-    "payload": {"schema_version": 1, "eval_run_id": "run-1", "eval_item_id": "item-1", "state": "completed", "latency_ms": -1, "privacy": {}}
+    "payload": {
+      "schema_version": 1,
+      "eval_run_id": "run-1",
+      "eval_item_id": "item-1",
+      "state": "completed",
+      "latency_ms": -1,
+      "privacy": {}
+    }
   },
   {
     "name": "cluster spec valid",
     "schema": "cluster-spec",
     "valid": true,
-    "payload": {"schema_version": 1, "selection_id": "selection-1", "algorithm": "vector_communities", "signals": [{"kind": "vector", "release_id": "release-1", "vector_kind": "embedding.text"}], "limits": {"max_items": 10, "max_vector_bytes": 4096, "max_neighbors": 4, "max_comparisons": 45, "max_runtime_seconds": 10, "max_candidate_configurations": 3}}
+    "payload": {
+      "schema_version": 1,
+      "selection_id": "selection-1",
+      "algorithm": "vector_communities",
+      "signals": [
+        {
+          "kind": "vector",
+          "release_id": "release-1",
+          "vector_kind": "embedding.text"
+        }
+      ],
+      "limits": {
+        "max_items": 10,
+        "max_vector_bytes": 4096,
+        "max_neighbors": 4,
+        "max_comparisons": 45,
+        "max_runtime_seconds": 10,
+        "max_candidate_configurations": 3
+      }
+    }
   },
   {
     "name": "cluster spec rejects unknown fields",
     "schema": "cluster-spec",
     "valid": false,
-    "payload": {"schema_version": 1, "selection_id": "selection-1", "algorithm": "exact_components", "signals": [{"kind": "exact-content"}], "limits": {"max_items": 10, "max_vector_bytes": 4096, "max_neighbors": 4, "max_comparisons": 45, "max_runtime_seconds": 10, "max_candidate_configurations": 3}, "surprise": true}
+    "payload": {
+      "schema_version": 1,
+      "selection_id": "selection-1",
+      "algorithm": "exact_components",
+      "signals": [
+        {
+          "kind": "exact-content"
+        }
+      ],
+      "limits": {
+        "max_items": 10,
+        "max_vector_bytes": 4096,
+        "max_neighbors": 4,
+        "max_comparisons": 45,
+        "max_runtime_seconds": 10,
+        "max_candidate_configurations": 3
+      },
+      "surprise": true
+    }
   },
   {
     "name": "cluster interpretation valid",
     "schema": "cluster-interpretation",
     "valid": true,
-    "payload": {"schema_version": 1, "cluster_run_id": "run-1", "authority": "agent-suggested", "actor": "fixture", "provider": "external-agent", "model": "fixture-model", "version": "1", "label": "Receipts", "labelability": "supported", "organization_utility": "supported"}
+    "payload": {
+      "schema_version": 1,
+      "cluster_run_id": "run-1",
+      "authority": "agent-suggested",
+      "actor": "fixture",
+      "provider": "external-agent",
+      "model": "fixture-model",
+      "version": "1",
+      "label": "Receipts",
+      "labelability": "supported",
+      "organization_utility": "supported"
+    }
   },
   {
     "name": "cluster interpretation rejects unknown fields",
     "schema": "cluster-interpretation",
     "valid": false,
-    "payload": {"schema_version": 1, "cluster_run_id": "run-1", "authority": "owner-confirmed", "actor": "owner", "surprise": true}
+    "payload": {
+      "schema_version": 1,
+      "cluster_run_id": "run-1",
+      "authority": "owner-confirmed",
+      "actor": "owner",
+      "surprise": true
+    }
   },
   {
     "name": "cluster revision valid",
     "schema": "cluster-revision",
     "valid": true,
-    "payload": {"schema_version": 1, "base_cluster_run_id": "run-1", "authority": "owner-confirmed", "actor": "owner", "operations": [{"kind": "merge", "group_ids": ["g-1", "g-2"]}]}
+    "payload": {
+      "schema_version": 1,
+      "base_cluster_run_id": "run-1",
+      "authority": "owner-confirmed",
+      "actor": "owner",
+      "operations": [
+        {
+          "kind": "merge",
+          "group_ids": [
+            "g-1",
+            "g-2"
+          ]
+        }
+      ]
+    }
   },
   {
     "name": "cluster revision requires operations",
     "schema": "cluster-revision",
     "valid": false,
-    "payload": {"schema_version": 1, "base_cluster_run_id": "run-1", "authority": "owner-confirmed", "actor": "owner", "operations": []}
+    "payload": {
+      "schema_version": 1,
+      "base_cluster_run_id": "run-1",
+      "authority": "owner-confirmed",
+      "actor": "owner",
+      "operations": []
+    }
+  },
+  {
+    "name": "case spec valid",
+    "schema": "case-spec",
+    "valid": true,
+    "payload": {
+      "schema_version": 1,
+      "objective": "Organize duplicate receipts under a reviewed shadow plan.",
+      "operating_mode": "shadow_organization",
+      "constraints": {
+        "max_roots": 2,
+        "stop_before": "proposal"
+      },
+      "roots": [
+        "/tmp/disposable-root"
+      ],
+      "actor": "owner"
+    }
+  },
+  {
+    "name": "case spec rejects unknown mutation authority",
+    "schema": "case-spec",
+    "valid": false,
+    "payload": {
+      "schema_version": 1,
+      "objective": "Organize duplicate receipts.",
+      "operating_mode": "shadow_organization",
+      "capability_grant": "move"
+    }
   }
 ]

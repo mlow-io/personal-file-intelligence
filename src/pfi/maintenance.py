@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .db import Ledger, SCHEMA_VERSION
+from .cases import LINK_TARGET_COLUMNS, LINK_TARGET_TABLES
 from .util import canonical_json, utc_now
 
 
@@ -63,6 +64,10 @@ EXPORT_TABLES = (
     "cluster_validations",
     "cluster_interpretations",
     "cluster_revisions",
+    "cases",
+    "case_roots",
+    "case_links",
+    "case_events",
 )
 
 
@@ -186,6 +191,36 @@ def doctor(ledger: Ledger, *, verify_paths: bool = True) -> dict[str, Any]:
                 "error",
                 "Files reference missing content identity rows",
                 count=missing_content,
+            )
+        )
+
+    broken_case_links: list[dict[str, Any]] = []
+    for link_type, table in sorted(LINK_TARGET_TABLES.items()):
+        column = LINK_TARGET_COLUMNS[link_type]
+        rows = ledger.connection.execute(
+            f"""
+            SELECT cl.case_link_id, cl.case_id, cl.link_type, cl.target_id
+            FROM case_links cl LEFT JOIN {table} t ON t.{column}=cl.target_id
+            WHERE cl.link_type=? AND t.{column} IS NULL LIMIT 100
+            """,
+            (link_type,),
+        ).fetchall()
+        broken_case_links.extend(dict(row) for row in rows)
+    orphan_case_roots = ledger.connection.execute(
+        """
+        SELECT cr.case_root_id, cr.case_id, cr.root_id
+        FROM case_roots cr LEFT JOIN roots r ON r.root_id=cr.root_id
+        WHERE cr.root_id IS NOT NULL AND r.root_id IS NULL LIMIT 100
+        """
+    ).fetchall()
+    if broken_case_links or orphan_case_roots:
+        issues.append(
+            _issue(
+                "caseEnvelopeDrift",
+                "error",
+                "Case envelope links reference objects missing from the canonical ledger",
+                broken_links=broken_case_links,
+                orphan_admitted_roots=[dict(row) for row in orphan_case_roots],
             )
         )
 

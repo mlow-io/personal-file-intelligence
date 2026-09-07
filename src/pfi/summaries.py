@@ -40,7 +40,12 @@ def _bounded(
         more = True
         last_key = str(items[-1]["cursor_key"]) if items else None
         output["truncated"] = True
-    output.update({"row_count": 0, "byte_count": len(canonical_json(output).encode("utf-8"))})
+    encoded_size = len(canonical_json(output).encode("utf-8"))
+    if encoded_size > max_bytes:
+        raise ValueError(
+            f"summary envelope is {encoded_size} bytes, above max_bytes {max_bytes}"
+        )
+    output.update({"row_count": 0, "byte_count": encoded_size})
     return output
 
 

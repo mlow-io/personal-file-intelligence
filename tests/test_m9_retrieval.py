@@ -101,7 +101,7 @@ def test_manifest_drives_canonical_vectors_and_persisted_retrieval_metrics(tmp_p
     (root / "tax.txt").write_text("tax return form", encoding="utf-8")
     provider = Path(__file__).parents[1] / "examples/providers/retrieval_embedding.py"
     with Ledger(tmp_path / "state/ledger.sqlite3") as ledger:
-        assert SCHEMA_VERSION == 17
+        assert SCHEMA_VERSION == 18
         scan = scan_root(ledger, root, hash_all=True)
         register_workflow(
             ledger,

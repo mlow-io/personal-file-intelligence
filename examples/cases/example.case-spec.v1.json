@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "objective": "Review duplicate receipts and group the remaining documents for a shadow organization plan.",
+  "operating_mode": "shadow_organization",
+  "constraints": {
+    "max_roots": 2,
+    "max_files": 5000,
+    "stop_before": "proposal"
+  },
+  "roots": ["/absolute/path/to/a/disposable/root"],
+  "actor": "owner"
+}

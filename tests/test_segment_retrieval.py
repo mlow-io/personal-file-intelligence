@@ -86,7 +86,7 @@ def test_segment_vectors_are_immutable_source_bound_and_ranked_without_text(tmp_
     (root / "receipt.txt").write_text("receipt for groceries\nreference material\n", encoding="utf-8")
     (root / "tax.txt").write_text("tax return\nreference material\n", encoding="utf-8")
     with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
-        assert SCHEMA_VERSION == 17
+        assert SCHEMA_VERSION == 18
         root_id, release = _setup(ledger, root)
         job = create_evidence_job(ledger, workflow="segment-fixture", policy="segment-fixture", root_id=root_id)
         assert run_job(ledger, job["job_id"], worker_id="pytest", resource_profile="interactive")["state"] == "completed"

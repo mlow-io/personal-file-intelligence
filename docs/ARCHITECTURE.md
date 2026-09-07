@@ -4,7 +4,7 @@
 
 This repository is the hardened headless implementation of the shared RoteOrganizerMac and MediaVault direction. It optimizes for useful personal operation through Codex, Claude, scripts, and the JSON CLI before investing in a native UI.
 
-This document describes the implemented schema-v17 headless system. The retired M8 design RFC is historical context, not active authority; [`current/PLAN.md`](current/PLAN.md) and [`current/STATUS.md`](current/STATUS.md) record completion evidence and deliberate post-release work.
+This document describes the implemented schema-v18 headless system. The retired M8 design RFC is historical context, not active authority; [`current/PLAN.md`](current/PLAN.md) and [`current/STATUS.md`](current/STATUS.md) record completion evidence and deliberate post-release work.
 
 ## Authority order
 
@@ -27,7 +27,8 @@ Durable stages/jobs → resource governor → validated providers
 One engine-owned writer
                     ↓
 SQLite: scan runs, roots, occurrences, content, artifacts,
-        vectors, jobs, runs, selections, clusters, proposals, operations
+        vectors, jobs, runs, selections, clusters, proposals,
+        operations, cases
                     ↓
 Selected filesystem roots
 ```
@@ -112,6 +113,23 @@ specification rather than editing a completed membership. Cluster-backed file
 selections are ordinary immutable selections and do not bypass shadow planning,
 proposal, preflight, approval, or the transaction journal.
 
+Schema v18 adds the durable Case v1 envelope. A case persists the owner
+objective, operating mode, bounded constraints, status, append-only events,
+proposed roots with a pre-registration preview, and typed links to existing
+roots, pipeline runs, jobs, selections, cluster runs, proposals, and
+transactions. It references these objects without duplicating them and without
+approving proposals, minting capabilities, or authorizing filesystem mutation.
+Links and events are trigger-enforced append-only; only case status and the
+single proposed→admitted root transition are mutable, each recorded as an
+event. The pre-registration root preview is a bounded observation (counts,
+bytes, extension facets, depth/fan-out, inaccessible or placeholder material,
+likely packages and sidecars) that registers, indexes, hydrates, and mutates
+nothing; it is not catalog truth until a root is admitted and reconciled by
+the normal scanner. A RunSpec may declare a `case_id`; the run is then
+attached as a link, and a case `stop_before`/`max_roots` constraint refuses a
+broader RunSpec before any run is created. Cases are not a general DAG or a
+second scheduler: they record what happened through existing typed commands.
+
 ## Resumable execution and providers
 
 Coverage needs become durable `job_items`; each processing attempt records its provider, worker, tier, request, result or error, and time. A worker claims one item with an expiring lease. Completed items are never repeated when the job resumes, while an expired lease can be explicitly returned to the queue.
@@ -165,7 +183,7 @@ Agents translate niche natural-language requests into versioned data contracts; 
 
 ## Typed run orchestration
 
-A small versioned `RunSpec` lets an agent request baseline indexing and several registered workflows across bounded roots with one resource profile, hard limits, and failure policy. The implemented compiler records a durable parent run and stable child baseline-run/job handles, resumes those handles, and never crosses the declared stop-before boundary. Evaluation, query, and organization compilation remain explicit typed commands until acceptance evidence justifies adding them to the compiler. Multi-root parent runs are read-only; organization proposals remain single-root and always stop before approval.
+A small versioned `RunSpec` lets an agent request baseline indexing and several registered workflows across bounded roots with one resource profile, hard limits, and failure policy. The implemented compiler records a durable parent run and stable child baseline-run/job handles, resumes those handles, and never crosses the declared stop-before boundary. A RunSpec may attach to one open case through `case_id`; the resulting parent run is appended to that case as a typed link and a case constraint can refuse a broader RunSpec. Evaluation, query, and organization compilation remain explicit typed commands until acceptance evidence justifies adding them to the compiler. Multi-root parent runs are read-only; organization proposals remain single-root and always stop before approval.
 
 PFI does not implement a general DAG language. Supported composition stays typed and bounded; an agent expresses a novel plan by selecting supported stages rather than injecting loops or code.
 
@@ -200,6 +218,9 @@ returns member rows. Ambiguous or noise members can become a bounded immutable
 selection for the existing external-agent enrichment path. Cluster comparison
 only accepts compatible selection/release bindings and its recommendation is a
 transparent diagnostic, never an automatic semantic or organization decision.
+Case inspection follows it too: `case-summary` and `case-resume` return the
+objective, status, link counts, admitted roots, and recent events before any
+drill-down, so a fresh session resumes the user's work from one case handle.
 
 PFI intentionally avoids an open-ended agent DSL. `RunSpec`, `QuerySpec`, and `OrganizationSpec` are the bounded typed composition layer. New summaries or predicates should be added when repeated real workflows need them; arbitrary loops, provider code, and unbounded result materialization do not enter the execution contract.
 
@@ -209,6 +230,6 @@ Search, hashing, extraction, embeddings, and classification are non-mutating. Or
 
 ## Release-candidate boundary
 
-Implemented and acceptance-tested: referenced-root indexing, incremental hashes, deterministic media evidence, strict provider contracts, atomic immutable evidence, content reuse, resource admission, persistent-worker supervision, typed search/selection/proposal compilation, schema-v17 bounded immutable cluster/interpretation records, capability-bound mutation, recovery, and undo.
+Implemented and acceptance-tested: referenced-root indexing, incremental hashes, deterministic media evidence, strict provider contracts, atomic immutable evidence, content reuse, resource admission, persistent-worker supervision, typed search/selection/proposal compilation, schema-v17 bounded immutable cluster/interpretation records, capability-bound mutation, recovery, undo, and schema-v18 durable case envelopes with bounded pre-registration root preview.
 
 Deliberately outside this release: private-corpus calibration, Core ML adoption as an ordinary provider (the qualified challenger remains unselected), direct cloud-provider execution, whole-Mac unattended indexing, MCP, SwiftUI, managed-vault storage, approximate vector indexes, and distributed services. The generic provider and evaluation contracts accept later text, SigLIP2, sensitive-media, and owner-directed agent review without changing ledger ownership or mutation safety.

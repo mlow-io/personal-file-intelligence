@@ -1,6 +1,9 @@
 # Case Lifecycle and Streaming Execution Design
 
-**Status:** Accepted direction — implementation pending
+**Status:** Case v1, typed links/events, and bounded root preview are
+implemented (schema v18, Milestone 7). Streaming batch execution, durable
+inspections, the review inbox, co-movement enforcement, and outcome receipts
+remain implementation pending.
 
 **Updated:** September 7, 2026
 
@@ -42,9 +45,9 @@ Case v1 should persist:
 - an immutable `case_id`, creation time, owner objective, selected operating
   mode, and bounded constraints;
 - proposed and admitted roots, including a pre-registration root preview;
-- typed links to RunSpecs, runs, jobs, searches, inspections, cluster views,
-  interpretations, selections, proposals, capabilities, transactions, and
-  outcome receipts;
+- typed links to current durable roots, pipeline runs, jobs, selections,
+  cluster runs, proposals, and transactions; later milestones add link types
+  alongside durable inspections, decisions, capabilities, and outcome receipts;
 - append-only case events and explicit supersession rather than rewritten
   history;
 - status such as open, waiting-for-review, ready, completed, or abandoned,
@@ -162,6 +165,7 @@ what narrower recomputation would refresh it.
 ## Delivery order and gates
 
 1. Add minimal Case v1, typed links/events, and bounded root preview.
+   (Delivered as schema v18 in Milestone 7.)
 2. Add the streaming batch executor and make RunSpecs attach to a case.
 3. Add durable inspection attempts and the case review inbox.
 4. Enforce verified co-movement units in proposal compilation and preflight.

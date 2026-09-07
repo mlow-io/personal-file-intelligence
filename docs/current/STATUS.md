@@ -6,13 +6,17 @@
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** The active M11 clustering foundation and Milestone-6 agent
-workflow hardening are implemented as schema v17. Workflow review exposed two
-pre-pilot gaps now promoted ahead of further model comparison: PFI lacks a
-durable user-case/inspection/review lifecycle, and RunSpec execution is safe
-but unnecessarily serial. The next open gate is minimal Case v1 plus bounded
-root preview, followed by streaming batch execution over durable per-file job
-items. PFI remains headless and ledger-owned with no cloud/API, MCP, UI,
+**Current cursor:** The active M11 clustering foundation, Milestone-6 agent
+workflow hardening, and Milestone-7 durable Case v1 envelope are implemented
+through schema v18. The case envelope records objective, operating mode,
+constraints, status, append-only events, typed links to existing durable
+objects, and a bounded pre-registration root preview that registers and
+mutates nothing. `case-create`, `case-show`, `case-summary`, `case-link`,
+`case-resume`, and `case-root-preview` are compact and cursor/byte bounded,
+and a RunSpec may attach to one case within its recorded constraints. The
+next open gate is Milestone 8 streaming batch execution over durable per-file
+job items, then the Milestone 9 inspection/review/co-movement/impact
+lifecycle. PFI remains headless and ledger-owned with no cloud/API, MCP, UI,
 automatic model
 download, or cluster-authorized filesystem-mutation path. The historical M10
 OCR and cloud qualification records below remain evidence, not active work.
@@ -65,7 +69,7 @@ ends with zero approvals, transactions, or source mutations. The full suite is
 ## Authority map
 
 - [`NORTH_STAR.md`](NORTH_STAR.md): purpose and invariants
-- [`../ARCHITECTURE.md`](../ARCHITECTURE.md): implemented schema-v17 architecture and canonical PDF source
+- [`../ARCHITECTURE.md`](../ARCHITECTURE.md): implemented schema-v18 architecture and canonical PDF source
 - [`../archive/M8_EXECUTION_HARDENING.md`](../archive/M8_EXECUTION_HARDENING.md): retired design RFC retained only for history
 - [`PLAN.md`](PLAN.md): only active checklist and acceptance criteria
 - [`CASE_AND_STREAMING_EXECUTION.md`](CASE_AND_STREAMING_EXECUTION.md): accepted
@@ -203,7 +207,7 @@ success gate are in
 
 ## Working foundation
 
-- Schema v17 ledger with forward migrations, diagnostics, verified backup, streaming portable export, structured evaluation measurements, immutable bounded segment vectors, and immutable cluster evidence
+- Schema v18 ledger with forward migrations, diagnostics, verified backup, streaming portable export, structured evaluation measurements, immutable bounded segment vectors, immutable cluster evidence, and the durable case envelope
 - Selected-root scan, streamed SHA-256, text extraction, FTS5, and exact duplicates
 - Versioned artifacts, corrections, taxonomies, provenance, and typed relationships
 - Durable jobs, item attempts, leases, escalation policies, and external-agent import
@@ -249,6 +253,7 @@ success gate are in
 | M10 chunk retrieval foundation | Schema v16 persists immutable source-bound BGE segment vectors with exact-content rematerialization, 64-per-file/1,000-per-job refusal, no-text locators, file-collapsed bounded ranking, immutable selections, and hash-pinned evaluation. One 24-file public-source pilot stopped at two 64-segment refusals and one 100-page extraction refusal; a fresh 24-file short-document pilot passed native 32/32 but stopped when all eight completed Vision results fell below the pinned OCR confidence policy. Both had zero swap; evaluation and mutation remain unqualified. |
 | M10 bounded scanned-PDF OCR route | Apple Vision and an evaluation-only Tesseract/Poppler baseline now open scan-only PDFs locally, refuse above 100 pages/16 million rendered pixels per page/two million characters, render one temporary page at a time, and return page-to-character locators. A generated three-page route fixture returned Vision text but failed the 0.70 confidence floor at 0.567; no comparison, metric, or route selection proceeded. |
 | M12 surface decision | The first product-surface sequence is a read-only MCP adapter over existing bounded agent-inspection operations. The decision makes no client, schema, provider, or authority change; visual-review evidence is insufficient to choose a native review client. |
+| M11 Case v1 | Schema v18 adds the thin durable case envelope: objective, operating mode, constraints, status, append-only trigger-enforced events/links, proposed/admitted roots with bounded pre-registration preview (counts, bytes, facets, depth/fan-out, inaccessible, placeholders, packages, sidecars), compact `case-*` CLI operations, and RunSpec `case_id` attachment with path-scope, `stop_before`, `max_roots`, `max_files`, and `max_input_bytes` refusal. Focused tests cover migration, immutability, refusal side effects, bounded output, admission, linking, resume, doctor, backup/export, and black-box CLI behavior on disposable fixtures with zero approvals, transactions, or source mutations. |
 
 ## Completed M9 Phase 1
 
@@ -258,11 +263,13 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Known implementation risks
 
-- PFI persists runs, jobs, selections, clusters, proposals, and transactions,
-  but does not yet connect them into a durable user `case_id`. Resuming a user
-  objective still depends too much on conversational reconstruction, and
-  manual inspection attempts, unresolved review work, and final goal/impact
-  reporting are not first-class ledger objects.
+- PFI now persists the durable user case spine, but streaming execution,
+  inspection/review records, co-movement enforcement, and outcome/impact
+  receipts remain open. Cases connect existing runs, jobs, selections,
+  clusters, proposals, and transactions by typed append-only links; they do
+  not yet carry per-inspection attempts or a typed review inbox, and
+  manual-inspection/unresolved-review/goal-impact reporting is still not
+  first-class.
 - Current RunSpec execution retains whole-stage/root/workflow barriers, claims
   one job item at a time, and dispatches singleton provider calls. Provider
   batch support alone does not remove repeated lifecycle and database overhead.
@@ -321,12 +328,13 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Implement the thin Case v1 and bounded pre-registration root preview described
-in [`CASE_AND_STREAMING_EXECUTION.md`](CASE_AND_STREAMING_EXECUTION.md), then
-replace global RunSpec stage barriers and singleton dispatch with bounded
-streaming work admission and temporary provider batches while retaining
-per-file durable job items. Inspection/review records, co-movement enforcement,
-and outcome/impact receipts follow before the owner organization pilot.
+Implement Milestone 8 streaming batch execution from
+[`CASE_AND_STREAMING_EXECUTION.md`](CASE_AND_STREAMING_EXECUTION.md): replace
+global RunSpec stage barriers and singleton dispatch with bounded streaming
+work admission and temporary provider batches while retaining per-file durable
+job items, then follow with Milestone 9 inspection/review records,
+co-movement enforcement, and outcome/impact receipts before the owner
+organization pilot.
 
 Preserve the stopped SigLIP2 evidence and working offline persistent-worker
 contract, but rerun visual qualification through the ordinary streaming job
