@@ -546,6 +546,99 @@ def _claim_item(ledger: Ledger, job_id: str, worker_id: str, lease_seconds: int)
         return result
 
 
+def _persistent_resources(ledger: Ledger, item: dict[str, Any]) -> dict[str, Any] | None:
+    """Return the pinned batch declaration only for a persistent worker item."""
+    row = ledger.connection.execute(
+        "SELECT adapter, manifest_json FROM provider_releases WHERE provider_release_id=? AND provider_id=?",
+        (item["provider_release_id"], item["provider_id"]),
+    ).fetchone()
+    if row is None or row["adapter"] != "persistent-jsonl":
+        return None
+    resources = normalize_resources(row["adapter"], json.loads(row["manifest_json"]).get("resources"))
+    return resources if resources["supports_batch"] else None
+
+
+def _batch_contract_key(requirement_json: str) -> str:
+    """Drop occurrence fields while retaining the declared evidence contract."""
+    requirement = dict(json.loads(requirement_json))
+    for key in ("file_id", "relative_path", "state"):
+        requirement.pop(key, None)
+    return canonical_json(requirement)
+
+
+def _claim_compatible_persistent_items(
+    ledger: Ledger, first: dict[str, Any], *, worker_id: str, lease_seconds: int,
+    max_items: int, max_source_bytes: int,
+) -> list[dict[str, Any]]:
+    """Claim a bounded same-contract batch without weakening durable item state.
+
+    A batch is transient: every member still gets its own lease and append-only
+    attempt before the provider sees it.  The requirement contract excluding
+    occurrence-only fields is part of compatibility, which keeps configuration
+    and dependency semantics pinned when a provider supports several modes.
+    """
+    selected = [first]
+    used_bytes = int(first.get("byte_size") or 0)
+    contract_key = _batch_contract_key(first["requirement_json"])
+    rows = ledger.connection.execute(
+        """
+        SELECT ji.*, f.byte_size
+        FROM job_items ji JOIN files f ON f.file_id=ji.file_id
+        WHERE ji.job_id=? AND ji.state='pending'
+          AND ji.provider_id=? AND ji.provider_release_id=? AND ji.kind=?
+          AND ji.tier_index=? AND f.status='active'
+        ORDER BY ji.created_at, ji.item_id
+        LIMIT ?
+        """,
+        (
+            first["job_id"], first["provider_id"], first["provider_release_id"], first["kind"],
+            first["tier_index"], max(0, max_items - 1),
+        ),
+    ).fetchall()
+    for row in rows:
+        candidate = dict(row)
+        if _batch_contract_key(candidate["requirement_json"]) != contract_key:
+            continue
+        source_bytes = int(candidate["byte_size"] or 0)
+        if used_bytes + source_bytes > max_source_bytes:
+            continue
+        with ledger.transaction() as connection:
+            current = connection.execute(
+                "SELECT * FROM job_items WHERE item_id=? AND state='pending'", (candidate["item_id"],)
+            ).fetchone()
+            if current is None:
+                continue
+            expires = (datetime.now(timezone.utc) + timedelta(seconds=lease_seconds)).isoformat()
+            attempt_number = current["attempt_count"] + 1
+            attempt_id = str(uuid.uuid4())
+            request = json.loads(current["requirement_json"])
+            connection.execute(
+                """
+                UPDATE job_items SET state='running', lease_owner=?, lease_expires_at=?,
+                    attempt_count=?, updated_at=? WHERE item_id=? AND state='pending'
+                """,
+                (worker_id, expires, attempt_number, utc_now(), current["item_id"]),
+            )
+            connection.execute(
+                """
+                INSERT INTO job_attempts(
+                    attempt_id, item_id, attempt_number, tier_index, provider_id,
+                    worker_id, state, request_json, started_at, provider_release_id
+                ) VALUES(?, ?, ?, ?, ?, ?, 'running', ?, ?, ?)
+                """,
+                (
+                    attempt_id, current["item_id"], attempt_number, current["tier_index"],
+                    current["provider_id"], worker_id, canonical_json(request), utc_now(),
+                    current["provider_release_id"],
+                ),
+            )
+        claimed = dict(current)
+        claimed.update({"attempt_id": attempt_id, "attempt_number": attempt_number, "byte_size": source_bytes})
+        selected.append(claimed)
+        used_bytes += source_bytes
+    return selected
+
+
 def _file_request(ledger: Ledger, item: dict[str, Any]) -> dict[str, Any]:
     row = ledger.connection.execute(
         """
@@ -627,6 +720,80 @@ def _execute_provider(
         worker_runtimes=worker_runtimes,
         allow_cloud_text=allow_cloud_text,
     )
+
+
+def _execute_persistent_batch(
+    ledger: Ledger, items: list[dict[str, Any]], *, resources: dict[str, Any],
+    resource_profile: str, resource_limits: dict[str, int] | None,
+    worker_runtimes: dict[str, PersistentJSONLWorker],
+) -> tuple[list[tuple[dict[str, Any], dict[str, Any]]], list[tuple[dict[str, Any], Exception]]]:
+    """Run a temporary persistent-worker batch while retaining item isolation.
+
+    Request construction and admission remain per item.  A malformed or stale
+    member is completed as its own failure and never prevents valid siblings
+    from reaching the worker.  A worker-level failure is returned for each
+    submitted member so normal retry/escalation logic stays per-item.
+    """
+    provider = ledger.connection.execute(
+        """
+        SELECT * FROM provider_releases
+        WHERE provider_release_id=? AND provider_id=? AND adapter='persistent-jsonl'
+        """,
+        (items[0]["provider_release_id"], items[0]["provider_id"]),
+    ).fetchone()
+    if provider is None:
+        return [], [(item, ValueError("pinned persistent provider release is missing")) for item in items]
+    config = json.loads(provider["config_json"])
+    runtime = worker_runtimes.get(items[0]["provider_release_id"])
+    if runtime is None:
+        runtime = PersistentJSONLWorker(
+            list(config["command"]), timeout_seconds=int(config.get("timeout_seconds", 120)),
+            repository_relative=bool(config.get("repository_relative", False)),
+            expected_ready=config.get("worker_ready_contract"),
+            stderr_tail_bytes=int(config.get("stderr_tail_bytes", 4096)),
+        )
+        worker_runtimes[items[0]["provider_release_id"]] = runtime
+    prepared: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]] = []
+    errors: list[tuple[dict[str, Any], Exception]] = []
+    source_bytes = 0
+    resident = bool(runtime.process is not None and runtime.process.poll() is None and runtime.ready is not None)
+    for item in items:
+        try:
+            request = _file_request(ledger, item)
+            item["input_identity"] = request["input_identity"]
+            item["provider_request"] = request
+            item_admission = admit(
+                resources, input_bytes=int(request.get("byte_size") or 0), profile=resource_profile,
+                limits=resource_limits, resident_model=resident,
+            )
+            if source_bytes + int(request.get("byte_size") or 0) > resources["max_batch_input_bytes"]:
+                raise ResourceAdmissionError("compatible batch source bytes exceed the provider ceiling", retryable=False)
+            source_bytes += int(request.get("byte_size") or 0)
+            prepared.append((item, request, item_admission))
+            resident = True
+        except (OSError, ValueError, ResourceAdmissionError) as exc:
+            errors.append((item, exc))
+    if not prepared:
+        return [], errors
+    try:
+        results = runtime.execute(
+            [request for _, request, _ in prepared],
+            max_batch_items=resources["max_batch_items"], max_batch_bytes=resources["max_batch_input_bytes"],
+        )
+    except (OSError, ValueError, subprocess.SubprocessError, TimeoutError) as exc:
+        return [], errors + [(item, exc) for item, _, _ in prepared]
+    completed: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    for (item, _request, item_admission), result in zip(prepared, results, strict=True):
+        measurements = dict(result.get("measurements", {}))
+        measurements.update({
+            "resource_admission": item_admission,
+            "batch_item_count": len(prepared),
+            "batch_source_bytes": source_bytes,
+            "batch_provider_release_id": item["provider_release_id"],
+        })
+        result["measurements"] = measurements
+        completed.append((item, validate_contract("provider-result", result)))
+    return completed, errors
 
 
 def execute_provider_request(
@@ -1130,6 +1297,34 @@ def run_job(
             item = _claim_item(ledger, job_id, worker_id, lease_seconds)
             if item is None:
                 break
+            resources = _persistent_resources(ledger, item)
+            if resources is not None:
+                remaining = resources["max_batch_items"] if limit is None else min(
+                    resources["max_batch_items"], limit - processed
+                )
+                items = _claim_compatible_persistent_items(
+                    ledger, item, worker_id=worker_id, lease_seconds=lease_seconds,
+                    max_items=remaining, max_source_bytes=resources["max_batch_input_bytes"],
+                )
+                completed, errors = _execute_persistent_batch(
+                    ledger, items, resources=resources, resource_profile=resource_profile,
+                    resource_limits=resource_limits, worker_runtimes=worker_runtimes,
+                )
+                for completed_item, result in completed:
+                    try:
+                        _finish_result(ledger, completed_item, result)
+                    except (OSError, ValueError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+                        _finish_error(ledger, completed_item, exc)
+                for failed_item, error in errors:
+                    if isinstance(error, ResourceAdmissionError) and error.retryable:
+                        _pause_for_resources(ledger, failed_item, error)
+                        resource_pause = {"item_id": failed_item["item_id"], "reason": str(error)}
+                    else:
+                        _finish_error(ledger, failed_item, error)
+                processed += len(items)
+                if resource_pause is not None:
+                    break
+                continue
             try:
                 kwargs: dict[str, Any] = {
                     "resource_profile": resource_profile, "resource_limits": resource_limits,

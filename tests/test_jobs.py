@@ -241,6 +241,8 @@ def test_persistent_worker_loads_once_for_multiple_durable_items(tmp_path: Path)
         )]
         assert [item["persistent_worker_start_count"] for item in attempts] == [1, 1]
         assert all(item["persistent_worker_heartbeats"] == 1 for item in attempts)
+        assert [item["batch_item_count"] for item in attempts] == [2, 2]
+        assert len({item["batch_provider_release_id"] for item in attempts}) == 1
 
 
 def test_unexpected_job_exception_closes_persistent_worker(
@@ -273,17 +275,18 @@ def test_unexpected_job_exception_closes_persistent_worker(
             ledger, workflow="unexpected", policy="unexpected", selection_id=selection_id
         )
 
-        def interrupted_provider(
-            _ledger: Ledger, _item: dict[str, object], *, resource_profile: str,
-            resource_limits: dict[str, int] | None,
+        def interrupted_batch(
+            _ledger: Ledger, _items: list[dict[str, object]], *, resources: dict[str, object],
+            resource_profile: str, resource_limits: dict[str, int] | None,
             worker_runtimes: dict[str, Runtime],
-        ) -> dict[str, object]:
+        ) -> tuple[list[object], list[object]]:
+            assert resources["max_batch_items"] >= 1
             assert resource_profile == "balanced"
             assert resource_limits is None
             worker_runtimes["unexpected"] = Runtime()
             raise RuntimeError("simulated interruption")
 
-        monkeypatch.setattr(jobs_module, "_execute_provider", interrupted_provider)
+        monkeypatch.setattr(jobs_module, "_execute_persistent_batch", interrupted_batch)
         with pytest.raises(RuntimeError, match="simulated interruption"):
             run_job(ledger, job["job_id"], worker_id="pytest")
 
