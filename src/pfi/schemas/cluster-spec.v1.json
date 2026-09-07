@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pfi.local/schemas/cluster-spec.v1.json",
+  "title": "PFI ClusterSpec v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "selection_id", "algorithm", "signals", "limits"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "selection_id": {"type": "string", "minLength": 1},
+    "objective": {"type": "string", "maxLength": 2000},
+    "granularity_preference": {"enum": ["broad", "balanced", "fine"]},
+    "granularity": {"enum": ["broad", "balanced", "fine"]},
+    "signal_preferences": {
+      "type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true,
+      "items": {"enum": ["exact-content", "near-visual", "text", "visual", "metadata", "temporal"]}
+    },
+    "signal_preference": {
+      "type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true,
+      "items": {"enum": ["exact-content", "near-visual", "text", "visual", "metadata", "temporal"]}
+    },
+    "ambiguity_preference": {"enum": ["minimize", "surface", "preserve"]},
+    "ambiguity_policy": {"enum": ["minimize", "surface", "preserve"]},
+    "algorithm": {"enum": ["exact_components", "near_components", "vector_communities", "vector_density", "vector_fixed_count", "late_fusion"]},
+    "signals": {
+      "type": "array", "minItems": 1, "maxItems": 6,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["kind"],
+        "properties": {
+          "kind": {"enum": ["exact-content", "near-visual", "vector", "metadata", "temporal"]},
+          "weight": {"type": "number", "minimum": 0, "maximum": 1},
+          "release_id": {"type": "string", "minLength": 1},
+          "vector_kind": {"enum": ["embedding.text", "embedding.text.segment", "embedding.visual"]},
+          "threshold": {"type": "number", "minimum": -1, "maximum": 1},
+          "window_seconds": {"type": "integer", "minimum": 1, "maximum": 315360000}
+        }
+      }
+    },
+    "parameters": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "cosine_threshold": {"type": "number", "minimum": -1, "maximum": 1},
+        "fusion_threshold": {"type": "number", "minimum": 0, "maximum": 1},
+        "min_cluster_size": {"type": "integer", "minimum": 2, "maximum": 1000},
+        "approximate_category_count": {"type": "integer", "minimum": 2, "maximum": 256},
+        "max_iterations": {"type": "integer", "minimum": 1, "maximum": 100},
+        "metadata_threshold": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "outlier_policy": {"enum": ["noise", "singleton"]},
+    "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+    "limits": {
+      "type": "object", "additionalProperties": false,
+      "required": ["max_items", "max_vector_bytes", "max_neighbors", "max_comparisons", "max_runtime_seconds", "max_candidate_configurations"],
+      "properties": {
+        "max_items": {"type": "integer", "minimum": 1, "maximum": 10000},
+        "max_vector_bytes": {"type": "integer", "minimum": 4, "maximum": 536870912},
+        "max_neighbors": {"type": "integer", "minimum": 1, "maximum": 256},
+        "max_comparisons": {"type": "integer", "minimum": 0, "maximum": 5000000},
+        "max_runtime_seconds": {"type": "integer", "minimum": 1, "maximum": 3600},
+        "max_candidate_configurations": {"type": "integer", "minimum": 1, "maximum": 12}
+      }
+    }
+  }
+}

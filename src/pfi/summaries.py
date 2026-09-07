@@ -128,6 +128,80 @@ def selection_summary(
     )
 
 
+def query_summary(
+    ledger: Ledger, result: dict[str, Any], *, cursor: str | None = None,
+    limit: int = 50, max_bytes: int = 131_072,
+) -> dict[str, Any]:
+    """Render a QuerySpec result without expanding its selection manifest.
+
+    ``query-run`` historically returns both its matched rows and a complete
+    selection description (including absolute paths).  Agents normally only
+    need the immutable selection handle and a small page of relative paths.
+    """
+    selection = result.get("selection")
+    if selection is None:
+        return _bounded({
+            "schema_version": 1,
+            "summary_type": "query",
+            "query_spec_hash": result["query_spec_hash"],
+            "match_count": result["count"],
+            "selection_id": None,
+        }, [], more=False, last_key=None, max_bytes=max_bytes)
+    page = selection_summary(
+        ledger, selection["selection_id"], cursor=cursor, limit=limit, max_bytes=max_bytes,
+    )
+    base = {
+        "schema_version": 1,
+        "summary_type": "query",
+        "query_spec_hash": result["query_spec_hash"],
+        "match_count": result["count"],
+        "selection_id": selection["selection_id"],
+        "snapshot_hash": page["snapshot_hash"],
+        "profile": page["profile"],
+        "extension_facets": page["extension_facets"],
+        "refresh": result["refresh"],
+    }
+    return _bounded(
+        base, page["items"], more=page["truncated"],
+        last_key=page["items"][-1]["cursor_key"] if page["items"] else None,
+        max_bytes=max_bytes,
+    )
+
+
+def bootstrap_summary(
+    loaded: dict[str, list[dict[str, Any]]], *, cursor: str | None = None,
+    limit: int = 50, max_bytes: int = 131_072,
+) -> dict[str, Any]:
+    """Page idempotent bootstrap registrations by durable handle, not paths."""
+    after = _decode_cursor(cursor)
+    limit = max(1, min(limit, 200))
+    rows: list[dict[str, Any]] = []
+    for category in sorted(loaded):
+        for index, value in enumerate(loaded[category]):
+            cursor_key = f"{category}\0{index:08d}"
+            if cursor_key <= after:
+                continue
+            # Registration responses may carry a model/provider configuration.
+            # The compact discovery path deliberately exposes handles and
+            # releases only; callers can inspect a specific durable record
+            # through its normal command when that detail is needed.
+            compact_value = {
+                key: item for key, item in value.items()
+                if item is None or isinstance(item, (str, int, float, bool))
+            }
+            rows.append({"category": category, **compact_value, "cursor_key": cursor_key})
+    items = rows[:limit]
+    return _bounded(
+        {
+            "schema_version": 1,
+            "summary_type": "bootstrap",
+            "loaded_counts": {category: len(values) for category, values in sorted(loaded.items())},
+        },
+        items, more=len(rows) > limit,
+        last_key=items[-1]["cursor_key"] if items else None, max_bytes=max_bytes,
+    )
+
+
 def duplicate_summary(
     ledger: Ledger, *, root_id: str | None = None, cursor: str | None = None,
     limit: int = 25, max_bytes: int = 131_072,

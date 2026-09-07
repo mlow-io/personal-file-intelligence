@@ -106,5 +106,41 @@
     "schema": "evaluation-result",
     "valid": false,
     "payload": {"schema_version": 1, "eval_run_id": "run-1", "eval_item_id": "item-1", "state": "completed", "latency_ms": -1, "privacy": {}}
+  },
+  {
+    "name": "cluster spec valid",
+    "schema": "cluster-spec",
+    "valid": true,
+    "payload": {"schema_version": 1, "selection_id": "selection-1", "algorithm": "vector_communities", "signals": [{"kind": "vector", "release_id": "release-1", "vector_kind": "embedding.text"}], "limits": {"max_items": 10, "max_vector_bytes": 4096, "max_neighbors": 4, "max_comparisons": 45, "max_runtime_seconds": 10, "max_candidate_configurations": 3}}
+  },
+  {
+    "name": "cluster spec rejects unknown fields",
+    "schema": "cluster-spec",
+    "valid": false,
+    "payload": {"schema_version": 1, "selection_id": "selection-1", "algorithm": "exact_components", "signals": [{"kind": "exact-content"}], "limits": {"max_items": 10, "max_vector_bytes": 4096, "max_neighbors": 4, "max_comparisons": 45, "max_runtime_seconds": 10, "max_candidate_configurations": 3}, "surprise": true}
+  },
+  {
+    "name": "cluster interpretation valid",
+    "schema": "cluster-interpretation",
+    "valid": true,
+    "payload": {"schema_version": 1, "cluster_run_id": "run-1", "authority": "agent-suggested", "actor": "fixture", "provider": "external-agent", "model": "fixture-model", "version": "1", "label": "Receipts", "labelability": "supported", "organization_utility": "supported"}
+  },
+  {
+    "name": "cluster interpretation rejects unknown fields",
+    "schema": "cluster-interpretation",
+    "valid": false,
+    "payload": {"schema_version": 1, "cluster_run_id": "run-1", "authority": "owner-confirmed", "actor": "owner", "surprise": true}
+  },
+  {
+    "name": "cluster revision valid",
+    "schema": "cluster-revision",
+    "valid": true,
+    "payload": {"schema_version": 1, "base_cluster_run_id": "run-1", "authority": "owner-confirmed", "actor": "owner", "operations": [{"kind": "merge", "group_ids": ["g-1", "g-2"]}]}
+  },
+  {
+    "name": "cluster revision requires operations",
+    "schema": "cluster-revision",
+    "valid": false,
+    "payload": {"schema_version": 1, "base_cluster_run_id": "run-1", "authority": "owner-confirmed", "actor": "owner", "operations": []}
   }
 ]

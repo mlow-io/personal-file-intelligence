@@ -8,6 +8,7 @@ SKILLS = (
     "pfi-index-files",
     "pfi-enrich-files",
     "pfi-search-files",
+    "pfi-cluster-files",
     "pfi-organize-files",
 )
 
@@ -44,4 +45,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

@@ -1,25 +1,75 @@
-# M10 Owner Pilot and Bounded Chunk Retrieval Status
+# M11 Agent-Guided Clustering and Interpretation Status
 
-**Updated:** September 5, 2026
+**Updated:** September 7, 2026
 
 **Branch:** `m9-coreml-runtime-qualification`
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** The public M10 chunk-retrieval foundation is complete; two
-user-authorized public-source pilots and a later generated scan-PDF route
-fixture stopped on explicit native-input or OCR-policy gates before evaluation
-or mutation. Granite Docling MLX is rejected at its malformed-output/resource
-admission stop; no OCR route or owner/private pilot is open. A separate,
-disabled, public-first cloud JSON semantic-evidence lane is implemented but no
-credential, network request, public corpus run, or cloud selection exists.
+**Current cursor:** The active M11 clustering foundation and Milestone-6 agent
+workflow hardening are implemented as schema v17. Workflow review exposed two
+pre-pilot gaps now promoted ahead of further model comparison: PFI lacks a
+durable user-case/inspection/review lifecycle, and RunSpec execution is safe
+but unnecessarily serial. The next open gate is minimal Case v1 plus bounded
+root preview, followed by streaming batch execution over durable per-file job
+items. PFI remains headless and ledger-owned with no cloud/API, MCP, UI,
+automatic model
+download, or cluster-authorized filesystem-mutation path. The historical M10
+OCR and cloud qualification records below remain evidence, not active work.
+
+The first M7 SigLIP2 qualification is stopped, not selected. The owner-authorized
+pinned snapshot was cached outside Git and executed offline through the new
+bounded persistent worker: one MPS process, normalized 768-dimensional image
+and text vectors, 991 MiB ready RSS, zero observed swap, and no per-image
+reload. Its generated non-personal 12-image probe achieved only Recall@3 0.50
+(2/4), below the predeclared 0.75 retrieval gate. No ledger or personal files
+were opened, and no challenger was downloaded. The evidence is
+[`../evaluations/M7_SIGLIP2_LOCAL_QUALIFICATION_2026-09-06.md`](../evaluations/M7_SIGLIP2_LOCAL_QUALIFICATION_2026-09-06.md).
+
+The completed vertical slice pins every cluster run to one immutable selection
+and exact current evidence bindings. It supports deterministic exact SHA-256
+and verified near-visual components; compatible pinned-vector communities,
+density-style noise, and explicitly requested fixed-count groups; and bounded
+late fusion of vector, relationship, filename-token, and temporal signals.
+All expensive paths declare item, vector-byte, neighbor, comparison, runtime,
+and candidate ceilings before persistence. A refusal leaves no completed
+partial run. Summaries return validation, representative/boundary handles,
+labels, noise, ambiguity, and cursors before member rows.
+
+Agent-suggested interpretations require provider/model/version provenance;
+owner-confirmed interpretations append and reference suggestions rather than
+deleting them. Derived merge/split/exclude/relabel revisions preserve base
+runs; a reweight requires an explicit compatible rerun spec. Any chosen group,
+ambiguous subset, or outlier subset becomes an ordinary immutable selection,
+which can enter the existing external-agent enrichment boundary or a
+shadow-only organization plan but cannot approve or mutate anything.
+
+Focused regression coverage proves v16→v17 migration, contract refusal,
+immutable runs, exact and vector grouping, budget refusal without cluster
+persistence, bounded comparison, interpretation precedence, derived revision,
+cluster selection, shadow planning, doctor, backup/export compatibility, and
+skill installation metadata. The new disposable fixture is deliberately small;
+mixed-image qualification, a richer broad/balanced/fine review corpus, a
+targeted external-agent round, and the owner pilot remain open.
+
+Milestone-6 black-box coverage now exercises ordinary delegated clustering and
+adversarial refusal through subprocess CLI calls on disposable roots. Compact
+bootstrap, QuerySpec, and evidence-coverage views are cursor/byte bounded;
+eight checked-in ClusterSpec examples plus CLI/skill guidance make the
+contract discoverable. Missing limits fail cleanly, owner intent preferences
+persist and influence comparison diagnostics, derived revisions preserve label
+provenance without inventing geometric measurements, and the tested workflow
+ends with zero approvals, transactions, or source mutations. The full suite is
+144 passing tests.
 
 ## Authority map
 
 - [`NORTH_STAR.md`](NORTH_STAR.md): purpose and invariants
-- [`../ARCHITECTURE.md`](../ARCHITECTURE.md): implemented schema-v16 architecture and canonical PDF source
+- [`../ARCHITECTURE.md`](../ARCHITECTURE.md): implemented schema-v17 architecture and canonical PDF source
 - [`../archive/M8_EXECUTION_HARDENING.md`](../archive/M8_EXECUTION_HARDENING.md): retired design RFC retained only for history
 - [`PLAN.md`](PLAN.md): only active checklist and acceptance criteria
+- [`CASE_AND_STREAMING_EXECUTION.md`](CASE_AND_STREAMING_EXECUTION.md): accepted
+  case-lifecycle, inspection/review, co-movement, and streaming-executor design
 - [`STATUS.md`](STATUS.md): current cursor, validation, risks, and remaining external work
 - [`ACCEPTANCE.md`](ACCEPTANCE.md): requirement-to-evidence release-gate record
 - [`DECISIONS.md`](DECISIONS.md): consequential architecture decisions only
@@ -142,7 +192,7 @@ predictions, ledgers, and detailed reports remain outside Git.
 
 M12 is now decided, not implemented: PFI's first product surface will be a
 read-only MCP adapter over existing bounded CLI inspection results. The evidence
-is that all proven paths are agent-led through `bin/pfi` and the four skills,
+is that all proven paths are agent-led through `bin/pfi` and the five skills,
 whereas M10 proves only a public disposable workflow and M11 has no
 owner-reviewed visual workflow. The decision explicitly excludes direct SQLite
 access and every write or capability path. A native review client remains a
@@ -153,7 +203,7 @@ success gate are in
 
 ## Working foundation
 
-- Schema v16 ledger with forward migrations, diagnostics, verified backup, streaming portable export, structured evaluation measurements, and immutable bounded segment vectors
+- Schema v17 ledger with forward migrations, diagnostics, verified backup, streaming portable export, structured evaluation measurements, immutable bounded segment vectors, and immutable cluster evidence
 - Selected-root scan, streamed SHA-256, text extraction, FTS5, and exact duplicates
 - Versioned artifacts, corrections, taxonomies, provenance, and typed relationships
 - Durable jobs, item attempts, leases, escalation policies, and external-agent import
@@ -164,7 +214,7 @@ success gate are in
 - A local Tesseract/Poppler scanned-PDF OCR baseline with page locators; its
   comparison with Vision is stopped at the Vision confidence-policy gate
 - Optional pinned Nomic, SigLIP2, and sensitive-media local-provider scaffolds; owner-directed external-agent review is the only external evidence path
-- Four repository-backed Codex/Claude skills sharing the CLI and ledger
+- Five repository-backed Codex/Claude skills sharing the CLI and ledger
 - Offline persistent BGE Small and EmbeddingGemma text providers with immutable preprocessing/output contracts
 - Root-relative hash-pinned retrieval-manifest import and release-specific canonical vector evaluation
 - Gate-0 importer limits, immutable candidate selections, exact candidate-hash/provider-release vector ranking, and interruption-safe worker cleanup
@@ -208,6 +258,29 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Known implementation risks
 
+- PFI persists runs, jobs, selections, clusters, proposals, and transactions,
+  but does not yet connect them into a durable user `case_id`. Resuming a user
+  objective still depends too much on conversational reconstruction, and
+  manual inspection attempts, unresolved review work, and final goal/impact
+  reporting are not first-class ledger objects.
+- Current RunSpec execution retains whole-stage/root/workflow barriers, claims
+  one job item at a time, and dispatches singleton provider calls. Provider
+  batch support alone does not remove repeated lifecycle and database overhead.
+  Durable items must remain per-file while a streaming executor forms bounded
+  temporary batches and releases dependencies after each committed microbatch.
+- Compound-file relationships are not yet enforced as co-movement constraints
+  during organization compilation and preflight. A real mutation pilot must
+  not proceed until partial RAW/JPEG, Live Photo, sidecar, subtitle, bundle, or
+  attachment-directory actions expand, request review, or refuse safely.
+
+- Disposable agent role-play completed the safe clustering path through
+  comparison, labeling, revision, ambiguity/noise selection, cluster-backed
+  selection, and shadow planning with zero approvals or transactions. It also
+  exposed workflow defects now tracked in the active plan: one missing-limit
+  path raises an uncaught `KeyError`; valid specs are difficult to discover;
+  bootstrap/query/coverage output is too verbose; derived revisions can
+  overstate cohesion and hide base labels; and diagnostic comparison does not
+  yet account for a recorded granularity preference.
 - Band candidate generation is intentionally transient and bounded. A persistent/rebuildable index is not justified yet; future scale work must measure corpus size, candidate rate, memory, and exact-verification cost first.
 - Coverage is bounded-memory for agent summaries but still performs per-file evidence lookups; batched SQL is a measured optimization target.
 - The RunSpec compiler intentionally composes baseline and registered workflow jobs; evaluation/query/proposal stages remain explicit typed CLI operations rather than a general workflow engine.
@@ -224,6 +297,14 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Model and external validation deliberately remaining
 
+- A local visual-embedding lane is required rather than conditional on
+  pHash/metadata insufficiency. The pinned SigLIP2 model was downloaded only to
+  an external temporary qualification cache and its repository adapter is now
+  a bounded offline persistent worker. The generated 12-image probe met the
+  resource gate at about 991 MiB ready RSS, one load, 36,864 vector bytes, and
+  zero swap, but text-to-image Recall@3 was 0.50 against the predeclared 0.75
+  floor. SigLIP2 therefore remains a candidate, not a default; grouping/fusion,
+  ordinary-job reuse, and the complete visual acceptance corpus remain open.
 - Reconsider Core ML adoption only after a complete unchanged owner-pilot baseline and an explicit resource/evaluation decision; the qualified challenger remains unselected.
 - Calibrate sensitive-media thresholds on an owner-labeled private corpus; Apple system analysis is disabled by current host policy.
 - The frozen non-personal corpus now exists, but the sole authorized Granite
@@ -240,9 +321,15 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-First finish the non-personal BGE retrieval qualification and freeze the public
-semantic corpus. Then, only after keys are supplied, run the disabled cloud
-candidates sequentially within the explicit $3 ceiling. Hold the rejected
-Granite/OCR lane and owner pilot; continue to stop on swap growth,
-thermal/performance concern, unsafe memory, truncation, failed enrichment, or
-responsiveness loss. Do not implement MCP, UI, or page-level visual retrieval.
+Implement the thin Case v1 and bounded pre-registration root preview described
+in [`CASE_AND_STREAMING_EXECUTION.md`](CASE_AND_STREAMING_EXECUTION.md), then
+replace global RunSpec stage barriers and singleton dispatch with bounded
+streaming work admission and temporary provider batches while retaining
+per-file durable job items. Inspection/review records, co-movement enforcement,
+and outcome/impact receipts follow before the owner organization pilot.
+
+Preserve the stopped SigLIP2 evidence and working offline persistent-worker
+contract, but rerun visual qualification through the ordinary streaming job
+path before authorizing a challenger. Do not lower the 0.75 floor or select the
+generated probe as full acceptance. Keep cloud/API, MCP, UI, owner mutation,
+and the stopped OCR challenger lanes deferred.

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "selection_id": "REPLACE_WITH_SELECTION_ID",
+  "objective": "Group related documents using meaning plus filename and extension context.",
+  "algorithm": "late_fusion",
+  "signals": [
+    {"kind": "vector", "release_id": "REPLACE_WITH_PINNED_RELEASE_ID", "vector_kind": "embedding.text", "weight": 0.8},
+    {"kind": "metadata", "weight": 0.2}
+  ],
+  "parameters": {"fusion_threshold": 0.72, "cosine_threshold": 0.72, "metadata_threshold": 0.5, "min_cluster_size": 2, "max_iterations": 20},
+  "outlier_policy": "noise",
+  "seed": 0,
+  "limits": {"max_items": 1000, "max_vector_bytes": 67108864, "max_neighbors": 32, "max_comparisons": 500000, "max_runtime_seconds": 180, "max_candidate_configurations": 1}
+}

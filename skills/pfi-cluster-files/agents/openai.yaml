@@ -1,0 +1,4 @@
+interface:
+  display_name: "PFI Cluster Files"
+  short_description: "Compare bounded file clusters and compile safe selections"
+  default_prompt: "Use $pfi-cluster-files to inspect existing PFI evidence, ask intent-level questions, compare bounded cluster configurations, and stop before mutation."

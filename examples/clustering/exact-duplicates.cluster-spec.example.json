@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "selection_id": "REPLACE_WITH_SELECTION_ID",
+  "objective": "Find byte-identical copies for review, without inferring semantic similarity.",
+  "algorithm": "exact_components",
+  "signals": [{"kind": "exact-content"}],
+  "outlier_policy": "singleton",
+  "seed": 0,
+  "limits": {"max_items": 5000, "max_vector_bytes": 4096, "max_neighbors": 8, "max_comparisons": 0, "max_runtime_seconds": 30, "max_candidate_configurations": 1}
+}

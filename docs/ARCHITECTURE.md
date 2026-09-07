@@ -4,7 +4,7 @@
 
 This repository is the hardened headless implementation of the shared RoteOrganizerMac and MediaVault direction. It optimizes for useful personal operation through Codex, Claude, scripts, and the JSON CLI before investing in a native UI.
 
-This document describes the implemented schema-v16 headless system. The retired M8 design RFC is historical context, not active authority; [`current/PLAN.md`](current/PLAN.md) and [`current/STATUS.md`](current/STATUS.md) record completion evidence and deliberate post-release work.
+This document describes the implemented schema-v17 headless system. The retired M8 design RFC is historical context, not active authority; [`current/PLAN.md`](current/PLAN.md) and [`current/STATUS.md`](current/STATUS.md) record completion evidence and deliberate post-release work.
 
 ## Authority order
 
@@ -18,7 +18,7 @@ The filesystem remains the byte source. A model result never silently becomes fi
 ## Layers
 
 ```text
-Skills: index | enrich | search | organize
+Skills: index | enrich | search | cluster | organize
                     ↓
 JSON CLI | stable IDs | bounded summaries | RunSpec
                     ↓
@@ -27,7 +27,7 @@ Durable stages/jobs → resource governor → validated providers
 One engine-owned writer
                     ↓
 SQLite: scan runs, roots, occurrences, content, artifacts,
-        vectors, jobs, runs, selections, proposals, operations
+        vectors, jobs, runs, selections, clusters, proposals, operations
                     ↓
 Selected filesystem roots
 ```
@@ -85,6 +85,33 @@ persistent-worker reference contracts; their tokenizer/task prompt,
 truncation, pooling, normalization, dtype, dimensions, model revision, and
 artifact hash are explicit and immutable.
 
+Schema v17 adds bounded cluster runs as derived ledger evidence. A run pins one
+immutable selection snapshot plus the exact current relationship and
+provider/model-release inputs it consulted. Groups are local to that run;
+neither a group ID nor an agent label asserts a stable filesystem category.
+Completed runs, groups, memberships, validation measurements, interpretations,
+and revisions are append-only. Group records retain compact representative and
+boundary file handles, confidence/signal summaries, and validation—not source
+text, image bytes, or an all-pairs similarity matrix. Owner-confirmed
+interpretations supersede agent suggestions by reference without deleting them.
+
+The initial engine provides deterministic SHA-256 and verified perceptual
+relationship components, blockwise bounded cosine-neighbor communities,
+density-style noise handling, explicit fixed-count vector grouping, and
+versioned late fusion of relationship, vector, filename-token, and temporal
+signals. Vector inputs are current, pinned to one compatible release, and fail
+closed on dimension or byte-budget mismatch. Current `embedding.text.segment`
+evidence is aggregated only in memory as a deterministic l2-normalized mean
+centroid per file; the run pins its parent artifact and segment locators/hashes,
+counts every segment byte, and never persists a duplicate file vector or text.
+`cluster-compare` computes bounded non-persisted cross-candidate partition
+stability, including singleton noise, so immutable run validations remain
+unchanged. A derived revision can merge,
+split, exclude, or relabel groups; a reweight must name a compatible rerun
+specification rather than editing a completed membership. Cluster-backed file
+selections are ordinary immutable selections and do not bypass shadow planning,
+proposal, preflight, approval, or the transaction journal.
+
 ## Resumable execution and providers
 
 Coverage needs become durable `job_items`; each processing attempt records its provider, worker, tier, request, result or error, and time. A worker claims one item with an expiring lease. Completed items are never repeated when the job resumes, while an expired lease can be explicitly returned to the queue.
@@ -95,6 +122,12 @@ Providers advertise capabilities and use bounded adapters:
 - `command-json` for a trusted local executable receiving one JSON request on standard input and returning one evidence result.
 - `external-agent` for bounded work exported to Codex, Claude, a VLM, or another reviewer and later imported as JSONL.
 - `persistent-jsonl` for a supervised local process that loads once, announces readiness and memory, accepts bounded batch frames, emits heartbeats and per-item results, and unloads at the run boundary.
+
+The SigLIP2 visual candidate is one such worker: it runs cache-only, returns
+separately normalized image and text-query vectors in the same pinned space,
+and binds its ready frame to the model revision, dimensions, processor
+preprocessing, pooling, and runtime contract. It remains a candidate until a
+recorded local quality gate selects it; worker safety alone is not selection.
 - `cloud-json` for an explicitly armed, direct text-only semantic-evidence
   candidate. The engine compiles a capped set of current source segments,
   validates the pinned prompt hash and taxonomy before transport, and accepts
@@ -113,6 +146,16 @@ Persistent supervised local-model workers keep one pinned release loaded across 
 Resource classes separate catalog enumeration, disk streaming, image decode, local model, native ANE/Core ML, external review, and database writes. Interactive, balanced, and overnight profiles vary item/byte/declared-peak ceilings without removing hard limits. The current synchronous executor retains at most one expensive item outside SQLite; persistent workers additionally enforce declared batch-item and batch-byte limits. New work pauses without losing completed evidence under unsafe available-memory, thermal, or low-power state, while impossible byte/peak declarations fail explicitly.
 
 Potentially superlinear work declares its estimate before execution. Perceptual-hash matching builds a transient deterministic pigeonhole-band candidate map from the stricter required 64-bit pHash/dHash distance, then applies exact Hamming checks to both hashes before recording an inferred relationship. The generated pair cache refuses above the caller's explicit comparison budget and reports both possible and generated counts; it is not a persisted index or an alternate authority. File and segment vector search stream through an O(k)-memory top-k heap and report candidate count, dimensions, bytes read, and latency. Segment retrieval collapses the best bounded segment back to its file and exposes a locator, never a copied text payload. Segmentation uses the pinned tokenizer, refuses truncation, and caps 64 segments per file/1,000 per job. Image pixels, PDF pages, extracted bytes, DOCX XML expansion, provider frames, summary rows, and summary bytes have explicit ceilings.
+
+Cluster configurations separately cap item count, vector bytes, selected
+neighbors, comparisons, runtime, and comparison candidates before expensive
+work begins. Cosine construction scans fixed blocks and retains only bounded
+per-file neighbors; fusion combines normalized edge scores late rather than
+creating a new canonical embedding. A budget or runtime refusal occurs before
+a completed cluster record is committed. Validation records coverage/noise,
+size distribution, cohesion/separation diagnostics, duplicate consistency,
+ambiguity, exemplar consistency, and evidence availability with explicit
+applicability. It is not a substitute for a grounded owner or agent judgment.
 
 ## Typed intent compiler
 
@@ -151,6 +194,13 @@ The catalog and evidence ledger—not a chat transcript—are the system's long-
 
 Agents inspect this state through bounded summary, facet, coverage, relationship, selection, and cursor APIs. These return counts, representative samples, stable handles, truncation signals, and cost/coverage measurements before exposing item rows or raw content. A request such as “organize photos from this date range” therefore begins with ledger predicates and existing deterministic/semantic evidence; targeted file reads, visual inspection, or new enrichment are escalation steps, not the default. This reduces tokens and latency without hiding uncertainty or preventing exact drill-down.
 
+Cluster inspection follows the same rule: `cluster-summary` returns validation,
+group counts, labels, exemplars, boundaries, and cursors before `cluster-show`
+returns member rows. Ambiguous or noise members can become a bounded immutable
+selection for the existing external-agent enrichment path. Cluster comparison
+only accepts compatible selection/release bindings and its recommendation is a
+transparent diagnostic, never an automatic semantic or organization decision.
+
 PFI intentionally avoids an open-ended agent DSL. `RunSpec`, `QuerySpec`, and `OrganizationSpec` are the bounded typed composition layer. New summaries or predicates should be added when repeated real workflows need them; arbitrary loops, provider code, and unbounded result materialization do not enter the execution contract.
 
 ## Safety
@@ -159,6 +209,6 @@ Search, hashing, extraction, embeddings, and classification are non-mutating. Or
 
 ## Release-candidate boundary
 
-Implemented and acceptance-tested: referenced-root indexing, incremental hashes, deterministic media evidence, strict provider contracts, atomic immutable evidence, content reuse, resource admission, persistent-worker supervision, typed search/selection/proposal compilation, capability-bound mutation, recovery, and undo.
+Implemented and acceptance-tested: referenced-root indexing, incremental hashes, deterministic media evidence, strict provider contracts, atomic immutable evidence, content reuse, resource admission, persistent-worker supervision, typed search/selection/proposal compilation, schema-v17 bounded immutable cluster/interpretation records, capability-bound mutation, recovery, and undo.
 
 Deliberately outside this release: private-corpus calibration, Core ML adoption as an ordinary provider (the qualified challenger remains unselected), direct cloud-provider execution, whole-Mac unattended indexing, MCP, SwiftUI, managed-vault storage, approximate vector indexes, and distributed services. The generic provider and evaluation contracts accept later text, SigLIP2, sensitive-media, and owner-directed agent review without changing ledger ownership or mutation safety.

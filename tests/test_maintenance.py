@@ -79,6 +79,7 @@ def test_v14_migrates_legacy_vectors_to_artifact_bound_storage(tmp_path: Path) -
         ledger.connection.execute("DELETE FROM schema_migrations WHERE version=14")
         ledger.connection.execute("DELETE FROM schema_migrations WHERE version=15")
         ledger.connection.execute("DELETE FROM schema_migrations WHERE version=16")
+        ledger.connection.execute("DELETE FROM schema_migrations WHERE version=17")
         ledger.connection.execute("ALTER TABLE eval_results DROP COLUMN measurements_json")
         ledger.connection.execute("UPDATE meta SET value='13' WHERE key='schema_version'")
         ledger.connection.commit()

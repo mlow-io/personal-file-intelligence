@@ -6,6 +6,6 @@
   "revision": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
   "license": "Apache-2.0",
   "source_uri": "https://huggingface.co/google/siglip2-base-patch16-224",
-  "config": {"input_size": 224, "normalize": true, "task": "image_retrieval"},
+  "config": {"input_size": 224, "dimensions": 768, "normalize": true, "pooling": "model-projection", "image_preprocessing": "SigLIPImageProcessor:auto-rgb-resize-center-crop-normalize", "text_preprocessing": "SigLIPTokenizer:auto-padding-max-length", "task": "image_retrieval", "offline_only": true},
   "state": "candidate"
 }

@@ -29,7 +29,10 @@
       "model_id": "google/siglip2-base-patch16-224",
       "revision": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2",
       "license": "Apache-2.0",
-      "download_policy": "lazy"
+      "dimensions": [768],
+      "input_size": 224,
+      "execution_policy": "cached-offline-only",
+      "download_policy": "owner-authorized-initial-cache-only"
     },
     "falconsai-sensitive-vit": {
       "model_id": "Falconsai/nsfw_image_detection",

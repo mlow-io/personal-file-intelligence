@@ -264,3 +264,77 @@ conflating text extraction/OCR, vector retrieval, and human organization
 judgment. The two-key opt-in and narrow payload preserve the local-first
 pipeline while making later provider/prompt comparison measurable and
 reproducible.
+
+## ADR-033 - Clustering is immutable derived evidence over a pinned selection
+
+**Status:** Accepted
+
+**Decision:** Schema v17 stores a completed cluster run only after all bounded
+input collection, comparison, grouping, validation, and representative
+selection succeeds. Every run pins an immutable selection and exact evidence
+bindings; group IDs are run-local. SHA-256 identity, verified perceptual
+relationships, compatible vector releases, filename tokens, and time may be
+combined only as versioned late-fusion edge scores. The ledger retains compact
+memberships, signal summaries, validations, exemplars, boundaries, and
+interpretations, but never a dense similarity matrix or duplicate source
+content. Completed run state and interpretations are append-only in SQLite.
+
+Owner confirmation appends a higher-authority interpretation that references a
+suggestion; it does not delete or turn that suggestion into a user correction.
+Merge/split/exclude/relabel revisions create a derived run, and a reweight must
+execute a separately pinned compatible rerun. A cluster may compile an ordinary
+immutable selection for targeted enrichment or shadow planning, but never a
+proposal approval or filesystem mutation.
+
+**Reason:** Similarity is useful context, not filesystem truth. Pinning inputs
+and preserving history make agent-guided grouping reproducible and auditable;
+retaining the existing selection/proposal/capability boundary prevents a
+plausible label or geometry score from acquiring operational authority.
+
+## ADR-034 - SigLIP2 remains a measured candidate, not a default
+
+**Status:** Accepted
+
+**Decision:** The pinned SigLIP2 Base 224 local worker is retained as an
+offline, bounded persistent-provider implementation, but is not registered as
+the default visual release. Its first generated-corpus text-to-image evaluation
+missed the declared retrieval gate. A future attempt requires a separately
+approved qualification; it must not silently substitute deterministic hashes
+or download a challenger.
+
+**Reason:** Safe resource behavior is necessary but does not establish semantic
+retrieval utility. The product requires both.
+
+## ADR-035 - A case is the durable user-work spine, not a new authority
+
+**Status:** Accepted
+
+**Decision:** PFI will add a thin `case_id` layer that persists the owner's
+objective, admitted roots, constraints, typed links to existing technical
+objects, append-only events, unresolved review items, and an outcome receipt.
+Cases reference rather than duplicate runs, jobs, searches, cluster views,
+selections, proposals, capabilities, and transactions. Case state cannot
+approve a proposal, mint a capability, or mutate the filesystem.
+
+**Reason:** The ledger models technical execution durably but not the user's
+ongoing piece of work. A compact case handle lets agents resume and report a
+workflow without reconstructing it from conversation while preserving every
+existing evidence and authority boundary.
+
+## ADR-036 - Durable job items execute through temporary streaming batches
+
+**Status:** Accepted
+
+**Decision:** A job item remains one file/evidence obligation. The executor may
+claim compatible ready items into bounded temporary batches, reuse one admitted
+persistent worker per model release, validate results independently, commit
+successful siblings together, and release downstream dependencies after each
+microbatch. Directory traversal may overlap eligible enrichment, but only a
+complete traversal may reconcile missing occurrences. The resource governor
+controls concurrency; canonical writes and competing large model residency
+remain serialized by default.
+
+**Reason:** Per-item identity supplies precise provenance, retry, refusal, and
+resume, while singleton claims and whole-stage barriers impose unnecessary
+constant overhead. Temporary batching gains throughput without weakening the
+ledger, single-writer discipline, bounded admission, or interruption safety.

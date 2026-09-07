@@ -57,6 +57,12 @@ EXPORT_TABLES = (
     "pipeline_runs",
     "pipeline_steps",
     "pipeline_step_attempts",
+    "cluster_runs",
+    "cluster_groups",
+    "cluster_memberships",
+    "cluster_validations",
+    "cluster_interpretations",
+    "cluster_revisions",
 )
 
 
@@ -138,6 +144,32 @@ def doctor(ledger: Ledger, *, verify_paths: bool = True) -> dict[str, Any]:
                 missing_active_files=fts_missing,
                 duplicate_file_rows=fts_duplicates,
                 repair="pfi rebuild-fts",
+            )
+        )
+
+    cluster_count_drift = ledger.connection.execute(
+        """
+        SELECT cr.cluster_run_id, cr.item_count, COUNT(cm.cluster_membership_id) AS membership_count
+        FROM cluster_runs cr LEFT JOIN cluster_memberships cm ON cm.cluster_run_id=cr.cluster_run_id
+        WHERE cr.state='completed'
+        GROUP BY cr.cluster_run_id HAVING membership_count != cr.item_count
+        """
+    ).fetchall()
+    cluster_cross_run_groups = ledger.connection.execute(
+        """
+        SELECT cm.cluster_membership_id, cm.cluster_run_id, cm.cluster_group_id, cg.cluster_run_id AS group_run_id
+        FROM cluster_memberships cm JOIN cluster_groups cg ON cg.cluster_group_id=cm.cluster_group_id
+        WHERE cm.cluster_run_id != cg.cluster_run_id LIMIT 100
+        """
+    ).fetchall()
+    if cluster_count_drift or cluster_cross_run_groups:
+        issues.append(
+            _issue(
+                "clusterLedgerDrift",
+                "error",
+                "Immutable cluster records are internally inconsistent",
+                count_mismatches=[dict(row) for row in cluster_count_drift[:100]],
+                cross_run_memberships=[dict(row) for row in cluster_cross_run_groups],
             )
         )
 

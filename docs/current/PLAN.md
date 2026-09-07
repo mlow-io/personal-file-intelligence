@@ -1,171 +1,374 @@
-# Active M10 Owner Pilot and Bounded Chunk Retrieval Plan
+# Active M11 Agent-Guided Clustering and Interpretation Plan
 
-**Status:** Active — local document/OCR qualification is stopped; public-first
-cloud semantic-evidence qualification is prepared but has made no network call
+**Status:** Active — implementation authorized; cloud/API execution remains deferred
 
-**Updated:** September 5, 2026
+**Updated:** September 7, 2026
 
 **Branch:** `m9-coreml-runtime-qualification`
 
-**Goal:** Preserve local chunk retrieval while qualifying, on frozen public
-text only, whether tightly bounded cloud JSON can add grounded semantic
-evidence for later review. This does not reopen the stopped OCR gate or an
-owner organization pilot.
+**Goal:** Add a bounded, versioned clustering and interpretation layer over
+PFI's existing catalog, relationships, evidence, and vectors. Codex or another
+agent should be able to ask the owner intent-level questions, compare useful
+cluster configurations, validate them, label and revise groups, request
+targeted agent enrichment, and compile cluster-backed immutable selections
+without acquiring filesystem mutation authority.
 
-This is the only active checklist. The implemented authority remains
-[`../ARCHITECTURE.md`](../ARCHITECTURE.md); M12 remains a later read-only MCP
-implementation sequence, not current work.
+This is the only active implementation checklist. The implemented authority
+remains [`../ARCHITECTURE.md`](../ARCHITECTURE.md). The prior public cloud and
+OCR qualification lanes are preserved in status/evaluation history but are not
+active implementation work. Direct API integration, MCP, UI, and autonomous
+filesystem mutation remain deferred.
 
-## Implemented public foundation
+## Product contract
 
-- [x] Schema v16 persists immutable `embedding.text.segment` vectors with an
-  occurrence-bound parent artifact, source/file and upstream-evidence
-  provenance, immutable rows, and exact-content rematerialization.
-- [x] The cached Python/MPS BGE Small contract has a separate pinned segment
-  release. It uses the frozen document prompt, tokenizer, pooling,
-  normalization, and dimensions; no Core ML selection changes.
-- [x] Segment generation has no raw-text duplicate store: source evidence stays
-  authoritative, while rows carry only ordinal, character range, source kind,
-  SHA-256, token count, and vector. It refuses truncation, more than 64
-  segments per file, or more than 1,000 vectors per job.
-- [x] `vector-search --kind embedding.text.segment` returns a bounded best
-  segment locator per file and saves only immutable file selections. The
-  retrieval manifest can pin this evidence kind and still grade file results.
-- [x] Public fixtures cover migration, immutability, source provenance,
-  content reuse, cap refusal without segment persistence, no-text result
-  payloads, ranking, selection, and hash-pinned evaluation.
-- [x] Three disabled-by-default direct cloud JSON candidates have immutable
-  manifests/releases, exact prompt SHA-256, model identity, price book,
-  taxonomy, context/output ceilings, and no credential in Git. They cannot run
-  unless explicitly armed and invoked with cloud-text opt-in.
-- [x] The engine sends only a maximum of six current source BGE segments within
-  16 KiB, validates citations/schema/taxonomy on return, records normalized
-  evidence and measurements only, and never gives a cloud provider SQLite,
-  source-path, image, tool, or organization access.
-- [x] Apple Vision now accepts scan-only PDFs through a bounded local PDFKit
-  route: at most 100 pages, 16 million pixels per rendered page, 2 million OCR
-  characters, one private temporary page render at a time, and returned
-  page-to-character locators. The public fixture proves the ordinary
-  source-bound OCR and hash-pinned evaluation contracts without selecting OCR
-  quality.
-- [x] A separate local Tesseract/Poppler scanned-PDF provider uses the same
-  page, pixel, character, timeout, source-bound, and zero-upload boundaries.
-  It is registered as an evaluation-only baseline, not a selected OCR route.
+The design deliberately combines a rigid substrate with a flexible agent:
 
-## Pilot-stop result and next gate
+- SQLite remains canonical. Cluster runs, memberships, validations, labels,
+  revisions, and agent enrichment are attributable derived evidence, never
+  filesystem truth.
+- The agent may autonomously index, enrich, compare configurations, interpret,
+  label, split, merge, exclude, rerun, create selections, save rules, and
+  compile shadow organization plans within declared limits.
+- Before choosing configurations, the agent asks about the owner's objective,
+  desired granularity, relevant signals, and ambiguity preference. If the owner
+  delegates the choice, the agent compares a bounded broad/balanced/fine set
+  and recommends one using validation plus representative inspection.
+- Cluster configurations pin their immutable input selection, evidence kinds,
+  provider/model releases, algorithms, parameters, fusion weights, seed,
+  outlier policy, and resource/complexity ceilings.
+- Multiple evidence spaces remain independent. Text, visual, metadata,
+  temporal, exact-content, perceptual-hash, OCR, and agent-derived evidence are
+  combined through versioned late-fusion configuration rather than rewritten
+  into one canonical vector.
+- An agent or owner may append a versioned interpretation or revision; it may
+  not rewrite a completed cluster run. Owner-confirmed interpretations retain
+  higher authority without deleting agent suggestions.
+- Additional enrichment uses the existing bounded `external-agent` request and
+  schema-validated import boundary. Codex may inspect the requested files or
+  dispatch a bounded sub-agent/model review. PFI records provenance and never
+  depends on a specific agent framework.
+- No direct cloud/API execution is added in this phase. Existing disabled cloud
+  candidates and historical qualification evidence remain untouched.
+- A cluster never authorizes mutation. Organization still requires an
+  immutable selection, shadow plan, exact proposal, live preflight, and a
+  user-controlled plan-bound capability.
 
-A first dedicated 24-file public-source root (about 9.5 MiB) was prepared
-outside Git under the user's explicit authorization. Its final `local_only`
-interactive baseline was complete, doctor-clean, SHA-256-pinned, and backed
-up; swap was zero before and after native work. The native text/segment job
-completed 26 of 30 items, then stopped on two documents above the 64-segment
-cap and one 492-page PDF above the 100-page extraction cap.
+## Milestone 1 — Contracts and durable cluster state
 
-A fresh 24-file short-document public-source root (about 2.9 MiB) then passed
-the same baseline and its native text/PDF workflow completed 32/32 items with
-zero swap, no resource pause, and no failure. Its eight Vision OCR requests
-returned completed text but reported confidence below the pinned 0.70 minimum;
-the no-fallback policy correctly made all eight OCR items terminal failures.
-This is a successful refusal, not a qualified M10 workflow: retrieval
-evaluation, query judgments, proposal, capability, mutation, and undo were not
-run. Detailed state and aggregate records remain outside Git. The route now
-handles scan-only PDFs, but this does not retroactively qualify Vision accuracy
-or alter that confidence refusal.
+- [x] Add repository-owned JSON Schemas and shared fixtures for a versioned
+  `ClusterSpec`, cluster interpretation/revision import, and any new process
+  boundary. Reject unknown fields where current contract conventions require
+  it and keep provider-specific model objects out of every schema.
+- [x] Add a contiguous forward-only schema migration for immutable cluster
+  runs, candidate configurations, groups, memberships, validation
+  measurements, interpretations, and superseding revisions.
+- [x] Bind every run to one immutable selection and exact evidence/model
+  release identities. Cluster-local group IDs must never imply stable identity
+  across runs.
+- [x] Enforce append-only completed runs and interpretations in both code and
+  SQLite where practical. Repeated identical input/configuration may reuse an
+  existing completed run; changed input or configuration creates a new run.
+- [x] Store membership confidence, contributing signals, and compact
+  explanations without duplicating source text, image bytes, or a dense
+  all-pairs similarity matrix.
+- [x] Extend doctor/export/backup compatibility and migration tests without
+  making cluster state an alternate ledger.
 
-## Public cloud semantic-evidence qualification
+Acceptance: schema migration from v16 is deterministic; malformed or
+release-incompatible specs fail before work; completed state is immutable; and
+portable export remains bounded and vector-payload-free.
 
-- [x] Retain BGE Small source chunks as the sole local semantic-retrieval
-  index. On an external frozen 30-document, 12-query non-personal corpus,
-  file-collapsed 384-token segments reached useful top-three results on 10/12
-  queries (Recall@1 .750, Recall@3 .833, MRR .792), versus 2/12 for
-  whole-document vectors. The 30/30 segment workflow emitted 321 rows with
-  zero swap, no resource/thermal/responsiveness stop, SHA rescan reuse, fresh
-  zero-work reuse, and a clean doctor. Corpus and detailed evidence stay
-  outside Git; this is retrieval evidence, never organization authority.
-- [x] Cloud summaries are not vectorized or treated as organization authority.
-- [x] Add the `semantic.document` workflow, provider boundary, strict grounded
-  schema, disabled OpenAI/Gemini/DeepSeek candidates, explicit arming command,
-  public manifest template, per-request latency/token/upload/cost recording,
-  and sequential benchmark interface. No key, request, owner text, or vendor
-  response has been used or retained.
-- [ ] Freeze a varied non-personal native-text corpus and reviewed development
-  and held-out annotations outside Git. Run local BGE segment retrieval first;
-  stop on a failed source/segment prerequisite.
-- [ ] With keys supplied later, arm one candidate at a time and run only the
-  public corpus through `provider-benchmark --allow-cloud-text` with an
-  explicit total ceiling no greater than $3. Compare both pinned prompts on
-  development items, then one locked prompt on held-out items.
-- [ ] Record only aggregate quality, citation, malformed-output, latency,
-  token, upload, and cost results in Git. Select the least-cost candidate that
-  meets the predeclared public gate, or retain no default. Do not run owner
-  text until this decision and a separate explicit owner opt-in.
+## Milestone 2 — Bounded clustering engine and evidence fusion
 
-## OCR qualification before another owner pilot
+- [x] Implement deterministic exact-duplicate connected components from
+  current SHA-256 relationships.
+- [x] Implement near-duplicate connected components from current verified
+  dHash/pHash relationships while retaining thresholds and distances.
+- [x] Implement bounded blockwise cosine neighbor generation over one pinned
+  compatible vector release. Persist only selected neighbors/memberships and
+  measurements, never an all-pairs matrix.
+- [x] Implement embedding-neighbor communities and a density-oriented mode
+  that can leave uncertain items as noise. Add a
+  fixed-count mode only for an explicitly requested approximate category count.
+- [x] Implement versioned late fusion for compatible normalized vector,
+  including text, visual, metadata/filename, temporal proximity, and existing
+  exact/perceptual relationships. Do not concatenate incompatible raw vectors
+  into a new canonical representation.
+- [x] Declare and enforce item, vector-byte, neighbor, comparison, memory,
+  runtime, and candidate-configuration ceilings before expensive execution.
+  Work beyond a limit must refuse or pause without partial completed state.
+- [x] Record deterministic seeds, library/runtime identities, dimensions,
+  candidate counts, comparisons, vector bytes read, latency, and peak-resource
+  measurements needed for reproduction.
 
-- [x] Freeze one generated, non-personal three-page scanned-PDF route fixture
-  with its exact transcript and field/layout checks outside Git. It is a
-  route/policy smoke fixture, not a selection-quality corpus.
-- [x] Run Apple Vision alone under the interactive profile. It returned text
-  but its aggregate confidence was 0.567, below the immutable 0.70 floor
-  (page range 0.476–0.631), so the sole job item failed closed. Swap stayed at
-  zero and macOS reported no thermal or performance warning.
-- [x] Stop the comparison at that confidence-policy failure. Tesseract was not
-  run, no character-error or field/layout score was accepted, no challenger
-  was downloaded, and no OCR route was selected.
-- [x] Freeze a compact public, non-personal corpus outside Git with nine PDFs
-  and eleven pages spanning clean/degraded scans, multi-column layouts, forms,
-  tables, formulas, mixed layouts, and born-digital PDFs. Its exact
-  transcripts, field/layout checks, source hashes, ledger, and detailed
-  evidence remain external.
-- [x] Pin and download only `ibm-granite/granite-docling-258M-mlx` outside
-  Git: revision `e9939db25d2f296c8678d0491c4609a8c596c50a`, 15 complete
-  artifact hashes (including the 630,696,724-byte weight), Apache-2.0 license,
-  isolated MLX 0.29.1/`mlx-vlm` 0.3.3 runtime, DocTags prompt/output contract,
-  processor/tokenizer configuration, image settings, and runtime identity. No
-  other challenger was downloaded.
-- [x] Run Granite through one resident MLX worker under the interactive
-  profile. It stopped at 6/9 completed files: the multi-column page returned
-  malformed DocTags, then two later items were paused because available memory
-  fell below the resident-worker safety budget. The run was not resumed and
-  Apple Vision/Tesseract were not run on this corpus.
-- [x] Record the bounded stop: completed-item character error rate was 0.579;
-  worker peak RSS was 1.50 GiB, below the 3 GiB ceiling; swap stayed zero and
-  macOS reported no thermal or performance warning. The incomplete run does
-  not support a quality, layout, table, formula, latency, or throughput claim.
-- [x] **Reject Granite for this M10 gate.** It is neither selected nor retained
-  as a PFI provider/challenger: source, model weights, isolated runtime,
-  predictions, ledger, and detailed report remain outside Git. Do not lower
-  the existing Vision 0.70 policy, download another challenger, or resume the
-  owner/private pilot in this pass.
+Acceptance: identical inputs/configuration produce identical memberships;
+wrong releases/dimensions fail closed; sparse and dense cases respect explicit
+budgets; exact duplicates remain distinguishable from inferred similarity; and
+interruption never creates a completed partial run.
 
-- [ ] Receive direction for one replacement `PILOT_ROOT`: a dedicated 20–50
-  file mixed native and scanned copy under 50 MiB whose native PDFs are at or
-  below the 100-page extraction ceiling, extracted text fits within 64
-  non-truncated 384-token segments, and images are expected to satisfy the
-  pinned 0.70 OCR policy; alternatively explicitly approve a versioned,
-  manually reviewed OCR-policy change. Do not substitute a home, Desktop,
-  production archive, or broad folder.
-- [ ] Put its state, backup, root-relative six-query manifest, OCR review
-  notes, relevance judgments, and aggregate report outside Git. Use
-  `local_only`, a verified ledger backup, and the interactive profile.
-- [ ] Run the resumable baseline; stop on partial/stale catalog state. Run the
-  native and OCR segment workflows sequentially with one resident BGE worker;
-  stop immediately on swap growth, thermal/performance warning, unsafe memory,
-  truncation, failed item, or responsiveness loss.
-- [ ] Manually verify each OCR output that drives a top-three result or the one
-  proposed move. Import the six root-relative, hash-pinned query judgments and
-  require a useful top-three document for every query or a privately recorded
-  owner cause.
-- [ ] Inspect bounded summaries and segment locators, shadow-compile one
-  single-file move, and pause for explicit approval. Only then create a
-  15-minute, one-item, exact-byte capability, apply, verify recovery state,
-  and undo the unchanged result.
+## Milestone 3 — Comparison and validation
 
-Acceptance: all six queries have a useful top-three result or an owner-recorded
-miss; decision-driving OCR is manually accepted; no resource stop occurs; and
-the approved file is restored exactly. Page-to-character locators are now OCR
-evidence only; this opens neither page-level visual retrieval, visual
-embeddings, sensitive-media work, nor MCP/UI.
+- [x] Add bounded validation covering clustered coverage/noise, cluster-size
+  distribution, cohesion, separation, configuration stability, exact/near
+  duplicate consistency, exemplar-to-member retrieval consistency, ambiguous
+  membership, and evidence availability.
+- [x] Treat generic geometric scores as diagnostics, not automatic product
+  truth. Record metric applicability and refuse misleading comparisons across
+  incompatible selections or evidence releases.
+- [x] Add `cluster-compare` over a small declared candidate set. Produce
+  compact rows for broad/balanced/fine or owner-specified alternatives and
+  retain stable handles for targeted drill-down.
+- [x] Select bounded representative exemplars, boundary members, nearest
+  neighboring groups, and outlier handles deterministically for agent inspection.
+- [x] Add a labelability/organization-utility interpretation contract through which an
+  agent records whether a group supports a specific grounded label or coherent
+  shadow action. Do not fabricate an automatic semantic score from geometry.
+
+Acceptance: comparison explains why a candidate is preferable for the stated
+objective, exposes tradeoffs and ambiguity, and can explicitly retain no
+winner when the evidence is inadequate.
+
+## Milestone 4 — Agent interpretation, revision, and enrichment loop
+
+- [x] Let agents append suggested labels, categories, descriptions,
+  confidence, supporting exemplars, alternatives, split/merge/exclusion
+  proposals, and missing-evidence requests with provider/model/version
+  provenance and explicit `agent-suggested` authority.
+- [x] Let owner-confirmed interpretations supersede suggestions without
+  deleting history. Never use an agent label as an owner correction.
+- [x] Implement derived revisions that merge, split, relabel, exclude, or
+  reweight a prior run while preserving the base run and recording exact
+  operations. Revisions must not silently rewrite memberships.
+- [x] Identify low-confidence and outlier subsets
+  and compile them into immutable selections suitable for targeted enrichment.
+- [x] Reuse the existing `external-agent` job boundary: cluster-backed
+  immutable selections can be passed to a bounded job or sub-agent review and
+  its validated JSONL results still import against durable job items.
+- Selective invalidation and retained-history recomputation reporting is
+  promoted to Milestone 9 so it is implemented with the shared case impact
+  lifecycle rather than as a cluster-only exception.
+- [x] Compile one or more cluster groups into an immutable file selection.
+  Cluster interpretation may feed QuerySpec/OrganizationSpec and shadow
+  planning, but never proposal approval or execution.
+
+Acceptance: an agent can inspect ambiguity, request bounded additional
+evidence, import attributable results, rerun the affected analysis, and explain
+whether the revision improved the grouping without touching source paths.
+
+## Milestone 5 — Agent-facing CLI and skill
+
+- [x] Add compact JSON CLI operations equivalent to `cluster-run`,
+  `cluster-show`, `cluster-summary`, `cluster-compare`, interpretation/revision
+  import, and `cluster-selection`. Final names may follow established PFI
+  conventions but must remain typed and scriptable.
+- [x] Make summaries the default interface: counts, validation,
+  exemplars, outliers, ambiguity, truncation, byte counts, and continuation
+  cursors precede raw membership rows.
+- [x] Add `pfi-cluster-files`, install it through the repository skill
+  installer, and validate its metadata. The skill must ask intent-level
+  questions rather than algorithm jargon and may accept delegated choice.
+- [x] Teach the skill to inspect existing evidence first, propose a bounded
+  comparison, avoid unnecessary embedding, interpret exemplars, request
+  targeted enrichment, label/revise groups, and create immutable selections.
+- [x] Teach the skill to stop before mutation and hand a selected result to the
+  existing organization skill only for shadow planning and explicit review.
+- [x] Keep RunSpec integration optional until real use shows which cluster
+  operations deserve a stable preset. Do not add a general DAG or arbitrary
+  executable clustering DSL.
+
+Acceptance: a fresh Codex session can use bounded summaries and stable handles
+to complete the clustering loop without reconstructing the catalog or loading
+all memberships into context.
+
+## Milestone 6 — Workflow hardening from agent role-play
+
+- [x] Fix ClusterSpec validation so every omitted or malformed required limit,
+  including `max_candidate_configurations`, fails with a concise structured
+  contract error rather than a Python traceback. Keep refusal side effects at
+  zero and cover the public CLI path with regression tests.
+- [x] Add checked-in broad, balanced, fine, exact-duplicate, near-duplicate,
+  text-segment, visual, and late-fusion ClusterSpec examples. Link them from
+  `cluster-run --help` and the clustering skill so a fresh agent does not need
+  to infer the contract from source or repeated failures.
+- [x] Add compact/bootstrap-summary and bounded/cursor forms for bootstrap,
+  query, and evidence-coverage output. Avoid returning both a full item list
+  and a duplicate absolute-path selection manifest when stable handles and a
+  bounded summary suffice.
+- [x] Preserve applicable base-run labels and interpretation provenance in
+  derived-run summaries. A relabel/merge/split/exclude revision must not report
+  invented perfect cohesion or another recomputed geometric metric when no
+  similarity computation occurred; mark such metrics inherited or
+  inapplicable with an explicit reason.
+- [x] Make cluster comparison account for the stated intent and granularity
+  preference when presenting a recommendation. Geometry remains diagnostic,
+  but a request for a practical-middle grouping must not silently recommend a
+  broad result solely because it maximizes coverage.
+- [x] Persist the owner objective, granularity, signal preference, and ambiguity
+  policy in ClusterSpec when supplied. The skill remains responsible for asking
+  the questions; the ledger must retain the answers used to choose candidates.
+- [x] Convert the successful ordinary-user and adversarial disposable role-play
+  scenarios into repeatable black-box acceptance tests. Prove bounded refusal,
+  reuse, labeling, ambiguity selection, revision, cluster-backed selection,
+  shadow planning, zero approvals/transactions, and unchanged source paths.
+
+Acceptance: a fresh agent can discover and execute the workflow without
+reading implementation code; routine outputs remain bounded; malformed input
+fails cleanly; derived summaries do not overclaim; and a delegated comparison
+respects the owner's recorded intent.
+
+## Milestone 7 — Durable case envelope and bounded admission
+
+- [ ] Add a thin, durable Case v1 containing the owner objective, operating
+  mode, constraints, status, and append-only events. A case links existing
+  runs, jobs, searches, inspections, cluster views, decisions, selections,
+  proposals, transactions, and outcomes; it does not duplicate them or grant
+  authority.
+- [ ] Add bounded pre-registration root/tree preview with counts, bytes, type
+  facets, depth/fan-out, inaccessible or placeholder material, and likely
+  packages/sidecars. Preview remains observation rather than catalog truth.
+- [ ] Add compact `case-create`, `case-show`, `case-summary`, `case-link`, and
+  `case-resume` operations with stable handles and cursor/byte limits.
+- [ ] Attach RunSpecs and subsequent derived work to a case without turning
+  the case into a general DAG or a second scheduler.
+
+Acceptance: a fresh agent can resume the user's objective and bounded scope by
+one case handle, preview a root before admission, and reach every associated
+technical object without reconstructing the workflow from conversation.
+
+## Milestone 8 — Bounded streaming admission and batch execution
+
+- [ ] Preserve one durable job item per file/evidence obligation, but claim and
+  execute bounded temporary batches of compatible ready items grouped by
+  provider release, evidence kind, configuration, modality, and resource class.
+- [ ] Replace global baseline/workflow barriers with dependency-driven release:
+  committed catalog microbatches permit metadata/hash work, stable hashes
+  release extraction or visual preprocessing, and committed upstream evidence
+  releases downstream enrichment immediately.
+- [ ] Enforce combined batch item, source-byte, decoded-size, output/vector,
+  memory, runtime, and complexity limits. Validate each result independently,
+  commit successes in short batched transactions, and retry only failed items.
+- [ ] Keep one persistent worker per admitted model release across compatible
+  jobs in an executor session. Permit overlap only when the resource governor
+  admits it; keep large competing GPU models, canonical writes, and final
+  disappearance reconciliation serialized by default.
+- [ ] Add backpressure, cancellation, crash/resume, lease recovery, and
+  per-batch/per-item measurements. Measure whole-stage barriers, singleton
+  dispatch, worker reload, database round trips, coverage SQL, and JSON vector
+  transport before adding more infrastructure.
+
+Acceptance: one bounded directory case begins eligible enrichment before the
+complete scan finishes, batches ordinary provider work without weakening
+per-item durability, preserves completed progress across interruption, avoids
+unnecessary model reloads, and cannot mark disappearances from a partial scan.
+
+## Milestone 9 — Inspection, review, co-movement, and impact lifecycle
+
+- [ ] Persist bounded `InspectionAttempt` records with subject handles, reason,
+  actor/model, tool/version, inspected pages/frames/ranges, failures,
+  fallbacks, findings, and source-identity recheck.
+- [ ] Add a case-scoped typed review inbox for ambiguity, conflicting or
+  missing evidence, enrichment requests, cluster decisions, compound-file
+  uncertainty, and organization choices. Review resolution is attributable
+  but never equivalent to proposal approval or capability issuance.
+- [ ] Model verified and ambiguous co-movement units such as RAW/JPEG and Live
+  Photo pairs, XMP sidecars, subtitles, bundles, and attachment directories.
+  Proposal compilation/preflight must expand, request review, or refuse a
+  partial action rather than merely record a relationship.
+- [ ] Add bounded case outcome and dependency-impact receipts covering goal
+  satisfaction, completed/reused/refused/unresolved work, observed or executed
+  source changes, affected handles, stale derived views, recomputation options,
+  recovery/undo handles, and resource/context savings.
+- [ ] Recompute only derived views invalidated by new evidence. Preserve prior
+  results and report why each dependent selection, cluster, rule, or proposal
+  is current or stale.
+
+Acceptance: agent enrichment and interpretation remain flexible and durable,
+owner decisions are visible, unsafe partial co-movement actions fail closed,
+and the user can tell what changed, what became stale, and whether the case
+objective was met.
+
+The complete cross-cutting design is
+[`CASE_AND_STREAMING_EXECUTION.md`](CASE_AND_STREAMING_EXECUTION.md).
+
+## Milestone 10 — Required local visual-embedding qualification
+
+- [ ] Treat a local image embedding model as a required PFI evidence lane,
+  independent of whether pHash, metadata, or filenames appear sufficient on a
+  small pilot. Deterministic hashes remain the duplicate tier; semantic visual
+  embeddings serve retrieval, clustering, and agent interpretation.
+- [ ] Freeze the existing pinned SigLIP2 Base 224 revision, processor contract,
+  image and text preprocessing, pooling/normalization, dimensions, license,
+  and complete artifact hashes before qualification. The initial model
+  download remains one explicit owner-authorized action and stays outside Git.
+- [x] Replace the per-item `command-json` implementation with a bounded
+  persistent worker that loads the model once, announces immutable runtime and
+  release identity, accepts capped batches, emits heartbeats/results, and
+  unloads at the run boundary. It must use the same pinned Python environment
+  as the engine and preserve zero-upload local execution.
+- [x] Prove both sides of the shared SigLIP space: normalized image embeddings
+  for indexing/clustering and normalized text-query embeddings for text-to-image
+  retrieval. Reject preprocessing, dimension, release, or normalization drift.
+- [ ] Build a public or generated mixed-image qualification corpus containing
+  exact duplicates, transformed near duplicates, semantically related but
+  visually different items, screenshots, documents, event-like groups,
+  outliers, misleading filenames/dates, and hard negatives. Keep reviewed
+  retrieval and grouping judgments outside personal state.
+- [ ] Compare at least pHash-only, SigLIP-only, metadata/temporal, and fused
+  configurations. Measure image-to-image grouping, text-to-image Recall@k,
+  cluster stability, duplicate consistency, labelability, ambiguity/noise,
+  cold/warm latency, throughput, peak RSS, vector storage, swap, and refusal
+  behavior under the interactive profile.
+- [ ] Select and register a default local visual release only when it meets
+  predeclared quality and 16 GiB host-safety gates. If SigLIP2 fails, record the
+  failure and qualify at most one explicitly approved local challenger rather
+  than falling back to “no image embeddings” because deterministic signals
+  happened to work on the fixture.
+- [ ] Prove fresh-run zero-work reuse, content-scoped reuse for exact duplicate
+  bytes, bounded cluster summaries, text-to-image search, and no model reload
+  per image during an ordinary visual job.
+
+Acceptance: PFI has one measured, pinned, local visual-embedding path that is
+useful for semantic search and clustering, remains responsive on this Mac,
+reuses unchanged evidence, and never conflates semantic similarity with exact
+or perceptual duplicate identity.
+
+## Milestone 11 — End-to-end qualification and owner pilot
+
+- [ ] Build a deterministic mixed-document fixture with known duplicate,
+  topical, boundary, and unrelated cases. Compare at least three relevant
+  configurations and prove label, revision, enrichment-request, selection, and
+  shadow-plan behavior.
+- [ ] Build a deterministic mixed-image fixture with exact duplicates,
+  perceptual near duplicates, visually related groups, screenshots, outliers,
+  and misleading metadata. Use the qualified local visual release rather than
+  synthetic vectors for the final visual acceptance path.
+- [ ] Run both fixtures under declared interactive limits and prove fresh-run
+  reuse, interruption behavior, bounded outputs, clean doctor, and no source
+  mutation.
+- [ ] After fixture acceptance, receive direction for one owner-selected,
+  backed-up, explicitly bounded pilot root. Ask the owner about objective,
+  granularity, relevant signals, and ambiguity policy before choosing the
+  candidate matrix.
+- [ ] Compare broad/balanced/fine or owner-selected candidates, label useful
+  groups, isolate ambiguous items, perform one targeted agent/sub-agent
+  enrichment round, and record the before/after comparison privately.
+- [ ] Compile one cluster-backed selection and one shadow organization plan.
+  Do not create approval or mutate files during cluster qualification.
+
+Acceptance: the agent finds a useful validated grouping or explicitly records
+that no candidate is adequate; targeted enrichment is attributable and
+bounded; agent summaries materially reduce raw manifest/context exposure; and
+the pilot ends with source files unchanged.
+
+## Deferred work
+
+- Direct API/cloud enrichment execution and provider selection
+- Read-only MCP adapter
+- Native UI or visual cluster browser
+- Whole-Mac or unattended archive clustering
+- Server-scale vector infrastructure or approximate-nearest-neighbor service
+- Automatic model downloading without an explicit owner-approved workflow
+- Autonomous proposal approval, filesystem mutation, overwrite, or purge
 
 ## Validation commands
 
@@ -173,8 +376,8 @@ embeddings, sensitive-media work, nor MCP/UI.
 PYTHONPATH=src python3 -m pytest -q
 python3 -m compileall -q src examples/providers providers scripts
 bin/pfi --help
-swift build --package-path providers/apple-vision-ocr
-swift build --package-path providers/apple-sensitive-content
+python3 scripts/install_skills.py --codex --no-claude
+bin/pfi doctor
 git diff --check
 git status --short
 ```

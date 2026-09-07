@@ -1,17 +1,19 @@
 {
   "schema_version": 1,
   "provider_id": "siglip2-base-224",
-  "display_name": "SigLIP2 Base 224 visual embedding (local lazy download)",
-  "adapter": "command-json",
+  "display_name": "SigLIP2 Base 224 visual embedding (local cached persistent worker)",
+  "adapter": "persistent-jsonl",
   "capabilities": [{"kind": "embedding.visual", "local": true, "cost": "device", "privacy": "local"}],
   "config": {
-    "command": ["providers/local-models/siglip2_visual_embedding.py", "--model", "google/siglip2-base-patch16-224", "--revision", "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2", "--device", "mps"],
+    "command": ["providers/local-models/siglip2_visual_embedding.py", "--model", "google/siglip2-base-patch16-224", "--revision", "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2", "--device", "mps", "--dimensions", "768", "--input-size", "224", "--max-batch-items", "4", "--max-image-bytes", "16777216"],
     "repository_relative": true,
     "timeout_seconds": 600,
-    "download_policy": "lazy"
+    "download_policy": "forbidden",
+    "offline_only": true,
+    "worker_ready_contract": {"model": "google/siglip2-base-patch16-224", "revision": "75de2d55ec2d0b4efc50b3e9ad70dba96a7b2fa2", "dimensions": 768, "input_size": 224, "normalization": "l2", "pooling": "model-projection", "image_preprocessing": "SigLIPImageProcessor:auto-rgb-resize-center-crop-normalize", "text_preprocessing": "SigLIPTokenizer:auto-padding-max-length", "offline": true, "runtime": "transformers"}
   },
   "resources": {
-    "resource_class": "local_model", "supports_batch": false, "max_batch_items": 1,
+    "resource_class": "local_model", "supports_batch": true, "max_batch_items": 4,
     "max_batch_input_bytes": 67108864, "estimated_model_bytes": 1600000000,
     "estimated_peak_item_bytes": 536870912, "exclusive_resources": ["gpu-heavy"], "privacy": "local"
   }

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "selection_id": "REPLACE_WITH_SELECTION_ID",
+  "objective": "Find verified perceptually similar images while keeping uncertain files separate.",
+  "algorithm": "near_components",
+  "signals": [{"kind": "near-visual", "threshold": 0.8}],
+  "outlier_policy": "noise",
+  "seed": 0,
+  "limits": {"max_items": 5000, "max_vector_bytes": 4096, "max_neighbors": 16, "max_comparisons": 500000, "max_runtime_seconds": 120, "max_candidate_configurations": 1}
+}

@@ -25,6 +25,9 @@ SCHEMA_NAMES = {
     "review-result",
     "evaluation-result",
     "semantic-document-result",
+    "cluster-spec",
+    "cluster-interpretation",
+    "cluster-revision",
 }
 
 

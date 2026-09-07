@@ -748,6 +748,204 @@ MIGRATIONS: tuple[Migration, ...] = (
         END;
         """,
     ),
+    Migration(
+        version=17,
+        name="immutable bounded cluster runs interpretations and revisions",
+        sql=r"""
+        CREATE TABLE IF NOT EXISTS cluster_runs (
+            cluster_run_id TEXT PRIMARY KEY,
+            selection_id TEXT NOT NULL REFERENCES selections(selection_id),
+            base_cluster_run_id TEXT REFERENCES cluster_runs(cluster_run_id),
+            schema_version INTEGER NOT NULL,
+            algorithm TEXT NOT NULL,
+            spec_json TEXT NOT NULL,
+            spec_hash TEXT NOT NULL,
+            input_hash TEXT NOT NULL,
+            signal_bindings_json TEXT NOT NULL,
+            state TEXT NOT NULL CHECK(state IN ('completed', 'failed')),
+            item_count INTEGER NOT NULL CHECK(item_count >= 0),
+            clustered_item_count INTEGER NOT NULL CHECK(clustered_item_count >= 0),
+            noise_item_count INTEGER NOT NULL CHECK(noise_item_count >= 0),
+            group_count INTEGER NOT NULL CHECK(group_count >= 0),
+            measurements_json TEXT NOT NULL,
+            validation_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            completed_at TEXT,
+            error TEXT,
+            UNIQUE(selection_id, spec_hash, input_hash, state)
+        );
+        CREATE INDEX IF NOT EXISTS idx_cluster_runs_selection_created
+            ON cluster_runs(selection_id, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_cluster_runs_base
+            ON cluster_runs(base_cluster_run_id, created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS cluster_groups (
+            cluster_group_id TEXT PRIMARY KEY,
+            cluster_run_id TEXT NOT NULL REFERENCES cluster_runs(cluster_run_id),
+            ordinal INTEGER NOT NULL CHECK(ordinal >= 0),
+            group_kind TEXT NOT NULL CHECK(group_kind IN ('exact', 'inferred', 'noise', 'derived')),
+            member_count INTEGER NOT NULL CHECK(member_count >= 0),
+            cohesion REAL,
+            exemplar_file_id TEXT REFERENCES files(file_id),
+            payload_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(cluster_run_id, ordinal)
+        );
+        CREATE INDEX IF NOT EXISTS idx_cluster_groups_run_ordinal
+            ON cluster_groups(cluster_run_id, ordinal);
+
+        CREATE TABLE IF NOT EXISTS cluster_memberships (
+            cluster_membership_id TEXT PRIMARY KEY,
+            cluster_run_id TEXT NOT NULL REFERENCES cluster_runs(cluster_run_id),
+            cluster_group_id TEXT REFERENCES cluster_groups(cluster_group_id),
+            file_id TEXT NOT NULL REFERENCES files(file_id),
+            state TEXT NOT NULL CHECK(state IN ('member', 'noise', 'excluded')),
+            confidence REAL CHECK(confidence IS NULL OR (confidence >= 0 AND confidence <= 1)),
+            signals_json TEXT NOT NULL,
+            explanation_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(cluster_run_id, file_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_cluster_memberships_run_group
+            ON cluster_memberships(cluster_run_id, cluster_group_id, file_id);
+        CREATE INDEX IF NOT EXISTS idx_cluster_memberships_file
+            ON cluster_memberships(file_id, created_at DESC);
+        DROP TRIGGER IF EXISTS cluster_memberships_group_run_match;
+        CREATE TRIGGER cluster_memberships_group_run_match
+        BEFORE INSERT ON cluster_memberships
+        WHEN NEW.cluster_group_id IS NOT NULL
+             AND NOT EXISTS(
+                 SELECT 1 FROM cluster_groups
+                 WHERE cluster_group_id=NEW.cluster_group_id AND cluster_run_id=NEW.cluster_run_id
+             )
+        BEGIN
+            SELECT RAISE(ABORT, 'cluster membership group must belong to its cluster run');
+        END;
+
+        CREATE TABLE IF NOT EXISTS cluster_validations (
+            cluster_validation_id TEXT PRIMARY KEY,
+            cluster_run_id TEXT NOT NULL REFERENCES cluster_runs(cluster_run_id),
+            metric TEXT NOT NULL,
+            applicability TEXT NOT NULL CHECK(applicability IN ('applicable', 'inapplicable', 'insufficient-evidence')),
+            value REAL,
+            details_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            UNIQUE(cluster_run_id, metric)
+        );
+        CREATE INDEX IF NOT EXISTS idx_cluster_validations_run
+            ON cluster_validations(cluster_run_id, metric);
+
+        CREATE TABLE IF NOT EXISTS cluster_interpretations (
+            cluster_interpretation_id TEXT PRIMARY KEY,
+            cluster_run_id TEXT NOT NULL REFERENCES cluster_runs(cluster_run_id),
+            cluster_group_id TEXT REFERENCES cluster_groups(cluster_group_id),
+            authority TEXT NOT NULL CHECK(authority IN ('agent-suggested', 'owner-confirmed')),
+            actor TEXT NOT NULL,
+            provider TEXT,
+            model TEXT,
+            version TEXT,
+            label TEXT,
+            category TEXT,
+            description TEXT,
+            confidence REAL CHECK(confidence IS NULL OR (confidence >= 0 AND confidence <= 1)),
+            labelability TEXT CHECK(labelability IS NULL OR labelability IN ('supported', 'unsupported', 'insufficient-evidence')),
+            organization_utility TEXT CHECK(organization_utility IS NULL OR organization_utility IN ('supported', 'unsupported', 'insufficient-evidence')),
+            supporting_file_ids_json TEXT NOT NULL,
+            alternatives_json TEXT NOT NULL,
+            operations_json TEXT NOT NULL,
+            missing_evidence_json TEXT NOT NULL,
+            supersedes_interpretation_id TEXT REFERENCES cluster_interpretations(cluster_interpretation_id),
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_cluster_interpretations_run_group
+            ON cluster_interpretations(cluster_run_id, cluster_group_id, created_at DESC);
+        DROP TRIGGER IF EXISTS cluster_interpretations_group_run_match;
+        CREATE TRIGGER cluster_interpretations_group_run_match
+        BEFORE INSERT ON cluster_interpretations
+        WHEN NEW.cluster_group_id IS NOT NULL
+             AND NOT EXISTS(
+                 SELECT 1 FROM cluster_groups
+                 WHERE cluster_group_id=NEW.cluster_group_id AND cluster_run_id=NEW.cluster_run_id
+             )
+        BEGIN
+            SELECT RAISE(ABORT, 'cluster interpretation group must belong to its cluster run');
+        END;
+
+        CREATE TABLE IF NOT EXISTS cluster_revisions (
+            cluster_revision_id TEXT PRIMARY KEY,
+            base_cluster_run_id TEXT NOT NULL REFERENCES cluster_runs(cluster_run_id),
+            derived_cluster_run_id TEXT NOT NULL REFERENCES cluster_runs(cluster_run_id),
+            revision_hash TEXT NOT NULL UNIQUE,
+            authority TEXT NOT NULL CHECK(authority IN ('agent-suggested', 'owner-confirmed')),
+            actor TEXT NOT NULL,
+            operations_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_cluster_revisions_base
+            ON cluster_revisions(base_cluster_run_id, created_at DESC);
+
+        DROP TRIGGER IF EXISTS immutable_cluster_runs_update;
+        CREATE TRIGGER immutable_cluster_runs_update
+        BEFORE UPDATE ON cluster_runs BEGIN
+            SELECT RAISE(ABORT, 'cluster runs are immutable');
+        END;
+        DROP TRIGGER IF EXISTS immutable_cluster_runs_delete;
+        CREATE TRIGGER immutable_cluster_runs_delete
+        BEFORE DELETE ON cluster_runs BEGIN
+            SELECT RAISE(ABORT, 'cluster runs are immutable');
+        END;
+        DROP TRIGGER IF EXISTS immutable_cluster_groups_update;
+        CREATE TRIGGER immutable_cluster_groups_update
+        BEFORE UPDATE ON cluster_groups BEGIN
+            SELECT RAISE(ABORT, 'cluster groups are immutable');
+        END;
+        DROP TRIGGER IF EXISTS immutable_cluster_groups_delete;
+        CREATE TRIGGER immutable_cluster_groups_delete
+        BEFORE DELETE ON cluster_groups BEGIN
+            SELECT RAISE(ABORT, 'cluster groups are immutable');
+        END;
+        DROP TRIGGER IF EXISTS immutable_cluster_memberships_update;
+        CREATE TRIGGER immutable_cluster_memberships_update
+        BEFORE UPDATE ON cluster_memberships BEGIN
+            SELECT RAISE(ABORT, 'cluster memberships are immutable');
+        END;
+        DROP TRIGGER IF EXISTS immutable_cluster_memberships_delete;
+        CREATE TRIGGER immutable_cluster_memberships_delete
+        BEFORE DELETE ON cluster_memberships BEGIN
+            SELECT RAISE(ABORT, 'cluster memberships are immutable');
+        END;
+        DROP TRIGGER IF EXISTS immutable_cluster_validations_update;
+        CREATE TRIGGER immutable_cluster_validations_update
+        BEFORE UPDATE ON cluster_validations BEGIN
+            SELECT RAISE(ABORT, 'cluster validations are immutable');
+        END;
+        DROP TRIGGER IF EXISTS immutable_cluster_validations_delete;
+        CREATE TRIGGER immutable_cluster_validations_delete
+        BEFORE DELETE ON cluster_validations BEGIN
+            SELECT RAISE(ABORT, 'cluster validations are immutable');
+        END;
+        DROP TRIGGER IF EXISTS immutable_cluster_interpretations_update;
+        CREATE TRIGGER immutable_cluster_interpretations_update
+        BEFORE UPDATE ON cluster_interpretations BEGIN
+            SELECT RAISE(ABORT, 'cluster interpretations are immutable');
+        END;
+        DROP TRIGGER IF EXISTS immutable_cluster_interpretations_delete;
+        CREATE TRIGGER immutable_cluster_interpretations_delete
+        BEFORE DELETE ON cluster_interpretations BEGIN
+            SELECT RAISE(ABORT, 'cluster interpretations are immutable');
+        END;
+        DROP TRIGGER IF EXISTS immutable_cluster_revisions_update;
+        CREATE TRIGGER immutable_cluster_revisions_update
+        BEFORE UPDATE ON cluster_revisions BEGIN
+            SELECT RAISE(ABORT, 'cluster revisions are immutable');
+        END;
+        DROP TRIGGER IF EXISTS immutable_cluster_revisions_delete;
+        CREATE TRIGGER immutable_cluster_revisions_delete
+        BEFORE DELETE ON cluster_revisions BEGIN
+            SELECT RAISE(ABORT, 'cluster revisions are immutable');
+        END;
+        """,
+    ),
 )
 
 

@@ -38,3 +38,9 @@ python3 -m pytest
 ```
 
 Use a disposable directory for mutation tests. Do not test organization commands against Desktop or another valuable directory.
+
+## Codex-only instructions
+
+If you are OpenAI Codex, read and follow `CODEX.md` in the repository root in addition to these shared instructions.
+
+If you are Google Antigravity / Gemini or another agent, ignore this Codex-only section. `CODEX.md` is not your instruction file.

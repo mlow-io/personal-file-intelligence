@@ -2,7 +2,10 @@
 
 A rapid, headless personal file-intelligence engine for Codex, Claude, scripts, and a future RoteOrganizerMac adapter.
 
-The headless, Codex-operated M9 text-retrieval lane is implemented on `m9-text-embedding-qualification`. The reusable v0.2 foundation remains on `main` at `35f7bc5`; see the [active plan](docs/current/PLAN.md), [status](docs/current/STATUS.md), and canonical [architecture](docs/ARCHITECTURE.md).
+The headless, Codex-operated M11 clustering and interpretation foundation is
+implemented on `m9-coreml-runtime-qualification`. The reusable v0.2 foundation
+remains on `main` at `35f7bc5`; see the [active plan](docs/current/PLAN.md),
+[status](docs/current/STATUS.md), and canonical [architecture](docs/ARCHITECTURE.md).
 
 `PLAN.md` is the only active implementation checklist. Git history and the changelog preserve completed milestone detail.
 
@@ -22,7 +25,7 @@ The kit maintains one SQLite ledger containing file identity, content hashes, ex
 - Immutable saved selections
 - Hashed organization proposals
 - Preflight, no-overwrite same-root moves, operation journal, and verified undo
-- Four related Codex/Claude skills sharing the same engine and ledger
+- Five related Codex/Claude skills sharing the same engine and ledger
 - Ordered ledger migrations, integrity diagnostics, verified backups, portable exports, and FTS repair
 - Workflow evidence requirements with missing/stale/failed/low-confidence coverage reports
 - Provenance edges, non-destructive user corrections, versioned taxonomies, and typed relationships
@@ -42,6 +45,7 @@ The kit maintains one SQLite ledger containing file identity, content hashes, ex
 - Fully offline persistent BGE Small and EmbeddingGemma workers with pinned preprocessing contracts
 - Root-relative hash-pinned retrieval evaluation imported into the canonical ledger
 - Release-specific vector ranking with persisted quality, latency, memory, throughput, storage, and privacy measurements
+- Bounded immutable cluster runs, interpretations, derived revisions, and cluster-backed selections that retain the ordinary shadow-planning and approval boundary
 
 There is deliberately no raw delete command, overwrite mode, autonomous purge, cross-volume move, whole-Mac scan, direct cloud provider, or UI.
 

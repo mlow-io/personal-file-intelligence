@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "selection_id": "REPLACE_WITH_SELECTION_ID",
+  "objective": "Group long documents by their current segment-level text evidence.",
+  "algorithm": "vector_communities",
+  "signals": [{"kind": "vector", "release_id": "REPLACE_WITH_PINNED_RELEASE_ID", "vector_kind": "embedding.text.segment"}],
+  "parameters": {"cosine_threshold": 0.72, "min_cluster_size": 2, "max_iterations": 20},
+  "outlier_policy": "noise",
+  "seed": 0,
+  "limits": {"max_items": 1000, "max_vector_bytes": 67108864, "max_neighbors": 32, "max_comparisons": 500000, "max_runtime_seconds": 180, "max_candidate_configurations": 1}
+}

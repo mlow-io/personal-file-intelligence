@@ -76,7 +76,23 @@ from .search import create_selection, resolve_root_id, search_files, selection_d
 from .util import canonical_json
 from .util import utc_now
 from .vectors import vector_search
-from .summaries import duplicate_summary, evidence_summary, job_summary, selection_summary
+from .summaries import (
+    bootstrap_summary,
+    duplicate_summary,
+    evidence_summary,
+    job_summary,
+    query_summary,
+    selection_summary,
+)
+from .clusters import (
+    cluster_compare,
+    cluster_selection,
+    cluster_show,
+    cluster_summary,
+    import_cluster_interpretation,
+    import_cluster_revision,
+    run_cluster,
+)
 
 
 def _emit(value: Any) -> None:
@@ -101,7 +117,11 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
 
     commands.add_parser("init", help="Create or migrate the ledger")
-    commands.add_parser("bootstrap", help="Load the bundled workflows, taxonomy, providers, and default policy")
+    bootstrap = commands.add_parser("bootstrap", help="Load the bundled workflows, taxonomy, providers, and default policy")
+    bootstrap.add_argument("--compact", action="store_true", help="Return a cursor-paged registration summary")
+    bootstrap.add_argument("--cursor", help="Continue a compact bootstrap summary")
+    bootstrap.add_argument("--limit", type=int, default=50, help="Compact summary rows (1-200)")
+    bootstrap.add_argument("--max-bytes", type=int, default=131072, help="Compact summary byte ceiling (4096-1048576)")
 
     commands.add_parser("status", help="Summarize ledger contents and recent state")
 
@@ -262,6 +282,10 @@ def build_parser() -> argparse.ArgumentParser:
     coverage.add_argument("--version")
     coverage.add_argument("--selection")
     coverage.add_argument("--root")
+    coverage.add_argument("--compact", action="store_true", help="Return bounded unmet-need rows instead of every file")
+    coverage.add_argument("--cursor", help="Continue compact unmet-need rows")
+    coverage.add_argument("--limit", type=int, default=25, help="Compact summary rows (1-100)")
+    coverage.add_argument("--max-bytes", type=int, default=131072, help="Compact summary byte ceiling (4096-1048576)")
 
     correction_add = commands.add_parser("correction-add", help="Add an authoritative user correction without deleting evidence")
     correction_add.add_argument("file_id")
@@ -383,6 +407,44 @@ def build_parser() -> argparse.ArgumentParser:
 
     query_run = commands.add_parser("query-run", help="Compile a typed QuerySpec into a reusable immutable selection")
     query_run.add_argument("spec")
+    query_run.add_argument("--compact", action="store_true", help="Return a bounded selection page, not a full manifest")
+    query_run.add_argument("--cursor", help="Continue compact selection rows")
+    query_run.add_argument("--limit", type=int, default=50, help="Compact summary rows (1-200)")
+    query_run.add_argument("--max-bytes", type=int, default=131072, help="Compact summary byte ceiling (4096-1048576)")
+    cluster_run = commands.add_parser(
+        "cluster-run", help="Run bounded immutable clustering over one saved selection",
+        description=(
+            "Run a ClusterSpec v1 JSON file. Checked-in, contract-valid starting points are in\n"
+            "examples/clustering/: exact-duplicates, near-duplicates, vector-broad,\n"
+            "vector-balanced, vector-fine, text-segment, visual, and late-fusion.\n"
+            "Replace only the documented selection_id and pinned release_id placeholders;\n"
+            "see src/pfi/schemas/cluster-spec.v1.json for the complete schema."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    cluster_run.add_argument("spec", help="ClusterSpec v1 JSON (see examples/clustering/)")
+    cluster_compare_command = commands.add_parser("cluster-compare", help="Compare a bounded compatible set of ClusterSpecs")
+    cluster_compare_command.add_argument("spec")
+    cluster_summary_command = commands.add_parser("cluster-summary", help="Return bounded group summaries for one cluster run")
+    cluster_summary_command.add_argument("cluster_run_id")
+    cluster_summary_command.add_argument("--cursor")
+    cluster_summary_command.add_argument("--limit", type=int, default=25)
+    cluster_summary_command.add_argument("--max-bytes", type=int, default=131072)
+    cluster_show_command = commands.add_parser("cluster-show", help="Inspect a cluster run or one group with bounded members")
+    cluster_show_command.add_argument("cluster_run_id")
+    cluster_show_command.add_argument("--group", dest="cluster_group_id")
+    cluster_show_command.add_argument("--cursor")
+    cluster_show_command.add_argument("--limit", type=int, default=50)
+    cluster_show_command.add_argument("--max-bytes", type=int, default=131072)
+    cluster_interpretation = commands.add_parser("cluster-interpretation-import", help="Append a versioned agent or owner cluster interpretation")
+    cluster_interpretation.add_argument("spec")
+    cluster_revision = commands.add_parser("cluster-revision-import", help="Append an immutable cluster revision or reweighted rerun")
+    cluster_revision.add_argument("spec")
+    cluster_selection_command = commands.add_parser("cluster-selection", help="Compile cluster groups, ambiguity, or noise into an immutable file selection")
+    cluster_selection_command.add_argument("cluster_run_id")
+    cluster_selection_command.add_argument("--group", dest="group_ids", action="append")
+    cluster_selection_command.add_argument("--mode", choices=["groups", "ambiguous", "noise"], default="groups")
+    cluster_selection_command.add_argument("--limit", type=int, default=5000)
     organization_compile = commands.add_parser("organization-compile", help="Compile typed organization rules into an exact proposal")
     organization_compile.add_argument("spec")
     organization_compile.add_argument("--shadow", action="store_true", help="Return the plan without persisting a proposal")
@@ -483,6 +545,10 @@ def dispatch(args: argparse.Namespace) -> Any:
                 ],
             }
             settings.quarantine_dir.mkdir(parents=True, exist_ok=True)
+            if args.compact:
+                return bootstrap_summary(
+                    loaded, cursor=args.cursor, limit=args.limit, max_bytes=args.max_bytes,
+                )
             return {"schema_version": ledger.schema_version, "state_dir": str(settings.state_dir), "loaded": loaded}
         if args.command == "status":
             counts = {
@@ -491,6 +557,7 @@ def dispatch(args: argparse.Namespace) -> Any:
                     "roots", "files", "content_objects", "artifacts", "vector_artifacts",
                     "providers", "model_releases", "eval_sets", "eval_runs", "jobs",
                     "pipeline_runs", "selections", "proposals", "transactions",
+                    "cluster_runs", "cluster_groups", "cluster_interpretations", "cluster_revisions",
                 )
             }
             active_files = ledger.connection.execute("SELECT COUNT(*) AS count FROM files WHERE status='active'").fetchone()["count"]
@@ -689,6 +756,12 @@ def dispatch(args: argparse.Namespace) -> Any:
         if args.command == "workflows":
             return list_workflows(ledger)
         if args.command == "evidence-coverage":
+            if args.compact:
+                return evidence_summary(
+                    ledger, args.workflow, workflow_version=args.version,
+                    selection_id=args.selection, root_id=resolve_root_id(ledger, args.root),
+                    cursor=args.cursor, limit=args.limit, max_bytes=args.max_bytes,
+                )
             return evidence_coverage(
                 ledger,
                 workflow=args.workflow,
@@ -816,7 +889,35 @@ def dispatch(args: argparse.Namespace) -> Any:
         if args.command == "job-result-import":
             return import_external_results(ledger, args.jsonl)
         if args.command == "query-run":
-            return run_query_spec(ledger, args.spec)
+            result = run_query_spec(ledger, args.spec)
+            if args.compact:
+                return query_summary(
+                    ledger, result, cursor=args.cursor, limit=args.limit, max_bytes=args.max_bytes,
+                )
+            return result
+        if args.command == "cluster-run":
+            return run_cluster(ledger, args.spec)
+        if args.command == "cluster-compare":
+            return cluster_compare(ledger, args.spec)
+        if args.command == "cluster-summary":
+            return cluster_summary(
+                ledger, args.cluster_run_id, cursor=args.cursor, limit=args.limit,
+                max_bytes=args.max_bytes,
+            )
+        if args.command == "cluster-show":
+            return cluster_show(
+                ledger, args.cluster_run_id, cluster_group_id=args.cluster_group_id,
+                cursor=args.cursor, limit=args.limit, max_bytes=args.max_bytes,
+            )
+        if args.command == "cluster-interpretation-import":
+            return import_cluster_interpretation(ledger, args.spec)
+        if args.command == "cluster-revision-import":
+            return import_cluster_revision(ledger, args.spec)
+        if args.command == "cluster-selection":
+            return cluster_selection(
+                ledger, args.cluster_run_id, group_ids=args.group_ids, mode=args.mode,
+                limit=args.limit,
+            )
         if args.command == "organization-compile":
             return compile_organization_spec(ledger, args.spec, persist_proposal=not args.shadow)
         if args.command == "rule-save":

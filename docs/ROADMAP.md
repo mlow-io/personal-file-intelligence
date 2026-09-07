@@ -1,6 +1,6 @@
 # Product and Engineering Roadmap
 
-**Updated:** September 3, 2026
+**Updated:** September 7, 2026
 
 PFI turns repeated agent perception into durable, versioned local evidence. Every phase must improve usefulness without sacrificing responsiveness, reproducibility, privacy, resumability, or the existing mutation boundary.
 
@@ -86,13 +86,43 @@ organization authority.
 
 ## M11 — Visual and sensitive intelligence
 
-- Qualify CLIP/SigLIP-style retrieval after the document lane is stable.
+- Qualify a pinned local CLIP/SigLIP-style image/text embedding lane as a
+  required retrieval and clustering capability after the document lane is
+  stable; do not make it conditional on pHash or metadata failing a small
+  fixture.
 - Add bounded visual search, document-page retrieval, and calibrated sensitive-media agreement.
 - Add pHash candidate indexing or an approximate vector index only after measured corpus thresholds justify it; SQLite remains authority.
 
 Gate: owner-reviewed quality, explicit abstention, bounded decode/inference, and no cloud dependency for sensitive decisions.
 
 The repository-safe pHash/dHash candidate-generation foundation is complete: it uses a transient deterministic pigeonhole-band map from the stricter required threshold, preserves exact dual-Hamming verification and inferred/unreviewed relationship state, and refuses above an explicit candidate-pair budget. Visual retrieval, sensitive-media calibration, page-level work, video, and a persistent index remain closed.
+
+### Agent-guided clustering and interpretation — active foundation
+
+Schema v17 adds a separate bounded derived-analysis lane over existing
+selections, relationships, and pinned vector evidence. It can compare a small
+compatible broad/balanced/fine configuration set, inspect bounded
+representatives and ambiguity, append attributable agent/owner
+interpretations, preserve derived merge/split/exclude/relabel history, and
+compile a selected group back into the ordinary immutable-selection path.
+It adds no cloud execution, model download, client, or mutation authority.
+
+The next gate first hardens the workflow findings from disposable normal-user
+and adversarial agent role-play, then converts the current per-item SigLIP2
+scaffold into a bounded persistent local worker and qualifies both image
+embeddings and text-to-image queries. A richer disposable mixed document/image
+fixture and one owner-selected backed-up pilot follow only after explicit
+intent, granularity, signal, and ambiguity choices. Any cluster-backed
+organization work remains shadow-only until separately reviewed through the
+normal proposal workflow.
+
+Before further model comparison or the owner pilot, add the cross-cutting
+workflow spine and executor described in
+[`current/CASE_AND_STREAMING_EXECUTION.md`](current/CASE_AND_STREAMING_EXECUTION.md):
+a thin durable case with bounded root preview, then dependency-driven streaming
+admission and temporary provider batches over durable per-file job items.
+Durable inspection/review, proposal-enforced compound-file co-movement, and
+outcome/dependency-impact receipts must precede real organization work.
 
 ## M12 — Product surface decision complete; implementation deferred
 
@@ -115,7 +145,13 @@ introduced.
 
 - One canonical ledger and no provider-owned manifests or vector databases.
 - The durable catalog, content identities, and versioned evidence are the system's persistent operational memory; conversations are never required to reconstruct prior work.
+- A thin case handle connects one user objective to its roots, technical
+  objects, inspections, decisions, and outcome without becoming a second
+  authority or general workflow engine.
 - Cheap reconciliation first; hash and enrich only new, changed, stale, missing, or audit-sampled content.
+- Enrichment may begin from committed discovery microbatches; durable per-file
+  items execute in temporary compatible batches, and only complete traversal
+  may finalize disappearance reconciliation.
 - One substantial local model resident by default; independence never implies concurrent admission.
 - Bounded item/byte queues, short atomic commits, backpressure, resumability, and continuous measurement.
 - Summary/facet/cursor inspection before raw item or content expansion to conserve agent context and tokens.

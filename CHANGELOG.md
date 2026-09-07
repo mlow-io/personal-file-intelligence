@@ -4,7 +4,36 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 
 ## Unreleased - M10 Owner Pilot Foundation, M11, and M12
 
+- Replaced SigLIP2's one-shot visual adapter with an offline, bounded persistent
+  JSONL worker that pins image/text preprocessing, 768-dimensional L2 output,
+  capped batches, ready identity, and clean shutdown.
+- Recorded the stopped generated-corpus M7 qualification: SigLIP2 met the local
+  resource gate but missed the text-to-image retrieval gate, so it is not a
+  default visual release and no challenger was fetched.
+
 ### Added
+
+- Added schema v17 bounded immutable cluster runs, run-local groups and
+  memberships, validation measurements, agent/owner interpretation history,
+  and derived revision records. Cluster inputs pin immutable selections and
+  current evidence/model-release identities; they retain no source text,
+  image bytes, or dense all-pairs matrix.
+- Added deterministic exact/near duplicate components, bounded blockwise
+  cosine communities, density-style noise, explicitly requested fixed-count
+  vector groups, and versioned late fusion for relationship, vector, filename,
+  and temporal signals.
+- Added compact `cluster-run`, `cluster-summary`, `cluster-show`,
+  `cluster-compare`, interpretation/revision import, and cluster-selection CLI
+  operations plus the installable `pfi-cluster-files` skill. Cluster selections
+  remain ordinary immutable selections for targeted enrichment or shadow plans.
+- Added eight checked-in ClusterSpec examples and compact cursor/byte-bounded
+  bootstrap, QuerySpec, and evidence-coverage views so fresh agents can operate
+  the clustering workflow without loading duplicate manifests or inspecting
+  implementation code.
+- Added subprocess-level ordinary-user and adversarial cluster workflow tests
+  covering clean refusal, immutable reuse, intent-aware comparison, labeling,
+  derived revision, ambiguity/noise selection, cluster-backed shadow planning,
+  and zero approvals, transactions, or source mutation.
 
 - Added fully offline persistent BGE Small EN v1.5 and EmbeddingGemma 300M providers with pinned model revisions, artifact hashes, preprocessing/output semantics, workflows, policies, and conservative resource declarations.
 - Added schema v15 per-evaluation measurements, release-specific canonical vector ranking, and resource-aware persistent evaluation workers.
@@ -37,6 +66,10 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 
 ### Changed
 
+- Hardened ClusterSpec required-limit errors, persisted owner intent and
+  granularity preferences, made delegated comparison preference-aware, and
+  retained base-label provenance while marking non-recomputed derived geometry
+  inapplicable rather than inventing cohesion.
 - Established BGE Small as the provisional low-memory reference while preserving EmbeddingGemma as the private-corpus quality challenger.
 - Made durable ledger evidence and bounded summary-first inspection explicit as the persistent operational memory and token-conservation boundary.
 - Deferred Core ML conversion until a bounded private-corpus comparison selects a real-world winner.
