@@ -565,6 +565,8 @@ def _batch_bounds(
     if profile not in PROFILES:
         raise ValueError(f"unknown resource profile: {profile}")
     budget = {**PROFILES[profile], **(limits or {})}
+    if int(budget["max_queue_items"]) < 1 or int(budget["max_queue_bytes"]) < 1:
+        raise ValueError("aggregate queue limits must both be positive")
     return (
         min(int(resources["max_batch_items"]), int(budget["max_queue_items"])),
         min(int(resources["max_batch_input_bytes"]), int(budget["max_queue_bytes"])),

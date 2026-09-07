@@ -254,6 +254,8 @@ def test_persistent_batch_intersects_provider_and_profile_queue_limits() -> None
         resources, profile="balanced", limits={"max_queue_items": 3, "max_queue_bytes": 200}
     ) == (3, 200)
     assert jobs_module._batch_bounds(resources, profile="interactive", limits=None)[0] == 8
+    with pytest.raises(ValueError, match="positive"):
+        jobs_module._batch_bounds(resources, profile="balanced", limits={"max_queue_items": 0})
 
 
 def test_unexpected_job_exception_closes_persistent_worker(
