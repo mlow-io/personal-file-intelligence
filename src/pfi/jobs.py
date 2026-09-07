@@ -1295,18 +1295,26 @@ def _refresh_job(ledger: Ledger, job_id: str) -> dict[str, Any]:
     return {"job_id": job_id, "state": state, "counts": counts, "total_items": total}
 
 
+def close_worker_runtimes(worker_runtimes: dict[str, PersistentJSONLWorker]) -> None:
+    """Close an executor-owned persistent-worker session deterministically."""
+    for runtime in worker_runtimes.values():
+        runtime.close()
+
+
 def run_job(
     ledger: Ledger, job_id: str, *, worker_id: str, limit: int | None = None,
     lease_seconds: int = 300, resource_profile: str = "balanced",
     resource_limits: dict[str, int] | None = None,
     allow_cloud_text: bool = False,
+    worker_runtimes: dict[str, PersistentJSONLWorker] | None = None,
 ) -> dict[str, Any]:
     if ledger.connection.execute("SELECT 1 FROM jobs WHERE job_id=?", (job_id,)).fetchone() is None:
         raise ValueError(f"unknown job: {job_id}")
     processed = 0
     external_requests: list[dict[str, Any]] = []
     resource_pause: dict[str, Any] | None = None
-    worker_runtimes: dict[str, PersistentJSONLWorker] = {}
+    owns_worker_runtimes = worker_runtimes is None
+    runtimes = worker_runtimes if worker_runtimes is not None else {}
     try:
         while limit is None or processed < limit:
             item = _claim_item(ledger, job_id, worker_id, lease_seconds)
@@ -1326,7 +1334,7 @@ def run_job(
                 )
                 completed, errors = _execute_persistent_batch(
                     ledger, items, resources=resources, resource_profile=resource_profile,
-                    resource_limits=resource_limits, worker_runtimes=worker_runtimes,
+                    resource_limits=resource_limits, worker_runtimes=runtimes,
                 )
                 for completed_item, result in completed:
                     try:
@@ -1346,7 +1354,7 @@ def run_job(
             try:
                 kwargs: dict[str, Any] = {
                     "resource_profile": resource_profile, "resource_limits": resource_limits,
-                    "worker_runtimes": worker_runtimes,
+                    "worker_runtimes": runtimes,
                 }
                 # Keep the ordinary local execution call shape stable for
                 # adapters and test seams; cloud is an extra explicit mode.
@@ -1380,8 +1388,8 @@ def run_job(
                 _finish_error(ledger, item, exc)
             processed += 1
     finally:
-        for runtime in worker_runtimes.values():
-            runtime.close()
+        if owns_worker_runtimes:
+            close_worker_runtimes(runtimes)
     status = _refresh_job(ledger, job_id)
     return {
         **status, "processed": processed, "external_requests": external_requests,

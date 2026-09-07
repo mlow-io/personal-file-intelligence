@@ -11,6 +11,7 @@ import pfi.jobs as jobs_module
 from pfi.db import Ledger
 from pfi.jobs import (
     cancel_job,
+    close_worker_runtimes,
     create_evidence_job,
     execute_provider_request,
     import_external_results,
@@ -256,6 +257,37 @@ def test_persistent_batch_intersects_provider_and_profile_queue_limits() -> None
     assert jobs_module._batch_bounds(resources, profile="interactive", limits=None)[0] == 8
     with pytest.raises(ValueError, match="positive"):
         jobs_module._batch_bounds(resources, profile="balanced", limits={"max_queue_items": 0})
+
+
+def test_executor_session_reuses_one_persistent_worker_across_jobs(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "one.txt").write_text("one", encoding="utf-8")
+    (root / "two.txt").write_text("two", encoding="utf-8")
+    stub = Path(__file__).parents[1] / "examples" / "providers" / "persistent_stub.py"
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        scan = scan_root(ledger, root, hash_all=True)
+        file_ids = [row["file_id"] for row in ledger.connection.execute(
+            "SELECT file_id FROM files ORDER BY relative_path"
+        )]
+        selections = [create_selection(ledger, file_ids=[file_id], root_id=scan["root_id"], query={"test": file_id}) for file_id in file_ids]
+        register_workflow(ledger, {"schema_version": 1, "name": "session", "version": "1", "requirements": [{"kind": "fixture.session"}]})
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "session", "adapter": "persistent-jsonl",
+            "capabilities": [{"kind": "fixture.session"}],
+            "config": {"command": [sys.executable, str(stub)], "timeout_seconds": 5},
+            "resources": {"max_batch_items": 4, "max_batch_input_bytes": 1048576, "estimated_model_bytes": 1, "estimated_peak_item_bytes": 1},
+        })
+        register_policy(ledger, {"name": "session", "version": "1", "tiers": [{"provider": "session", "kinds": ["fixture.session"]}]})
+        jobs = [create_evidence_job(ledger, workflow="session", policy="session", selection_id=item["selection_id"]) for item in selections]
+        runtimes: dict[str, object] = {}
+        try:
+            for job in jobs:
+                assert run_job(ledger, job["job_id"], worker_id="pytest", worker_runtimes=runtimes)["state"] == "completed"
+        finally:
+            close_worker_runtimes(runtimes)  # type: ignore[arg-type]
+        attempts = [json.loads(row["measurements_json"]) for row in ledger.connection.execute("SELECT measurements_json FROM job_attempts ORDER BY started_at")]
+        assert [item["persistent_worker_start_count"] for item in attempts] == [1, 1]
 
 
 def test_unexpected_job_exception_closes_persistent_worker(
