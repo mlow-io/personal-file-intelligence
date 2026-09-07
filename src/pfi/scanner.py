@@ -315,6 +315,7 @@ def scan_root(
     errors: list[dict[str, str]] = []
     traversal_incomplete = False
     last_relative_path: str | None = None
+    checkpoint_file_ids: list[str] = []
 
     def record_error(path_value: str, kind: str, error: BaseException | str) -> None:
         nonlocal error_count
@@ -327,6 +328,7 @@ def scan_root(
         record_error(getattr(error, "filename", None) or str(root_path), "enumeration", error)
 
     def checkpoint() -> None:
+        nonlocal checkpoint_file_ids
         ledger.connection.execute(
             """
             UPDATE scans SET discovered_count=?, hashed_count=?, error_count=?,
@@ -364,10 +366,12 @@ def scan_root(
                 "discovered_count": discovered,
                 "hashed_count": hashed,
                 "last_relative_path": last_relative_path,
+                "file_ids": list(checkpoint_file_ids),
                 # A checkpoint is an observation of committed work, never a
                 # claim that traversal is complete or disappearance-safe.
                 "enumeration_complete": False,
             })
+        checkpoint_file_ids = []
 
     try:
         for directory, dirnames, filenames in os.walk(
@@ -498,6 +502,7 @@ def scan_root(
                 if existing is None or existing["relative_path"] != relative:
                     ledger.refresh_fts(file_id, absolute.name, relative)
                 last_relative_path = relative
+                checkpoint_file_ids.append(file_id)
                 discovered += 1
                 if discovered % batch_size == 0:
                     checkpoint()

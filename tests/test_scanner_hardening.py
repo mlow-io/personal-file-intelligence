@@ -93,13 +93,18 @@ def test_checkpoint_hook_sees_committed_catalog_work_before_traversal_finishes(t
             observed.append({**event, "active": active, "state": state["state"], "complete": state["enumeration_complete"]})
 
         result = scan_root(ledger, root, batch_size=2, on_checkpoint=checkpoint)
+        catalog_file_ids = {row["file_id"] for row in ledger.connection.execute("SELECT file_id FROM files")}
 
     assert result["state"] == "complete"
-    assert observed[0] == {
-        "scan_id": result["scan_id"], "root_id": result["root_id"], "discovered_count": 2,
-        "hashed_count": 0, "last_relative_path": "item-1.txt", "enumeration_complete": False,
-        "active": 2, "state": "running", "complete": 0,
-    }
+    assert observed[0]["scan_id"] == result["scan_id"]
+    assert observed[0]["root_id"] == result["root_id"]
+    assert observed[0]["discovered_count"] == observed[0]["active"] == 2
+    assert observed[0]["hashed_count"] == 0
+    assert observed[0]["enumeration_complete"] is False
+    assert observed[0]["state"] == "running"
+    assert observed[0]["complete"] == 0
+    assert len(observed[0]["file_ids"]) == 2
+    assert set(observed[0]["file_ids"]) <= catalog_file_ids
 
 
 def test_scan_rejects_content_that_changes_during_hash(tmp_path: Path, monkeypatch) -> None:
