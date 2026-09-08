@@ -8,7 +8,13 @@ import pfi.pipeline as pipeline_module
 from pfi.db import Ledger
 from pfi.evidence import put_artifact
 from pfi.knowledge import build_near_duplicate_relationships
-from pfi.pipeline import baseline_index, pipeline_run_details
+from pfi.pipeline import (
+    baseline_index,
+    list_pipeline_releases,
+    pipeline_run_details,
+    register_pipeline_release,
+)
+from pfi.search import create_selection
 
 
 def _steps(result: dict) -> dict[str, dict]:
@@ -134,4 +140,50 @@ def test_pipeline_schema_has_run_step_and_attempt_history(tmp_path: Path) -> Non
                 "SELECT name FROM sqlite_master WHERE type='table'"
             )
         }
-        assert {"pipeline_runs", "pipeline_steps", "pipeline_step_attempts"} <= tables
+        assert {
+            "pipeline_runs", "pipeline_steps", "pipeline_step_attempts", "pipeline_releases"
+        } <= tables
+
+
+def test_pipeline_microbatch_release_registry_is_idempotent_and_distinct(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "one.txt").write_text("one", encoding="utf-8")
+    (root / "two.txt").write_text("two", encoding="utf-8")
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        run = baseline_index(ledger, root)
+        run_id = run["run"]["run_id"]
+        catalog = _steps(run)["catalog"]
+        root_id = run["run"]["root_ids"][0]
+        file_ids = [
+            row["file_id"] for row in ledger.connection.execute(
+                "SELECT file_id FROM files WHERE root_id=? ORDER BY relative_path", (root_id,)
+            ).fetchall()
+        ]
+        first_selection = create_selection(
+            ledger, file_ids=[file_ids[0]], root_id=root_id,
+            query={"type": "stream-release-fixture", "batch": 1},
+        )
+        checkpoint = {"scan_id": catalog["handle_id"], "file_ids": [file_ids[0]]}
+        first = register_pipeline_release(
+            ledger, run_id=run_id, step_id=catalog["step_id"], scan_id=catalog["handle_id"],
+            checkpoint_identity=checkpoint, selection_id=first_selection["selection_id"],
+        )
+        reused = register_pipeline_release(
+            ledger, run_id=run_id, step_id=catalog["step_id"], scan_id=catalog["handle_id"],
+            checkpoint_identity=checkpoint, selection_id=first_selection["selection_id"],
+        )
+        second_selection = create_selection(
+            ledger, file_ids=[file_ids[1]], root_id=root_id,
+            query={"type": "stream-release-fixture", "batch": 2},
+        )
+        second = register_pipeline_release(
+            ledger, run_id=run_id, step_id=catalog["step_id"], scan_id=catalog["handle_id"],
+            checkpoint_identity={"scan_id": catalog["handle_id"], "file_ids": [file_ids[1]]},
+            selection_id=second_selection["selection_id"],
+        )
+        assert reused["release_id"] == first["release_id"]
+        assert second["release_id"] != first["release_id"]
+        assert {release["release_id"] for release in list_pipeline_releases(ledger, run_id)} == {
+            first["release_id"], second["release_id"],
+        }

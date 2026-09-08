@@ -168,6 +168,104 @@ def _step_row(ledger: Ledger, run_id: str, name: str) -> Any:
     return row
 
 
+def register_pipeline_release(
+    ledger: Ledger,
+    *,
+    run_id: str,
+    step_id: str,
+    scan_id: str,
+    checkpoint_identity: dict[str, Any],
+    selection_id: str,
+    job_id: str | None = None,
+) -> dict[str, Any]:
+    """Persist or reuse one immutable microbatch release owned by a pipeline step.
+
+    The caller supplies only the committed checkpoint identity (normally scan id,
+    ordered file ids, and counters).  Its canonical hash is the idempotency key;
+    the registry deliberately does not retain provider request objects.
+    """
+    if not checkpoint_identity:
+        raise ValueError("pipeline release requires a non-empty checkpoint identity")
+    checkpoint_hash = stable_hash(checkpoint_identity)
+    step = ledger.connection.execute(
+        "SELECT run_id FROM pipeline_steps WHERE step_id=?", (step_id,)
+    ).fetchone()
+    if step is None or step["run_id"] != run_id:
+        raise ValueError("pipeline release step does not belong to the requested run")
+    scan = ledger.connection.execute(
+        "SELECT root_id FROM scans WHERE scan_id=?", (scan_id,)
+    ).fetchone()
+    if scan is None:
+        raise ValueError(f"unknown pipeline release scan: {scan_id}")
+    selection = ledger.connection.execute(
+        "SELECT root_id FROM selections WHERE selection_id=?", (selection_id,)
+    ).fetchone()
+    if selection is None:
+        raise ValueError(f"unknown pipeline release selection: {selection_id}")
+    if selection["root_id"] != scan["root_id"]:
+        raise ValueError("pipeline release selection is outside the scan root")
+    if job_id is not None and ledger.connection.execute(
+        "SELECT 1 FROM jobs WHERE job_id=?", (job_id,)
+    ).fetchone() is None:
+        raise ValueError(f"unknown pipeline release job: {job_id}")
+
+    now = utc_now()
+    with ledger.transaction() as connection:
+        existing = connection.execute(
+            """
+            SELECT * FROM pipeline_releases
+            WHERE step_id=? AND scan_id=? AND checkpoint_hash=?
+            """,
+            (step_id, scan_id, checkpoint_hash),
+        ).fetchone()
+        if existing is not None:
+            if existing["selection_id"] != selection_id or existing["job_id"] != job_id:
+                raise ValueError("pipeline release identity is already bound to different durable objects")
+            return dict(existing)
+        release_id = str(uuid.uuid4())
+        connection.execute(
+            """
+            INSERT INTO pipeline_releases(
+                release_id, run_id, step_id, scan_id, checkpoint_hash, selection_id,
+                job_id, state, created_at, updated_at
+            ) VALUES(?, ?, ?, ?, ?, ?, ?, 'registered', ?, ?)
+            """,
+            (
+                release_id, run_id, step_id, scan_id, checkpoint_hash, selection_id,
+                job_id, now, now,
+            ),
+        )
+    return {
+        "release_id": release_id,
+        "run_id": run_id,
+        "step_id": step_id,
+        "scan_id": scan_id,
+        "checkpoint_hash": checkpoint_hash,
+        "selection_id": selection_id,
+        "job_id": job_id,
+        "state": "registered",
+        "created_at": now,
+        "updated_at": now,
+    }
+
+
+def list_pipeline_releases(
+    ledger: Ledger, run_id: str, *, limit: int = 100,
+) -> list[dict[str, Any]]:
+    """Return compact durable release records in creation order for one run."""
+    if not 1 <= limit <= 1000:
+        raise ValueError("pipeline release limit must be between 1 and 1000")
+    return [
+        dict(row) for row in ledger.connection.execute(
+            """
+            SELECT * FROM pipeline_releases WHERE run_id=?
+            ORDER BY created_at, release_id LIMIT ?
+            """,
+            (run_id, limit),
+        ).fetchall()
+    ]
+
+
 def _set_run_state(
     ledger: Ledger, run_id: str, state: str, *, error: str | None = None
 ) -> None:

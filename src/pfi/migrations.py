@@ -1064,6 +1064,31 @@ MIGRATIONS: tuple[Migration, ...] = (
         END;
         """,
     ),
+    Migration(
+        version=19,
+        name="durable pipeline microbatch release registry",
+        sql=r"""
+        CREATE TABLE IF NOT EXISTS pipeline_releases (
+            release_id TEXT PRIMARY KEY,
+            run_id TEXT NOT NULL REFERENCES pipeline_runs(run_id),
+            step_id TEXT NOT NULL REFERENCES pipeline_steps(step_id),
+            scan_id TEXT NOT NULL REFERENCES scans(scan_id),
+            checkpoint_hash TEXT NOT NULL,
+            selection_id TEXT NOT NULL REFERENCES selections(selection_id),
+            job_id TEXT REFERENCES jobs(job_id),
+            state TEXT NOT NULL CHECK(state IN (
+                'registered', 'dispatched', 'running', 'complete', 'partial', 'failed'
+            )),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE(step_id, scan_id, checkpoint_hash)
+        );
+        CREATE INDEX IF NOT EXISTS idx_pipeline_releases_run_step
+            ON pipeline_releases(run_id, step_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_pipeline_releases_job
+            ON pipeline_releases(job_id);
+        """,
+    ),
 )
 
 
