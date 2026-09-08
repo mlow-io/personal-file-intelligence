@@ -46,6 +46,33 @@ def test_baseline_index_is_durable_and_reuses_unchanged_work(tmp_path: Path) -> 
         ).fetchone()[0] == 1
 
 
+def test_baseline_releases_only_hash_ready_committed_catalog_microbatches(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "one.txt").write_text("one", encoding="utf-8")
+    (root / "two.txt").write_text("two", encoding="utf-8")
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        checkpoints: list[dict] = []
+
+        def observe(checkpoint: dict) -> None:
+            assert checkpoint["enumeration_complete"] is False
+            assert len(checkpoint["file_ids"]) == 1
+            assert checkpoint["hash_ready_file_ids"] == checkpoint["file_ids"]
+            row = ledger.connection.execute(
+                "SELECT content_sha256 FROM files WHERE file_id=?",
+                (checkpoint["file_ids"][0],),
+            ).fetchone()
+            assert row is not None and row["content_sha256"] is not None
+            checkpoints.append(checkpoint)
+
+        result = baseline_index(
+            ledger, root, catalog_batch_size=1, on_catalog_checkpoint=observe
+        )
+        assert result["run"]["state"] == "complete"
+        assert len(checkpoints) == 2
+        assert _steps(result)["hash"]["result"]["hashed_count"] == 0
+
+
 def test_baseline_resume_retries_only_incomplete_stage_and_downstream(
     tmp_path: Path, monkeypatch
 ) -> None:

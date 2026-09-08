@@ -196,6 +196,27 @@ def test_schema_contains_durable_scan_generation_fields(tmp_path: Path) -> None:
         assert {"materialization_state", "materialization_checked_at"} <= file_columns
 
 
+def test_targeted_hashing_only_processes_committed_microbatch_file_ids(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "first.txt").write_text("first", encoding="utf-8")
+    (root / "second.txt").write_text("second", encoding="utf-8")
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        scan = scan_root(ledger, root, batch_size=2)
+        rows = ledger.connection.execute(
+            "SELECT file_id, relative_path, content_sha256 FROM files ORDER BY relative_path"
+        ).fetchall()
+        result = hash_files(
+            ledger, root_id=scan["root_id"], file_ids=[rows[0]["file_id"]]
+        )
+        assert result["hashed_count"] == 1
+        current = ledger.connection.execute(
+            "SELECT relative_path, content_sha256 FROM files ORDER BY relative_path"
+        ).fetchall()
+        assert current[0]["content_sha256"] is not None
+        assert current[1]["content_sha256"] is None
+
+
 def test_existing_v8_scan_history_migrates_without_losing_completion(tmp_path: Path) -> None:
     database = tmp_path / "state" / "ledger.sqlite3"
     database.parent.mkdir()

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -569,6 +570,7 @@ def baseline_index(
     max_pairwise_comparisons: int = 2_000_000,
     max_media_items: int = 5_000,
     resource_profile: str = "balanced",
+    on_catalog_checkpoint: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Run or resume the fixed, bounded baseline-index stage sequence."""
     if resume_run_id:
@@ -629,6 +631,33 @@ def baseline_index(
                 ledger, run_id, "catalog", handle_type="scan", handle_id=scan_id
             )
             try:
+                def release_catalog_checkpoint(checkpoint: dict[str, Any]) -> None:
+                    """Hash a committed catalog batch before releasing downstream work."""
+                    file_ids = list(checkpoint.get("file_ids", []))
+                    if not file_ids or on_catalog_checkpoint is None:
+                        return
+                    hash_result = hash_files(
+                        ledger,
+                        root_id=root_id,
+                        file_ids=file_ids,
+                        hydration_policy=str(spec["hydration_policy"]),
+                    )
+                    hash_ready_file_ids = [
+                        file_id for file_id in file_ids
+                        if (row := ledger.connection.execute(
+                            """
+                            SELECT content_sha256 FROM files
+                            WHERE file_id=? AND root_id=? AND status='active'
+                            """,
+                            (file_id, root_id),
+                        ).fetchone()) is not None and row["content_sha256"] is not None
+                    ]
+                    on_catalog_checkpoint({
+                        **checkpoint,
+                        "hash": hash_result,
+                        "hash_ready_file_ids": hash_ready_file_ids,
+                    })
+
                 result = scan_root(
                     ledger,
                     spec["root"],
@@ -639,6 +668,7 @@ def baseline_index(
                     worker_id=worker_id,
                     lease_seconds=int(spec["lease_seconds"]),
                     scan_id=scan_id,
+                    on_checkpoint=release_catalog_checkpoint if on_catalog_checkpoint else None,
                 )
                 state = "complete" if result["state"] == "complete" else "partial"
                 _finish_step(ledger, step["step_id"], attempt_id, state, result=result)

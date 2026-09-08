@@ -4,7 +4,7 @@ import os
 import stat as stat_module
 import uuid
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -681,6 +681,7 @@ def hash_files(
     ledger: Ledger,
     *,
     root_id: str | None = None,
+    file_ids: Sequence[str] | None = None,
     limit: int | None = None,
     page_size: int = 250,
     hydration_policy: str = "local_only",
@@ -693,6 +694,8 @@ def hash_files(
         raise ValueError("page_size must be between 1 and 5000")
     if audit_rehash_limit < 0:
         raise ValueError("audit_rehash_limit must be non-negative")
+    if file_ids is not None and audit_rehash_limit:
+        raise ValueError("targeted hashing does not support audit rehash")
 
     hashed = 0
     audited = 0
@@ -758,14 +761,35 @@ def hash_files(
         ):
             process(row, audit=True)
 
-    for row in _paged_file_rows(
-        ledger,
-        predicate="f.content_sha256 IS NULL",
-        root_id=root_id,
-        page_size=page_size,
-        limit=limit,
-    ):
-        process(row, audit=False)
+    if file_ids is not None:
+        target_ids = list(dict.fromkeys(file_ids))
+        if limit is not None:
+            target_ids = target_ids[:limit]
+        for file_id in target_ids:
+            params: list[Any] = [file_id]
+            root_predicate = ""
+            if root_id:
+                root_predicate = " AND f.root_id=?"
+                params.append(root_id)
+            row = ledger.connection.execute(
+                f"""
+                SELECT f.*, r.path AS root_path
+                FROM files f JOIN roots r ON r.root_id=f.root_id
+                WHERE f.file_id=? AND f.status='active' AND f.content_sha256 IS NULL{root_predicate}
+                """,
+                params,
+            ).fetchone()
+            if row is not None:
+                process(row, audit=False)
+    else:
+        for row in _paged_file_rows(
+            ledger,
+            predicate="f.content_sha256 IS NULL",
+            root_id=root_id,
+            page_size=page_size,
+            limit=limit,
+        ):
+            process(row, audit=False)
 
     return {
         "schema_version": 2,
