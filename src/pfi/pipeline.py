@@ -267,6 +267,48 @@ def list_pipeline_releases(
     ]
 
 
+def find_pipeline_release(
+    ledger: Ledger,
+    *,
+    step_id: str,
+    scan_id: str,
+    checkpoint_identity: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Find one release by its immutable, canonical checkpoint identity."""
+    if not checkpoint_identity:
+        raise ValueError("pipeline release requires a non-empty checkpoint identity")
+    row = ledger.connection.execute(
+        """
+        SELECT * FROM pipeline_releases
+        WHERE step_id=? AND scan_id=? AND checkpoint_hash=?
+        """,
+        (step_id, scan_id, stable_hash(checkpoint_identity)),
+    ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def set_pipeline_release_state(
+    ledger: Ledger, release_id: str, state: str,
+) -> dict[str, Any]:
+    """Advance the mutable execution receipt without changing release inputs."""
+    if state not in {"registered", "dispatched", "running", "complete", "partial", "failed"}:
+        raise ValueError(f"unsupported pipeline release state: {state}")
+    with ledger.transaction() as connection:
+        row = connection.execute(
+            "SELECT * FROM pipeline_releases WHERE release_id=?", (release_id,)
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"unknown pipeline release: {release_id}")
+        connection.execute(
+            "UPDATE pipeline_releases SET state=?, updated_at=? WHERE release_id=?",
+            (state, utc_now(), release_id),
+        )
+        updated = connection.execute(
+            "SELECT * FROM pipeline_releases WHERE release_id=?", (release_id,)
+        ).fetchone()
+    return dict(updated)
+
+
 def _set_run_state(
     ledger: Ledger, run_id: str, state: str, *, error: str | None = None
 ) -> None:

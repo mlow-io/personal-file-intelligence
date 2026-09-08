@@ -4,16 +4,29 @@ import json
 import sys
 from pathlib import Path
 
+import pfi.runs as runs_module
 from pfi.db import Ledger
 from pfi.jobs import register_policy, register_provider
 from pfi.knowledge import register_workflow
 from pfi.runs import _streaming_admission, run_spec
 
 
-def test_runspec_composes_baseline_and_workflow_with_stable_handles(tmp_path: Path) -> None:
+def test_runspec_composes_baseline_and_workflow_with_stable_handles(
+    tmp_path: Path, monkeypatch,
+) -> None:
     root = tmp_path / "root"
     root.mkdir()
     (root / "note.txt").write_text("bounded orchestration", encoding="utf-8")
+    real_run_job = runs_module.run_job
+    scan_states: list[str] = []
+
+    def observe_streaming_run(*args, **kwargs):
+        scan_states.extend(
+            row["state"] for row in args[0].connection.execute("SELECT state FROM scans").fetchall()
+        )
+        return real_run_job(*args, **kwargs)
+
+    monkeypatch.setattr(runs_module, "run_job", observe_streaming_run)
     with Ledger(tmp_path / "ledger.sqlite3") as ledger:
         register_workflow(ledger, {
             "schema_version": 1, "name": "documents", "version": "1",
@@ -46,13 +59,21 @@ def test_runspec_composes_baseline_and_workflow_with_stable_handles(tmp_path: Pa
         assert result["run"]["state"] == "complete"
         assert [(step["name"], step["handle_type"]) for step in result["steps"]] == [
             ("index:0", "pipeline-run"),
-            ("workflow:0:0", "job"),
+            ("workflow:0:0", "pipeline-release-registry"),
         ]
+        assert scan_states == ["running"]
         admission = result["steps"][0]["result"]["streaming_admission"]
         assert admission["eligible"] is True
         assert admission["preview"]["file_count"] == 1
         assert ledger.connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 1
         job_count = ledger.connection.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+        releases = ledger.connection.execute(
+            "SELECT state, selection_id, job_id FROM pipeline_releases"
+        ).fetchall()
+        assert len(releases) == 1
+        assert dict(releases[0])["state"] == "complete"
+        assert dict(releases[0])["selection_id"] is not None
+        assert dict(releases[0])["job_id"] is not None
         resumed = run_spec(ledger, resume_run_id=result["run"]["run_id"], worker_id="pytest")
         assert resumed["run"]["state"] == "complete"
         assert ledger.connection.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == job_count

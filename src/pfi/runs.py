@@ -23,8 +23,13 @@ from .pipeline import (
     _set_run_state,
     _set_step_handle,
     baseline_index,
+    find_pipeline_release,
+    list_pipeline_releases,
     pipeline_run_details,
+    register_pipeline_release,
+    set_pipeline_release_state,
 )
+from .search import create_selection
 from .util import canonical_json, normalized_path, stable_hash, utc_now
 
 
@@ -122,6 +127,8 @@ def _streaming_admission(path: str, limits: dict[str, int]) -> dict[str, Any]:
         reasons.append("root preview was truncated")
     if preview["inaccessible_count"]:
         reasons.append("root preview has inaccessible entries")
+    if preview["placeholder_count"]:
+        reasons.append("root preview has placeholder material")
     if requested_file_limit is not None and preview["file_count"] > requested_file_limit:
         reasons.append(
             f"root preview has {preview['file_count']} files above RunSpec max_files {requested_file_limit}"
@@ -141,6 +148,45 @@ def _streaming_admission(path: str, limits: dict[str, int]) -> dict[str, Any]:
             )
         },
     }
+
+
+def _release_result_state(job_state: str) -> str:
+    if job_state == "completed":
+        return "complete"
+    if job_state == "failed":
+        return "failed"
+    return "partial"
+
+
+def _run_pipeline_release(
+    ledger: Ledger,
+    release: dict[str, Any],
+    *,
+    worker_id: str,
+    resource_profile: str,
+    limits: dict[str, int],
+    worker_runtimes: dict[str, PersistentJSONLWorker],
+) -> dict[str, Any]:
+    """Run one already-persisted release without recreating its selection or job."""
+    job_id = release["job_id"]
+    if not job_id:
+        raise ValueError(f"pipeline release {release['release_id']} has no durable job")
+    set_pipeline_release_state(ledger, release["release_id"], "running")
+    try:
+        result = run_job(
+            ledger, job_id, worker_id=worker_id, resource_profile=resource_profile,
+            resource_limits={
+                key: value for key, value in limits.items()
+                if key in {"max_item_input_bytes", "max_declared_peak_bytes"}
+            },
+            worker_runtimes=worker_runtimes,
+        )
+    except Exception:
+        set_pipeline_release_state(ledger, release["release_id"], "failed")
+        raise
+    state = _release_result_state(result["state"])
+    updated = set_pipeline_release_state(ledger, release["release_id"], state)
+    return {"release": updated, "job": result}
 
 
 def _run_spec(
@@ -179,6 +225,73 @@ def _run_spec(
             if spec.get("index_profile", "baseline") == "baseline" and spec.get("workflows")
             else None
         )
+        streaming_enabled = bool(streaming_admission and streaming_admission["eligible"])
+        streaming_fallback_required = False
+
+        def release_catalog_checkpoint(checkpoint: dict[str, Any]) -> None:
+            """Create and run one immutable workflow release per hash-ready batch."""
+            nonlocal streaming_fallback_required
+            file_ids = list(checkpoint.get("hash_ready_file_ids", []))
+            if set(file_ids) != set(checkpoint.get("file_ids", [])):
+                # A stale, unreadable, or placeholder source stays on the
+                # established whole-root path.  Do not call it completed just
+                # because other members of this committed batch were ready.
+                streaming_fallback_required = True
+            if not file_ids:
+                return
+            for workflow_index, workflow in enumerate(spec.get("workflows", [])):
+                workflow_name = f"workflow:{root_index}:{workflow_index}"
+                workflow_step = ledger.connection.execute(
+                    "SELECT * FROM pipeline_steps WHERE run_id=? AND name=?",
+                    (run_id, workflow_name),
+                ).fetchone()
+                if workflow_step is None:
+                    raise RuntimeError(f"RunSpec workflow step is missing: {workflow_name}")
+                identity = {
+                    "scan_id": checkpoint["scan_id"],
+                    "file_ids": file_ids,
+                    "workflow": workflow["name"],
+                    "workflow_version": workflow.get("version"),
+                    "policy": workflow["policy"],
+                }
+                release = find_pipeline_release(
+                    ledger,
+                    step_id=workflow_step["step_id"],
+                    scan_id=checkpoint["scan_id"],
+                    checkpoint_identity=identity,
+                )
+                if release is None:
+                    selection = create_selection(
+                        ledger,
+                        file_ids=file_ids,
+                        root_id=checkpoint["root_id"],
+                        query={
+                            "type": "runspec-stream-release",
+                            "run_id": run_id,
+                            "step_id": workflow_step["step_id"],
+                            "checkpoint_hash": stable_hash(identity),
+                        },
+                    )
+                    job = create_evidence_job(
+                        ledger,
+                        workflow=workflow["name"], workflow_version=workflow.get("version"),
+                        policy=workflow["policy"], selection_id=selection["selection_id"],
+                    )
+                    release = register_pipeline_release(
+                        ledger,
+                        run_id=run_id,
+                        step_id=workflow_step["step_id"],
+                        scan_id=checkpoint["scan_id"],
+                        checkpoint_identity=identity,
+                        selection_id=selection["selection_id"],
+                        job_id=job["job_id"],
+                    )
+                _run_pipeline_release(
+                    ledger, release, worker_id=worker_id,
+                    resource_profile=spec["resource_profile"], limits=limits,
+                    worker_runtimes=worker_runtimes,
+                )
+
         if spec.get("index_profile", "baseline") == "baseline":
             name = f"index:{root_index}"
             step = ledger.connection.execute(
@@ -198,6 +311,9 @@ def _run_spec(
                             max_pairwise_comparisons=limits.get("max_pairwise_comparisons", 2_000_000),
                             max_media_items=limits.get("max_media_items", 5_000),
                             resource_profile=spec["resource_profile"],
+                            on_catalog_checkpoint=(
+                                release_catalog_checkpoint if streaming_enabled else None
+                            ),
                         )
                         _set_step_handle(
                             ledger, step["step_id"], attempt_id,
@@ -241,6 +357,55 @@ def _run_spec(
                 "SELECT * FROM pipeline_steps WHERE run_id=? AND name=?", (run_id, name)
             ).fetchone()
             if step["state"] == "complete":
+                continue
+            if streaming_enabled and not streaming_fallback_required:
+                step, attempt_id = _begin_step(
+                    ledger, run_id, name,
+                    handle_type=step["handle_type"], handle_id=step["handle_id"],
+                )
+                try:
+                    releases = [
+                        release for release in list_pipeline_releases(ledger, run_id)
+                        if release["step_id"] == step["step_id"]
+                    ]
+                    for release in releases:
+                        if release["state"] != "complete":
+                            _run_pipeline_release(
+                                ledger, release, worker_id=worker_id,
+                                resource_profile=spec["resource_profile"], limits=limits,
+                                worker_runtimes=worker_runtimes,
+                            )
+                    releases = [
+                        release for release in list_pipeline_releases(ledger, run_id)
+                        if release["step_id"] == step["step_id"]
+                    ]
+                    states: dict[str, int] = {}
+                    for release in releases:
+                        states[release["state"]] = states.get(release["state"], 0) + 1
+                    state = "complete" if not releases or states == {"complete": len(releases)} else "partial"
+                    _set_step_handle(
+                        ledger, step["step_id"], attempt_id,
+                        handle_type="pipeline-release-registry", handle_id=run_id,
+                    )
+                    _finish_step(
+                        ledger, step["step_id"], attempt_id, state,
+                        result={
+                            "release_count": len(releases),
+                            "release_states": states,
+                            "streaming_admission": streaming_admission,
+                        },
+                    )
+                    if state != "complete":
+                        failures.append(f"{name}: streaming releases {states}")
+                        if spec.get("failure_policy", "stop") == "stop":
+                            _set_run_state(ledger, run_id, "failed", error=failures[-1])
+                            return pipeline_run_details(ledger, run_id)
+                except Exception as exc:
+                    _finish_step(ledger, step["step_id"], attempt_id, "failed", error=str(exc))
+                    failures.append(f"{name}: {exc}")
+                    if spec.get("failure_policy", "stop") == "stop":
+                        _set_run_state(ledger, run_id, "failed", error=str(exc))
+                        return pipeline_run_details(ledger, run_id)
                 continue
             step, attempt_id = _begin_step(
                 ledger, run_id, name,
