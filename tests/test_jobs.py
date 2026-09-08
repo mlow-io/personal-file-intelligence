@@ -68,6 +68,98 @@ def test_builtin_provider_job_is_resumable_and_completes(tmp_path: Path) -> None
         assert run_job(ledger, job["job_id"], worker_id="pytest")["processed"] == 0
 
 
+def test_item_completion_callback_observes_committed_evidence(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "note.txt").write_text("durable callback fixture", encoding="utf-8")
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        _, selection_id = _fixture(ledger, root)
+        register_workflow(ledger, {
+            "schema_version": 1, "name": "callback-text", "version": "1",
+            "requirements": [{"kind": "text.extract"}],
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "native", "adapter": "builtin-text",
+            "capabilities": [{"kind": "text.extract"}], "config": {},
+        })
+        register_policy(ledger, {
+            "name": "local", "version": "1",
+            "tiers": [{"provider": "native", "kinds": ["text.extract"]}],
+        })
+        job = create_evidence_job(
+            ledger, workflow="callback-text", policy="local", selection_id=selection_id
+        )
+        events: list[dict[str, str | None]] = []
+
+        def observe(event: dict[str, str | None]) -> None:
+            row = ledger.connection.execute(
+                "SELECT state, artifact_id FROM job_items WHERE item_id=?",
+                (event["job_item_id"],),
+            ).fetchone()
+            assert row is not None
+            assert dict(row) == {"state": "completed", "artifact_id": event["artifact_id"]}
+            artifact = ledger.connection.execute(
+                "SELECT 1 FROM artifacts WHERE artifact_id=?", (event["artifact_id"],)
+            ).fetchone()
+            assert artifact is not None
+            events.append(event)
+            raise RuntimeError("downstream scheduler unavailable")
+
+        result = run_job(
+            ledger, job["job_id"], worker_id="pytest", on_item_complete=observe
+        )
+        assert len(events) == 1
+        assert events[0]["job_id"] == job["job_id"]
+        assert events[0]["kind"] == "text.extract"
+        assert events[0]["state"] == "completed"
+        assert events[0]["artifact_id"] is not None
+        assert result["completion_callback_errors"] == [{
+            "job_item_id": events[0]["job_item_id"],
+            "error": "downstream scheduler unavailable",
+        }]
+        assert ledger.connection.execute(
+            "SELECT state FROM job_items WHERE item_id=?", (events[0]["job_item_id"],)
+        ).fetchone()["state"] == "completed"
+
+
+def test_item_completion_callback_does_not_fire_before_failed_transaction(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "note.txt").write_text("rollback callback fixture", encoding="utf-8")
+    with Ledger(tmp_path / "state" / "ledger.sqlite3") as ledger:
+        _, selection_id = _fixture(ledger, root)
+        register_workflow(ledger, {
+            "schema_version": 1, "name": "callback-rollback", "version": "1",
+            "requirements": [{"kind": "text.extract"}],
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "native", "adapter": "builtin-text",
+            "capabilities": [{"kind": "text.extract"}], "config": {},
+        })
+        register_policy(ledger, {
+            "name": "local", "version": "1",
+            "tiers": [{"provider": "native", "kinds": ["text.extract"]}],
+        })
+        job = create_evidence_job(
+            ledger, workflow="callback-rollback", policy="local", selection_id=selection_id
+        )
+        events: list[dict[str, str | None]] = []
+
+        def fail_at(name: str) -> None:
+            if name == "artifact":
+                raise ValueError("forced completion rollback")
+
+        monkeypatch.setattr(jobs_module, "_completion_checkpoint", fail_at)
+        result = run_job(
+            ledger, job["job_id"], worker_id="pytest", on_item_complete=events.append
+        )
+        assert events == []
+        assert result["state"] == "failed"
+        assert ledger.connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 0
+
+
 def test_builtin_text_refuses_same_metadata_content_change(tmp_path: Path) -> None:
     root = tmp_path / "root"
     root.mkdir()

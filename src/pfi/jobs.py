@@ -8,7 +8,7 @@ import uuid
 from array import array
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .db import Ledger
 from .cloud import execute_cloud_json
@@ -1295,6 +1295,46 @@ def _refresh_job(ledger: Ledger, job_id: str) -> dict[str, Any]:
     return {"job_id": job_id, "state": state, "counts": counts, "total_items": total}
 
 
+def _committed_item_event(ledger: Ledger, item_id: str) -> dict[str, str | None]:
+    """Return the compact downstream-release event after an item transaction commits."""
+    row = ledger.connection.execute(
+        """
+        SELECT job_id, item_id, file_id, kind, state, artifact_id
+        FROM job_items WHERE item_id=?
+        """,
+        (item_id,),
+    ).fetchone()
+    if row is None:
+        raise ValueError(f"completed job item disappeared: {item_id}")
+    return {
+        "job_id": row["job_id"],
+        "job_item_id": row["item_id"],
+        "file_id": row["file_id"],
+        "kind": row["kind"],
+        "state": row["state"],
+        "artifact_id": row["artifact_id"],
+    }
+
+
+def _emit_committed_item(
+    ledger: Ledger,
+    item_id: str,
+    callback: Callable[[dict[str, str | None]], None] | None,
+    errors: list[dict[str, str]],
+) -> None:
+    """Notify a scheduler only after durable completion; callback failures are non-mutating."""
+    if callback is None:
+        return
+    event = _committed_item_event(ledger, item_id)
+    try:
+        callback(event)
+    except Exception as exc:
+        # The item and its evidence were committed before notification.  A
+        # transient scheduler failure must not turn durable success into a
+        # failed job item or roll back the completed transaction.
+        errors.append({"job_item_id": item_id, "error": str(exc)})
+
+
 def close_worker_runtimes(worker_runtimes: dict[str, PersistentJSONLWorker]) -> None:
     """Close an executor-owned persistent-worker session deterministically."""
     for runtime in worker_runtimes.values():
@@ -1307,11 +1347,13 @@ def run_job(
     resource_limits: dict[str, int] | None = None,
     allow_cloud_text: bool = False,
     worker_runtimes: dict[str, PersistentJSONLWorker] | None = None,
+    on_item_complete: Callable[[dict[str, str | None]], None] | None = None,
 ) -> dict[str, Any]:
     if ledger.connection.execute("SELECT 1 FROM jobs WHERE job_id=?", (job_id,)).fetchone() is None:
         raise ValueError(f"unknown job: {job_id}")
     processed = 0
     external_requests: list[dict[str, Any]] = []
+    completion_callback_errors: list[dict[str, str]] = []
     resource_pause: dict[str, Any] | None = None
     owns_worker_runtimes = worker_runtimes is None
     runtimes = worker_runtimes if worker_runtimes is not None else {}
@@ -1339,6 +1381,10 @@ def run_job(
                 for completed_item, result in completed:
                     try:
                         _finish_result(ledger, completed_item, result)
+                        _emit_committed_item(
+                            ledger, completed_item["item_id"], on_item_complete,
+                            completion_callback_errors,
+                        )
                     except (OSError, ValueError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
                         _finish_error(ledger, completed_item, exc)
                 for failed_item, error in errors:
@@ -1378,6 +1424,10 @@ def run_job(
                     external_requests.append(result["request"])
                 else:
                     _finish_result(ledger, item, result)
+                    _emit_committed_item(
+                        ledger, item["item_id"], on_item_complete,
+                        completion_callback_errors,
+                    )
             except ResourceAdmissionError as exc:
                 if exc.retryable:
                     _pause_for_resources(ledger, item, exc)
@@ -1394,6 +1444,7 @@ def run_job(
     return {
         **status, "processed": processed, "external_requests": external_requests,
         "resource_pause": resource_pause,
+        "completion_callback_errors": completion_callback_errors,
     }
 
 
