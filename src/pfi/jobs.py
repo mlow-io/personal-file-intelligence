@@ -426,15 +426,22 @@ def _materialize_reused_provenance(
         )
 
 
-def _claim_item(ledger: Ledger, job_id: str, worker_id: str, lease_seconds: int) -> dict[str, Any] | None:
-    recover_expired_leases(ledger, job_id)
+def _claim_item(
+    ledger: Ledger, job_id: str, worker_id: str, lease_seconds: int,
+    compatible_job_ids: tuple[str, ...] | None = None,
+) -> dict[str, Any] | None:
+    """Claim one item from an executor-owned, explicitly bounded job set."""
+    job_ids = compatible_job_ids or (job_id,)
+    placeholders = ", ".join("?" for _ in job_ids)
+    for candidate_job_id in job_ids:
+        recover_expired_leases(ledger, candidate_job_id)
     reusable = ledger.connection.execute(
-        """
+        f"""
         SELECT * FROM job_items
-        WHERE job_id=? AND state IN ('pending', 'blocked_dependency')
+        WHERE job_id IN ({placeholders}) AND state IN ('pending', 'blocked_dependency')
         ORDER BY created_at, item_id LIMIT 128
         """,
-        (job_id,),
+        job_ids,
     ).fetchall()
     for candidate in reusable:
         requirement = json.loads(candidate["requirement_json"])
@@ -454,7 +461,7 @@ def _claim_item(ledger: Ledger, job_id: str, worker_id: str, lease_seconds: int)
                     kind=candidate["kind"],
                     provider=candidate["provider_id"],
                     provider_release_id=candidate["provider_release_id"],
-                    job_id=job_id,
+                    job_id=candidate["job_id"],
                     max_total_segments=max_total_segments,
                 )
                 if artifact_id is not None:
@@ -488,11 +495,11 @@ def _claim_item(ledger: Ledger, job_id: str, worker_id: str, lease_seconds: int)
                     (str(exc), now, now, candidate["item_id"]),
                 )
     blocked = ledger.connection.execute(
-        """
+        f"""
         SELECT item_id, file_id, requirement_json FROM job_items
-        WHERE job_id=? AND state='blocked_dependency' ORDER BY created_at, item_id LIMIT 128
+        WHERE job_id IN ({placeholders}) AND state='blocked_dependency' ORDER BY created_at, item_id LIMIT 128
         """,
-        (job_id,),
+        job_ids,
     ).fetchall()
     for item in blocked:
         if _dependencies_ready(ledger, item["file_id"], json.loads(item["requirement_json"])):
@@ -503,11 +510,11 @@ def _claim_item(ledger: Ledger, job_id: str, worker_id: str, lease_seconds: int)
     ledger.connection.commit()
     with ledger.transaction() as connection:
         row = connection.execute(
-            """
-            SELECT * FROM job_items WHERE job_id=? AND state='pending'
+            f"""
+            SELECT * FROM job_items WHERE job_id IN ({placeholders}) AND state='pending'
             ORDER BY tier_index, created_at LIMIT 1
             """,
-            (job_id,),
+            job_ids,
         ).fetchone()
         if row is None:
             return None
@@ -583,7 +590,7 @@ def _batch_contract_key(requirement_json: str) -> str:
 
 def _claim_compatible_persistent_items(
     ledger: Ledger, first: dict[str, Any], *, worker_id: str, lease_seconds: int,
-    max_items: int, max_source_bytes: int,
+    max_items: int, max_source_bytes: int, compatible_job_ids: tuple[str, ...] | None = None,
 ) -> list[dict[str, Any]]:
     """Claim a bounded same-contract batch without weakening durable item state.
 
@@ -595,18 +602,20 @@ def _claim_compatible_persistent_items(
     selected = [first]
     used_bytes = int(first.get("byte_size") or 0)
     contract_key = _batch_contract_key(first["requirement_json"])
+    job_ids = compatible_job_ids or (first["job_id"],)
+    placeholders = ", ".join("?" for _ in job_ids)
     rows = ledger.connection.execute(
-        """
+        f"""
         SELECT ji.*, f.byte_size
         FROM job_items ji JOIN files f ON f.file_id=ji.file_id
-        WHERE ji.job_id=? AND ji.state='pending'
+        WHERE ji.job_id IN ({placeholders}) AND ji.state='pending'
           AND ji.provider_id=? AND ji.provider_release_id=? AND ji.kind=?
           AND ji.tier_index=? AND f.status='active'
         ORDER BY ji.created_at, ji.item_id
         LIMIT ?
         """,
         (
-            first["job_id"], first["provider_id"], first["provider_release_id"], first["kind"],
+            *job_ids, first["provider_id"], first["provider_release_id"], first["kind"],
             first["tier_index"], max(0, max_items - 1),
         ),
     ).fetchall()
@@ -1348,9 +1357,14 @@ def run_job(
     allow_cloud_text: bool = False,
     worker_runtimes: dict[str, PersistentJSONLWorker] | None = None,
     on_item_complete: Callable[[dict[str, str | None]], None] | None = None,
+    compatible_job_ids: tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
-    if ledger.connection.execute("SELECT 1 FROM jobs WHERE job_id=?", (job_id,)).fetchone() is None:
-        raise ValueError(f"unknown job: {job_id}")
+    job_ids = compatible_job_ids or (job_id,)
+    if job_id not in job_ids:
+        raise ValueError("compatible job set must include the requested job")
+    for candidate_job_id in job_ids:
+        if ledger.connection.execute("SELECT 1 FROM jobs WHERE job_id=?", (candidate_job_id,)).fetchone() is None:
+            raise ValueError(f"unknown job: {candidate_job_id}")
     processed = 0
     external_requests: list[dict[str, Any]] = []
     completion_callback_errors: list[dict[str, str]] = []
@@ -1359,7 +1373,9 @@ def run_job(
     runtimes = worker_runtimes if worker_runtimes is not None else {}
     try:
         while limit is None or processed < limit:
-            item = _claim_item(ledger, job_id, worker_id, lease_seconds)
+            item = _claim_item(
+                ledger, job_id, worker_id, lease_seconds, compatible_job_ids=job_ids,
+            )
             if item is None:
                 break
             resources = _persistent_resources(ledger, item)
@@ -1373,6 +1389,7 @@ def run_job(
                 items = _claim_compatible_persistent_items(
                     ledger, item, worker_id=worker_id, lease_seconds=lease_seconds,
                     max_items=remaining, max_source_bytes=batch_source_bytes,
+                    compatible_job_ids=job_ids,
                 )
                 completed, errors = _execute_persistent_batch(
                     ledger, items, resources=resources, resource_profile=resource_profile,
@@ -1446,6 +1463,28 @@ def run_job(
         "resource_pause": resource_pause,
         "completion_callback_errors": completion_callback_errors,
     }
+
+
+def run_compatible_jobs(
+    ledger: Ledger, job_ids: list[str], *, worker_id: str,
+    resource_profile: str = "balanced", resource_limits: dict[str, int] | None = None,
+    worker_runtimes: dict[str, PersistentJSONLWorker] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Drain an explicit RunSpec release set, batching only compatible items.
+
+    The executor supplies durable job IDs; this helper never discovers other
+    queued jobs. Each selected item retains its own lease, attempt, validation,
+    and completion transaction even when its provider request shares a batch.
+    """
+    unique_job_ids = tuple(dict.fromkeys(job_ids))
+    if not unique_job_ids:
+        return {}
+    run_job(
+        ledger, unique_job_ids[0], worker_id=worker_id,
+        resource_profile=resource_profile, resource_limits=resource_limits,
+        worker_runtimes=worker_runtimes, compatible_job_ids=unique_job_ids,
+    )
+    return {candidate_job_id: _refresh_job(ledger, candidate_job_id) for candidate_job_id in unique_job_ids}
 
 
 def import_external_results(ledger: Ledger, source: str | Path) -> dict[str, Any]:

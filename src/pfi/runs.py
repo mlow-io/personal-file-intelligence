@@ -15,7 +15,7 @@ from .cases import (
     verify_case_for_run_spec,
 )
 from .db import Ledger
-from .jobs import close_worker_runtimes, create_evidence_job, run_job
+from .jobs import close_worker_runtimes, create_evidence_job, run_compatible_jobs, run_job
 from .worker import PersistentJSONLWorker
 from .pipeline import (
     _begin_step,
@@ -229,7 +229,7 @@ def _run_spec(
         streaming_fallback_required = False
 
         def release_catalog_checkpoint(checkpoint: dict[str, Any]) -> None:
-            """Create and run one immutable workflow release per hash-ready batch."""
+            """Create immutable releases, then drain their compatible items together."""
             nonlocal streaming_fallback_required
             file_ids = list(checkpoint.get("hash_ready_file_ids", []))
             if set(file_ids) != set(checkpoint.get("file_ids", [])):
@@ -239,6 +239,7 @@ def _run_spec(
                 streaming_fallback_required = True
             if not file_ids:
                 return
+            checkpoint_releases: list[dict[str, Any]] = []
             for workflow_index, workflow in enumerate(spec.get("workflows", [])):
                 workflow_name = f"workflow:{root_index}:{workflow_index}"
                 workflow_step = ledger.connection.execute(
@@ -286,10 +287,37 @@ def _run_spec(
                         selection_id=selection["selection_id"],
                         job_id=job["job_id"],
                     )
+                checkpoint_releases.append(release)
+            runnable = [release for release in checkpoint_releases if release["state"] != "complete"]
+            if not runnable:
+                return
+            if len(runnable) == 1:
                 _run_pipeline_release(
-                    ledger, release, worker_id=worker_id,
+                    ledger, runnable[0], worker_id=worker_id,
                     resource_profile=spec["resource_profile"], limits=limits,
                     worker_runtimes=worker_runtimes,
+                )
+                return
+            for release in runnable:
+                set_pipeline_release_state(ledger, release["release_id"], "running")
+            try:
+                results = run_compatible_jobs(
+                    ledger, [release["job_id"] for release in runnable if release["job_id"]],
+                    worker_id=worker_id, resource_profile=spec["resource_profile"],
+                    resource_limits={
+                        key: value for key, value in limits.items()
+                        if key in {"max_item_input_bytes", "max_declared_peak_bytes"}
+                    },
+                    worker_runtimes=worker_runtimes,
+                )
+            except Exception:
+                for release in runnable:
+                    set_pipeline_release_state(ledger, release["release_id"], "failed")
+                raise
+            for release in runnable:
+                result = results[release["job_id"]]
+                set_pipeline_release_state(
+                    ledger, release["release_id"], _release_result_state(result["state"])
                 )
 
         if spec.get("index_profile", "baseline") == "baseline":

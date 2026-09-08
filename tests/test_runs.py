@@ -137,3 +137,55 @@ def test_runspec_reuses_persistent_worker_across_compatible_workflow_jobs(tmp_pa
         assert result["run"]["state"] == "complete"
         attempts = [json.loads(row["measurements_json"]) for row in ledger.connection.execute("SELECT measurements_json FROM job_attempts ORDER BY started_at")]
         assert [attempt["persistent_worker_start_count"] for attempt in attempts] == [1, 1]
+
+
+def test_runspec_batches_compatible_streaming_release_jobs(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "note.txt").write_text("cross release batch", encoding="utf-8")
+    stub = Path(__file__).parents[1] / "examples" / "providers" / "persistent_stub.py"
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        for name in ("first", "second"):
+            register_workflow(ledger, {
+                "schema_version": 1, "name": name, "version": "1",
+                "requirements": [{"kind": "fixture.shared"}],
+            })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "persistent", "adapter": "persistent-jsonl",
+            "capabilities": [{"kind": "fixture.shared"}],
+            "config": {"command": [sys.executable, str(stub)], "timeout_seconds": 5},
+            "resources": {"max_batch_items": 4, "max_batch_input_bytes": 1048576,
+                          "estimated_model_bytes": 1, "estimated_peak_item_bytes": 1},
+        })
+        register_policy(ledger, {
+            "name": "local", "version": "1",
+            "tiers": [{"provider": "persistent", "kinds": ["fixture.shared"]}],
+        })
+        result = run_spec(ledger, {
+            "schema_version": 1, "roots": [str(root)], "index_profile": "baseline",
+            "workflows": [
+                {"name": "first", "version": "1", "policy": "local"},
+                {"name": "second", "version": "1", "policy": "local"},
+            ],
+            "resource_profile": "interactive",
+            "limits": {"max_files": 10, "max_input_bytes": 100000,
+                       "max_pairwise_comparisons": 10, "max_media_items": 10},
+            "failure_policy": "stop", "stop_before": "approval",
+        }, worker_id="pytest")
+        assert result["run"]["state"] == "complete"
+        releases = ledger.connection.execute(
+            "SELECT job_id FROM pipeline_releases ORDER BY release_id"
+        ).fetchall()
+        assert len(releases) == 2
+        assert len({release["job_id"] for release in releases}) == 2
+        attempts = ledger.connection.execute(
+            """
+            SELECT ji.job_id, ji.state, ja.measurements_json
+            FROM job_attempts ja JOIN job_items ji ON ji.item_id=ja.item_id
+            ORDER BY ja.attempt_id
+            """
+        ).fetchall()
+        assert {attempt["job_id"] for attempt in attempts} == {release["job_id"] for release in releases}
+        assert {attempt["state"] for attempt in attempts} == {"completed"}
+        measurements = [json.loads(attempt["measurements_json"]) for attempt in attempts]
+        assert [attempt["batch_item_count"] for attempt in measurements] == [2, 2]
