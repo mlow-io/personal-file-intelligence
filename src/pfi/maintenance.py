@@ -68,6 +68,9 @@ EXPORT_TABLES = (
     "case_roots",
     "case_links",
     "case_events",
+    "review_items",
+    "review_decisions",
+    "case_outcomes",
 )
 
 

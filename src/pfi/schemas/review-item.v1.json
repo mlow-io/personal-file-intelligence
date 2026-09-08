@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pfi.local/schemas/review-item.v1.json",
+  "title": "PFI case-scoped ReviewItem v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "review_kind", "subject", "reason", "requested_action", "evidence", "actor"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "review_kind": {"enum": ["ambiguity", "evidence-conflict", "evidence-missing", "enrichment-request", "cluster-decision", "compound-file-uncertainty", "organization-choice"]},
+    "subject": {"$ref": "#/$defs/subject"},
+    "reason": {"type": "string", "minLength": 1, "maxLength": 4000},
+    "requested_action": {"enum": ["resolve-ambiguity", "inspect", "enrich", "decide-cluster", "verify-compound-unit", "choose-organization"]},
+    "priority": {"enum": ["low", "normal", "high"], "default": "normal"},
+    "evidence": {"$ref": "#/$defs/evidence"},
+    "suggestion": {"type": "object", "additionalProperties": false, "required": ["summary"], "properties": {"summary": {"type": "string", "minLength": 1, "maxLength": 4000}, "handles": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/handle"}}}},
+    "actor": {"type": "string", "minLength": 1, "maxLength": 200}
+  },
+  "$defs": {
+    "subject": {"type": "object", "additionalProperties": false, "required": ["kind", "handle"], "properties": {"kind": {"type": "string", "minLength": 1, "maxLength": 100}, "handle": {"type": "string", "minLength": 1, "maxLength": 500}}},
+    "handle": {"type": "object", "additionalProperties": false, "required": ["kind", "handle"], "properties": {"kind": {"type": "string", "minLength": 1, "maxLength": 100}, "handle": {"type": "string", "minLength": 1, "maxLength": 500}}},
+    "evidence": {"type": "object", "additionalProperties": false, "required": ["summary"], "properties": {"summary": {"type": "string", "minLength": 1, "maxLength": 4000}, "handles": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/handle"}}}}
+  }
+}

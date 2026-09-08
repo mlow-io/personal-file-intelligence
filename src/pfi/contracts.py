@@ -30,6 +30,9 @@ SCHEMA_NAMES = {
     "cluster-revision",
     "case-spec",
     "inspection-attempt",
+    "review-item",
+    "review-decision",
+    "case-outcome",
 }
 
 

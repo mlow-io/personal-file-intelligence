@@ -1129,6 +1129,107 @@ MIGRATIONS: tuple[Migration, ...] = (
         END;
         """,
     ),
+    Migration(
+        version=21,
+        name="case scoped append only typed review inbox",
+        sql=r"""
+        CREATE TABLE IF NOT EXISTS review_items (
+            review_item_id TEXT PRIMARY KEY,
+            case_id TEXT NOT NULL REFERENCES cases(case_id),
+            schema_version INTEGER NOT NULL CHECK(schema_version = 1),
+            review_kind TEXT NOT NULL CHECK(review_kind IN (
+                'ambiguity', 'evidence-conflict', 'evidence-missing',
+                'enrichment-request', 'cluster-decision',
+                'compound-file-uncertainty', 'organization-choice'
+            )),
+            subject_kind TEXT NOT NULL,
+            subject_handle TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            requested_action TEXT NOT NULL,
+            priority TEXT NOT NULL CHECK(priority IN ('low', 'normal', 'high')),
+            evidence_json TEXT NOT NULL,
+            suggestion_json TEXT,
+            actor TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_review_items_case_created
+            ON review_items(case_id, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_review_items_case_kind
+            ON review_items(case_id, review_kind, created_at DESC);
+
+        CREATE TABLE IF NOT EXISTS review_decisions (
+            review_decision_id TEXT PRIMARY KEY,
+            review_item_id TEXT NOT NULL REFERENCES review_items(review_item_id),
+            schema_version INTEGER NOT NULL CHECK(schema_version = 1),
+            disposition TEXT NOT NULL CHECK(disposition IN (
+                'resolved', 'deferred', 'superseded', 'dismissed'
+            )),
+            actor TEXT NOT NULL,
+            rationale TEXT NOT NULL,
+            outcome_json TEXT NOT NULL,
+            supersedes_review_decision_id TEXT REFERENCES review_decisions(review_decision_id),
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_review_decisions_item_created
+            ON review_decisions(review_item_id, created_at DESC);
+
+        DROP TRIGGER IF EXISTS immutable_review_items_update;
+        CREATE TRIGGER immutable_review_items_update
+        BEFORE UPDATE ON review_items BEGIN
+            SELECT RAISE(ABORT, 'review items are append-only');
+        END;
+        DROP TRIGGER IF EXISTS immutable_review_items_delete;
+        CREATE TRIGGER immutable_review_items_delete
+        BEFORE DELETE ON review_items BEGIN
+            SELECT RAISE(ABORT, 'review items are append-only');
+        END;
+        DROP TRIGGER IF EXISTS immutable_review_decisions_update;
+        CREATE TRIGGER immutable_review_decisions_update
+        BEFORE UPDATE ON review_decisions BEGIN
+            SELECT RAISE(ABORT, 'review decisions are append-only');
+        END;
+        DROP TRIGGER IF EXISTS immutable_review_decisions_delete;
+        CREATE TRIGGER immutable_review_decisions_delete
+        BEFORE DELETE ON review_decisions BEGIN
+            SELECT RAISE(ABORT, 'review decisions are append-only');
+        END;
+        """,
+    ),
+    Migration(
+        version=22,
+        name="append only bounded case outcome and impact receipts",
+        sql=r"""
+        CREATE TABLE IF NOT EXISTS case_outcomes (
+            case_outcome_id TEXT PRIMARY KEY,
+            case_id TEXT NOT NULL REFERENCES cases(case_id),
+            schema_version INTEGER NOT NULL CHECK(schema_version = 1),
+            goal_status TEXT NOT NULL CHECK(goal_status IN (
+                'met', 'partially-met', 'not-met', 'stopped'
+            )),
+            summary TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            work_json TEXT NOT NULL,
+            source_changes_json TEXT NOT NULL,
+            impacts_json TEXT NOT NULL,
+            recovery_json TEXT NOT NULL,
+            resource_savings_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_case_outcomes_case_created
+            ON case_outcomes(case_id, created_at DESC);
+
+        DROP TRIGGER IF EXISTS immutable_case_outcomes_update;
+        CREATE TRIGGER immutable_case_outcomes_update
+        BEFORE UPDATE ON case_outcomes BEGIN
+            SELECT RAISE(ABORT, 'case outcomes are append-only');
+        END;
+        DROP TRIGGER IF EXISTS immutable_case_outcomes_delete;
+        CREATE TRIGGER immutable_case_outcomes_delete
+        BEFORE DELETE ON case_outcomes BEGIN
+            SELECT RAISE(ABORT, 'case outcomes are append-only');
+        END;
+        """,
+    ),
 )
 
 

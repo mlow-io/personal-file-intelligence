@@ -74,6 +74,8 @@ from .cases import (
     preview_root,
     resume_case,
 )
+from .reviews import create_review_item, decide_review_item, review_inbox
+from .outcomes import case_outcomes, record_case_outcome
 from .scanner import (
     HYDRATION_POLICIES,
     exact_duplicate_groups,
@@ -251,6 +253,31 @@ def build_parser() -> argparse.ArgumentParser:
     case_resume.add_argument("--set-status", choices=list(CASE_STATUSES))
     case_resume.add_argument("--actor", default="owner")
     case_resume.add_argument("--max-bytes", type=int, default=131072)
+
+    review_add = commands.add_parser("review-add", help="Append a typed, non-authorizing review item to a case")
+    review_add.add_argument("case_id")
+    review_add.add_argument("spec", help="ReviewItem v1 JSON")
+
+    review_list = commands.add_parser("review-inbox", help="Return a bounded case-scoped typed review inbox")
+    review_list.add_argument("case_id")
+    review_list.add_argument("--include-terminal", action="store_true")
+    review_list.add_argument("--cursor")
+    review_list.add_argument("--limit", type=int, default=25)
+    review_list.add_argument("--max-bytes", type=int, default=131072)
+
+    review_decide = commands.add_parser("review-decide", help="Append an attributable, non-authorizing review decision")
+    review_decide.add_argument("review_item_id")
+    review_decide.add_argument("spec", help="ReviewDecision v1 JSON")
+
+    outcome_add = commands.add_parser("case-outcome-add", help="Append a bounded non-authorizing case outcome receipt")
+    outcome_add.add_argument("case_id")
+    outcome_add.add_argument("spec", help="CaseOutcome v1 JSON")
+
+    outcome_list = commands.add_parser("case-outcomes", help="Return bounded case outcome and impact receipts")
+    outcome_list.add_argument("case_id")
+    outcome_list.add_argument("--cursor")
+    outcome_list.add_argument("--limit", type=int, default=25)
+    outcome_list.add_argument("--max-bytes", type=int, default=131072)
 
     summary = commands.add_parser("summary", help="Return a bounded agent-facing ledger summary")
     summary.add_argument("kind", choices=["job", "selection", "duplicates", "evidence"])
@@ -616,6 +643,7 @@ def dispatch(args: argparse.Namespace) -> Any:
                     "pipeline_runs", "selections", "proposals", "transactions",
                     "cluster_runs", "cluster_groups", "cluster_interpretations", "cluster_revisions",
                     "cases", "case_roots", "case_links", "case_events",
+                    "review_items", "review_decisions", "case_outcomes",
                 )
             }
             active_files = ledger.connection.execute("SELECT COUNT(*) AS count FROM files WHERE status='active'").fetchone()["count"]
@@ -712,6 +740,22 @@ def dispatch(args: argparse.Namespace) -> Any:
         if args.command == "case-resume":
             return resume_case(
                 ledger, args.case_id, actor=args.actor, set_status=args.set_status,
+                max_bytes=args.max_bytes,
+            )
+        if args.command == "review-add":
+            return create_review_item(ledger, args.case_id, args.spec)
+        if args.command == "review-inbox":
+            return review_inbox(
+                ledger, args.case_id, include_terminal=args.include_terminal,
+                cursor=args.cursor, limit=args.limit, max_bytes=args.max_bytes,
+            )
+        if args.command == "review-decide":
+            return decide_review_item(ledger, args.review_item_id, args.spec)
+        if args.command == "case-outcome-add":
+            return record_case_outcome(ledger, args.case_id, args.spec)
+        if args.command == "case-outcomes":
+            return case_outcomes(
+                ledger, args.case_id, cursor=args.cursor, limit=args.limit,
                 max_bytes=args.max_bytes,
             )
         if args.command == "summary":

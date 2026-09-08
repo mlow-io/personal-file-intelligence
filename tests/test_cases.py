@@ -64,14 +64,14 @@ def _fixture_tree(tmp_path: Path) -> Path:
 
 def test_schema_v20_retains_case_envelope_tables(tmp_path: Path) -> None:
     with Ledger(tmp_path / "ledger.sqlite3") as ledger:
-        assert SCHEMA_VERSION == 20
+        assert SCHEMA_VERSION == 22
         versions = [
             row["version"]
             for row in ledger.connection.execute(
                 "SELECT version FROM schema_migrations ORDER BY version"
             )
         ]
-        assert versions == list(range(1, 21))
+        assert versions == list(range(1, 23))
         for table in ("cases", "case_roots", "case_links", "case_events"):
             assert ledger.connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)

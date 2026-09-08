@@ -13,6 +13,17 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 
 ### Added
 
+- Added schema v21's case-scoped typed review inbox: immutable bounded review
+  items, append-only attributable decisions, provider-neutral contracts, and
+  compact review CLI operations. Reviews cannot approve proposals, issue
+  capabilities, or mutate files.
+- Added schema v22 append-only case outcome/impact receipts for goal state,
+  completed/reused/refused/unresolved work, observed/executed source changes,
+  stale handles and recomputation options, recovery handles, and measured
+  resource/context savings. Co-movement-aware planning expands verified
+  RAW/JPEG/XMP and exact/accepted-user relationship units into a new immutable
+  selection; ambiguous sidecars, relationships, and attachment directories
+  fail closed at planning or live preflight.
 - Added schema v20 append-only `InspectionAttempt` v1 records with bounded
   subject handles, actor/tool/model provenance, inspected scope,
   findings/failures/fallbacks, and source-identity rechecks. These durable

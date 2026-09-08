@@ -402,5 +402,77 @@
       "operating_mode": "shadow_organization",
       "capability_grant": "move"
     }
+  },
+  {
+    "name": "review item valid bounded evidence",
+    "schema": "review-item",
+    "valid": true,
+    "payload": {
+      "schema_version": 1,
+      "review_kind": "compound-file-uncertainty",
+      "subject": {"kind": "file", "handle": "file-1"},
+      "reason": "A possible sidecar has no verified companion.",
+      "requested_action": "verify-compound-unit",
+      "evidence": {"summary": "One bounded relationship observation.", "handles": [{"kind": "inspection-attempt", "handle": "inspection-1"}]},
+      "actor": "agent:fixture"
+    }
+  },
+  {
+    "name": "review item rejects provider objects",
+    "schema": "review-item",
+    "valid": false,
+    "payload": {
+      "schema_version": 1,
+      "review_kind": "ambiguity",
+      "subject": {"kind": "file", "handle": "file-1"},
+      "reason": "Need an owner choice.",
+      "requested_action": "resolve-ambiguity",
+      "evidence": {"summary": "Bounded evidence."},
+      "actor": "agent:fixture",
+      "provider": {"id": "not-allowed"}
+    }
+  },
+  {
+    "name": "review decision valid",
+    "schema": "review-decision",
+    "valid": true,
+    "payload": {
+      "schema_version": 1,
+      "disposition": "deferred",
+      "actor": "owner",
+      "rationale": "Wait for the next scan.",
+      "outcome": {"summary": "No mutation authorized."}
+    }
+  },
+  {
+    "name": "case outcome valid bounded receipt",
+    "schema": "case-outcome",
+    "valid": true,
+    "payload": {
+      "schema_version": 1,
+      "goal_status": "partially-met",
+      "summary": "One review remains open.",
+      "actor": "agent:fixture",
+      "work": [{"state": "completed", "subject": {"kind": "job", "handle": "job-1"}}],
+      "source_changes": [{"state": "unchanged", "subject": {"kind": "root", "handle": "root-1"}}],
+      "impacts": [{"state": "stale", "subject": {"kind": "selection", "handle": "selection-1"}, "reason": "New evidence arrived.", "recompute": "refresh-selection"}],
+      "resource_savings": {"summary": "Reused one existing artifact.", "reused_item_count": 1}
+    }
+  },
+  {
+    "name": "case outcome rejects mutation authority",
+    "schema": "case-outcome",
+    "valid": false,
+    "payload": {
+      "schema_version": 1,
+      "goal_status": "met",
+      "summary": "Unsafe authority must not enter a receipt.",
+      "actor": "agent:fixture",
+      "work": [],
+      "source_changes": [],
+      "impacts": [],
+      "resource_savings": {"summary": "No resource change."},
+      "capability_grant": "move"
+    }
   }
 ]

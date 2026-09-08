@@ -8,8 +8,8 @@
 
 **Current cursor:** The active M11 clustering foundation, Milestone-6 agent
 workflow hardening, Milestone-7 durable Case v1 envelope, the bounded
-streaming executor, and the M9 inspection-record foundation are implemented
-through schema v20. The case envelope records objective, operating mode,
+streaming executor, and the M9 inspection/review/outcome foundation are
+implemented through schema v22. The case envelope records objective, operating mode,
 constraints, status, append-only events, typed links to existing durable
 objects, and a bounded pre-registration root preview that registers and
 mutates nothing. `case-create`, `case-show`, `case-summary`, `case-link`,
@@ -31,9 +31,14 @@ deterministic interruption proof expires a live four-item batch and resumes to
 five completed artifacts without repeating completed work. Schema v20 also records append-only,
 provider-neutral InspectionAttempt v1 rows with bounded subject, provenance,
 scope, findings/failures/fallbacks, and meaningful source-identity rechecks.
+Schema v21 adds a bounded typed review inbox with immutable review items and
+append-only attributable decisions; schema v22 adds non-authorizing outcome
+and dependency-impact receipts. Verified co-movement expands a proposal into
+a new immutable selection, while ambiguous sidecars/relationships and live
+attachment-directory changes fail closed at planning or preflight.
 Incomplete or non-hash-ready input still follows the established whole-root
-path. The next open gate is the M9 review inbox, co-movement, and impact
-lifecycle before an owner pilot.
+path. The next open gate is selective invalidation/recomputation before an
+owner review-only pilot.
 PFI remains headless and ledger-owned with no cloud/API, MCP, UI,
 automatic model
 download, or cluster-authorized filesystem-mutation path. The historical M10
@@ -282,21 +287,20 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Known implementation risks
 
-- PFI now persists the durable user case spine and streaming executor, but
-  inspection/review records, co-movement enforcement, and outcome/impact
-  receipts remain open. Cases connect existing runs, jobs, selections,
-  clusters, proposals, and transactions by typed append-only links; they do
-  not yet carry per-inspection attempts or a typed review inbox, and
-  manual-inspection/unresolved-review/goal-impact reporting is still not
-  first-class.
+- PFI now persists the durable case spine, inspections, review decisions,
+  co-movement enforcement, and outcome/impact receipts. It still does not
+  automatically invalidate or selectively recompute each linked selection,
+  cluster, rule, or proposal after new evidence; receipts report the reason
+  and bounded recomputation option until that narrower engine work is added.
 - The executor now proves streaming release, bounded persistent batching, and
   interruption recovery. Fine-grained database-round-trip, coverage-SQL, and
   JSON-vector-transport tracing remains deferred until a larger measured corpus
   identifies it as the limiting cost.
-- Compound-file relationships are not yet enforced as co-movement constraints
-  during organization compilation and preflight. A real mutation pilot must
-  not proceed until partial RAW/JPEG, Live Photo, sidecar, subtitle, bundle, or
-  attachment-directory actions expand, request review, or refuse safely.
+- Co-movement enforcement is conservative: deterministic RAW/JPEG/XMP units
+  and verified exact/accepted-user relationships expand safely, while unknown
+  Live Photo, subtitle, bundle, and attachment conventions require explicit
+  relationships or refuse for review. Broader format recognition needs
+  disposable evidence before an owner mutation pilot.
 
 - Disposable agent role-play completed the safe clustering path through
   comparison, labeling, revision, ambiguity/noise selection, cluster-backed
@@ -346,10 +350,12 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Implement the remaining Milestone 9 decision layer from
-[`CASE_AND_STREAMING_EXECUTION.md`](CASE_AND_STREAMING_EXECUTION.md): typed
-review inbox records, co-movement enforcement, and outcome/impact receipts,
-then run one owner-selected review-only pilot before any organization action.
+Implement selective M9 invalidation from
+[`CASE_AND_STREAMING_EXECUTION.md`](CASE_AND_STREAMING_EXECUTION.md): identify
+which linked selections, clusters, rules, and proposals are stale after new
+evidence, then offer only their narrow recomputation path. After disposable
+coverage, run one owner-selected review-only pilot before any organization
+action.
 
 Preserve the stopped SigLIP2 evidence and working offline persistent-worker
 contract, but rerun visual qualification through the ordinary streaming job

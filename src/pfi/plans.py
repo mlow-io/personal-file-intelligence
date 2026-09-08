@@ -14,6 +14,100 @@ from .util import canonical_json, ensure_relative_destination, mime_for, sha256_
 
 
 VALID_ACTIONS = {"move", "copy", "quarantine"}
+_RAW_EXTENSIONS = {".arw", ".cr2", ".cr3", ".dng", ".nef", ".orf", ".pef", ".raf", ".rw2", ".srw"}
+_JPEG_EXTENSIONS = {".jpg", ".jpeg"}
+_CO_MOVEMENT_RELATIONS = {
+    "co-moves-with", "sidecar-of", "live-photo-pair", "media-subtitle-of",
+    "attachment-of", "part-of-bundle",
+}
+
+
+def co_movement_assessment(ledger: Ledger, root_id: str, file_ids: set[str]) -> dict[str, Any]:
+    """Conservatively identify complete, catalogued units for a proposed action."""
+    rows = ledger.connection.execute(
+        "SELECT * FROM files WHERE root_id=? AND status='active' ORDER BY relative_path, file_id", (root_id,)
+    ).fetchall()
+    by_id = {row["file_id"]: row for row in rows}
+    selected = set(file_ids) & set(by_id)
+    links: dict[str, set[str]] = {file_id: set() for file_id in by_id}
+    ambiguous: list[dict[str, Any]] = []
+    relationships = ledger.connection.execute(
+        """SELECT * FROM relationships WHERE source_file_id IN (SELECT file_id FROM files WHERE root_id=? AND status='active')
+           OR target_file_id IN (SELECT file_id FROM files WHERE root_id=? AND status='active')""",
+        (root_id, root_id),
+    ).fetchall()
+    for relation in relationships:
+        if relation["relation_type"] not in _CO_MOVEMENT_RELATIONS:
+            continue
+        endpoints = {relation["source_file_id"], relation["target_file_id"]}
+        # Only exact relationships or explicitly accepted user assertions are
+        # sufficient to silently widen a mutation scope.
+        verified = relation["authority"] == "exact" or (
+            relation["authority"] == "user" and relation["review_status"] == "accepted"
+        )
+        if not verified or not endpoints <= set(by_id):
+            if endpoints & selected:
+                ambiguous.append({"kind": "ambiguousRelationship", "relationship_id": relation["relationship_id"],
+                                  "relation_type": relation["relation_type"]})
+            continue
+        left, right = tuple(endpoints)
+        links[left].add(right)
+        links[right].add(left)
+
+    # A same-directory RAW/JPEG/XMP basename is a deterministic local unit.
+    # It is deliberately limited to these conventional, non-directory fixtures.
+    groups: dict[tuple[str, str], list[Any]] = {}
+    for row in rows:
+        path = Path(row["relative_path"])
+        groups.setdefault((str(path.parent).lower(), path.stem.lower()), []).append(row)
+    for members in groups.values():
+        extensions = {member["extension"].lower() for member in members}
+        has_raw = bool(extensions & _RAW_EXTENSIONS)
+        has_jpeg = bool(extensions & _JPEG_EXTENSIONS)
+        has_xmp = ".xmp" in extensions
+        # XMP sidecars are just as inseparable from a JPEG as from a RAW;
+        # require at least one recognized image companion, not specifically a
+        # RAW, before widening a mutation scope automatically.
+        unit = (has_raw and has_jpeg) or (has_xmp and (has_raw or has_jpeg))
+        if unit:
+            ids = [member["file_id"] for member in members if member["extension"].lower() in (_RAW_EXTENSIONS | _JPEG_EXTENSIONS | {".xmp"})]
+            for left in ids:
+                links[left].update(set(ids) - {left})
+        elif has_xmp:
+            for member in members:
+                if member["file_id"] in selected and member["extension"].lower() == ".xmp":
+                    ambiguous.append({"kind": "unpairedSidecar", "file_id": member["file_id"],
+                                      "path": member["relative_path"]})
+
+    root = ledger.connection.execute("SELECT path FROM roots WHERE root_id=?", (root_id,)).fetchone()
+    if root:
+        root_path = Path(root["path"])
+        for file_id in selected:
+            path = Path(by_id[file_id]["relative_path"])
+            candidates = (
+                path.parent / f"{path.name}.attachments", path.parent / f"{path.stem}.attachments",
+                path.parent / f"{path.stem} attachments", path.parent / f"{path.stem}_attachments",
+            )
+            found = [str(candidate) for candidate in candidates if (root_path / candidate).is_dir()]
+            if found:
+                ambiguous.append({"kind": "attachmentDirectory", "file_id": file_id, "paths": found})
+
+    units: list[list[str]] = []
+    visited: set[str] = set()
+    for file_id in sorted(selected):
+        if file_id in visited:
+            continue
+        stack, component = [file_id], set()
+        while stack:
+            current = stack.pop()
+            if current in component:
+                continue
+            component.add(current)
+            stack.extend(links.get(current, set()) - component)
+        visited.update(component)
+        units.append(sorted(component))
+    expanded = set().union(*map(set, units)) if units else set()
+    return {"units": units, "expanded_file_ids": sorted(expanded), "ambiguous": ambiguous}
 
 
 def _selection(ledger: Ledger, selection_id: str):
@@ -53,6 +147,53 @@ def create_proposal(ledger: Ledger, spec: dict[str, Any]) -> dict[str, Any]:
         ]
     if not isinstance(requested_operations, list) or not requested_operations:
         raise ValueError("spec requires non-empty operations or destination_folder")
+
+    assessment = co_movement_assessment(ledger, selection["root_id"], set(selected))
+    if assessment["ambiguous"]:
+        raise ValueError("co-movement review required: " + canonical_json(assessment["ambiguous"]))
+    expanded_ids = assessment["expanded_file_ids"]
+    expansion = sorted(set(expanded_ids) - set(selected))
+    if expansion:
+        requested_by_id = {item.get("file_id"): item for item in requested_operations}
+        additions: list[dict[str, Any]] = []
+        for unit in assessment["units"]:
+            missing = [file_id for file_id in unit if file_id not in requested_by_id]
+            present = [requested_by_id[file_id] for file_id in unit if file_id in requested_by_id]
+            if not missing:
+                continue
+            actions = {str(item.get("action", "move")) for item in present}
+            if len(actions) != 1:
+                raise ValueError("co-movement unit has conflicting actions")
+            template = present[0]
+            action = next(iter(actions))
+            if action == "quarantine":
+                additions.extend({"file_id": file_id, "action": action,
+                                  "reason": "verified co-movement expansion"} for file_id in missing)
+                continue
+            target = template.get("destination_relative_path")
+            if not isinstance(target, str):
+                raise ValueError("co-movement expansion requires a destination for its selected companion")
+            folder = str(Path(target).parent)
+            additions.extend({"file_id": file_id, "action": action,
+                              "destination_relative_path": str(Path(folder) / Path(
+                                  ledger.connection.execute("SELECT relative_path FROM files WHERE file_id=?", (file_id,)
+                              ).fetchone()["relative_path"]).name),
+                              "reason": "verified co-movement expansion"} for file_id in missing)
+        requested_operations = [*requested_operations, *additions]
+        from .search import create_selection
+        expanded_selection = create_selection(
+            ledger, file_ids=[*selected, *expansion],
+            query={"reason": "verified co-movement expansion", "source_selection_id": selection_id,
+                   "unit_count": len(assessment["units"])}, root_id=selection["root_id"],
+        )
+        selection_id = expanded_selection["selection_id"]
+        selection = _selection(ledger, selection_id)
+        selected = {
+            row["file_id"]: row for row in ledger.connection.execute(
+                """SELECT si.*, f.content_sha256 FROM selection_items si JOIN files f ON f.file_id=si.file_id
+                   WHERE si.selection_id=?""", (selection_id,)
+            ).fetchall()
+        }
 
     plan_operations: list[dict[str, Any]] = []
     destinations: set[str] = set()
@@ -116,6 +257,7 @@ def create_proposal(ledger: Ledger, spec: dict[str, Any]) -> dict[str, Any]:
         "operation_count": len(plan_operations),
         "plan_hash": plan_hash,
         "state": "draft",
+        "co_movement_expanded_file_ids": expansion,
     }
 
 
@@ -141,6 +283,15 @@ def preflight(ledger: Ledger, proposal_id: str, *, quarantine_dir: str | Path | 
     root = ledger.connection.execute("SELECT path FROM roots WHERE root_id=?", (plan["root_id"],)).fetchone()
     root_path = Path(root["path"])
     issues: list[dict[str, Any]] = []
+    assessment = co_movement_assessment(
+        ledger, plan["root_id"], {operation["file_id"] for operation in plan["operations"]}
+    )
+    planned_ids = {operation["file_id"] for operation in plan["operations"]}
+    if assessment["ambiguous"]:
+        issues.extend({"kind": "coMovementReviewRequired", "detail": item} for item in assessment["ambiguous"])
+    missing_companions = sorted(set(assessment["expanded_file_ids"]) - planned_ids)
+    if missing_companions:
+        issues.append({"kind": "coMovementPartialUnit", "missing_file_ids": missing_companions})
     for operation in plan["operations"]:
         source = root_path / operation["source_relative_path"]
         destination = (

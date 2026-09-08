@@ -290,15 +290,15 @@ unnecessary model reloads, and cannot mark disappearances from a partial scan.
 - [x] Persist bounded `InspectionAttempt` records with subject handles, reason,
   actor/model, tool/version, inspected pages/frames/ranges, failures,
   fallbacks, findings, and source-identity recheck.
-- [ ] Add a case-scoped typed review inbox for ambiguity, conflicting or
+- [x] Add a case-scoped typed review inbox for ambiguity, conflicting or
   missing evidence, enrichment requests, cluster decisions, compound-file
   uncertainty, and organization choices. Review resolution is attributable
   but never equivalent to proposal approval or capability issuance.
-- [ ] Model verified and ambiguous co-movement units such as RAW/JPEG and Live
+- [x] Model verified and ambiguous co-movement units such as RAW/JPEG and Live
   Photo pairs, XMP sidecars, subtitles, bundles, and attachment directories.
   Proposal compilation/preflight must expand, request review, or refuse a
   partial action rather than merely record a relationship.
-- [ ] Add bounded case outcome and dependency-impact receipts covering goal
+- [x] Add bounded case outcome and dependency-impact receipts covering goal
   satisfaction, completed/reused/refused/unresolved work, observed or executed
   source changes, affected handles, stale derived views, recomputation options,
   recovery/undo handles, and resource/context savings.
@@ -313,6 +313,16 @@ objective was met.
 
 The complete cross-cutting design is
 [`CASE_AND_STREAMING_EXECUTION.md`](CASE_AND_STREAMING_EXECUTION.md).
+
+**Current implementation note (September 8):** schema v21 adds immutable
+case-scoped review items and append-only attributable decisions, returned by a
+cursor/byte-bounded inbox. Schema v22 adds append-only outcome/impact receipts.
+Neither surface approves a proposal, mints a capability, or mutates a source.
+Verified exact/accepted-user relationships and deterministic same-directory
+RAW/JPEG/XMP units expand a proposal into a new immutable selection; unpaired
+sidecars, ambiguous relationships, and attachment directories refuse at
+planning or live preflight. The remaining M9 work is automatic, selective
+invalidation/recomputation rather than a broad workflow engine.
 
 ## Milestone 10 — Required local visual-embedding qualification
 

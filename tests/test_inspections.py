@@ -41,8 +41,8 @@ def _record(**overrides: object) -> dict[str, object]:
 
 def test_schema_v20_has_append_only_inspection_attempts(tmp_path) -> None:
     with Ledger(tmp_path / "ledger.sqlite3") as ledger:
-        assert SCHEMA_VERSION == 20
-        assert ledger.schema_version == 20
+        assert SCHEMA_VERSION == 22
+        assert ledger.schema_version == 22
         assert ledger.connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inspection_attempts'"
         ).fetchone() is not None

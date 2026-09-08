@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pfi.local/schemas/review-decision.v1.json",
+  "title": "PFI attributable ReviewDecision v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "disposition", "actor", "rationale"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "disposition": {"enum": ["resolved", "deferred", "superseded", "dismissed"]},
+    "actor": {"type": "string", "minLength": 1, "maxLength": 200},
+    "rationale": {"type": "string", "minLength": 1, "maxLength": 4000},
+    "outcome": {"type": "object", "additionalProperties": false, "required": ["summary"], "properties": {"summary": {"type": "string", "minLength": 1, "maxLength": 4000}, "handles": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/handle"}}}},
+    "supersedes_review_decision_id": {"type": "string", "minLength": 1, "maxLength": 200}
+  },
+  "$defs": {"handle": {"type": "object", "additionalProperties": false, "required": ["kind", "handle"], "properties": {"kind": {"type": "string", "minLength": 1, "maxLength": 100}, "handle": {"type": "string", "minLength": 1, "maxLength": 500}}}}
+}
