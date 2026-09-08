@@ -21,6 +21,10 @@ All notable implementation changes are recorded here. Architecture reasoning bel
   through the existing immutable paths; it never creates a workflow graph,
   walks dependents, or mutates a source. Disposable fixtures prove source
   identity and new-evidence paths, retained history, and narrow refreshes.
+- Added a disposable end-to-end Case/review acceptance test covering root
+  admission, scan/hash, immutable selection, exact clustering, durable
+  inspection, typed review/decision, outcome receipt, bounded summaries, and
+  unchanged-source/zero-mutation assertions.
 
 - Added schema v21's case-scoped typed review inbox: immutable bounded review
   items, append-only attributable decisions, provider-neutral contracts, and

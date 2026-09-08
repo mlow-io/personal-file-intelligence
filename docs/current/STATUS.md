@@ -42,8 +42,8 @@ path. M9 selective invalidation is now complete: the read-only
 related selection, cluster, rule, and proposal state from retained immutable
 bindings, including a reason and a narrow refresh option. `impact-recompute`
 acts on only one requested target through the ordinary immutable path. The
-next safe step is a disposable end-to-end case/review acceptance test, then
-only an owner-selected review-only pilot.
+next safe step is now owner direction for one selected, backed-up,
+review-only pilot; the disposable end-to-end case/review proof is complete.
 PFI remains headless and ledger-owned with no cloud/API, MCP, UI,
 automatic model
 download, or cluster-authorized filesystem-mutation path. The historical M10
@@ -283,6 +283,7 @@ success gate are in
 | M12 surface decision | The first product-surface sequence is a read-only MCP adapter over existing bounded agent-inspection operations. The decision makes no client, schema, provider, or authority change; visual-review evidence is insufficient to choose a native review client. |
 | M11 Case v1 | Schema v18 adds the thin durable case envelope: objective, operating mode, constraints, status, append-only trigger-enforced events/links, proposed/admitted roots with bounded pre-registration preview (counts, bytes, facets, depth/fan-out, inaccessible, placeholders, packages, sidecars), compact `case-*` CLI operations, and RunSpec `case_id` attachment with path-scope, `stop_before`, `max_roots`, `max_files`, and `max_input_bytes` refusal. Focused tests cover migration, immutability, refusal side effects, bounded output, admission, linking, resume, doctor, backup/export, and black-box CLI behavior on disposable fixtures with zero approvals, transactions, or source mutations. |
 | M9 selective invalidation | `impact-report` is a read-only, bounded report over explicit changed file/artifact handles. It compares immutable selection snapshots, declared QuerySpec evidence dependencies, and pinned cluster vector inputs, then reports only related selections, clusters, rules, and proposals as current or stale with a reason and one narrow refresh option. `impact-recompute` refreshes one explicit target through the existing immutable selection/cluster/rule/proposal path without an automatic dependency walk. Disposable fixtures prove source-identity and newer-evidence invalidation, retained prior records, and one-target recomputation with no source mutation. |
+| Disposable case/review acceptance | A three-file disposable root now proves the review-only Case path end to end: case preview/admission, scan/hash, immutable selection, exact-duplicate clustering, durable matched-identity inspection, case review item and attributable owner decision, completed outcome receipt, and bounded case/review/outcome summaries. It asserts zero proposals, approvals, transactions, or operations and byte-identical sources before/after. |
 | M8 streaming release candidate | A generated 253-file root ran through cached offline BGE Small while scan checkpoints released 250 + 3 selections. One persistent worker executed real executor/model batches of 2–4; zero bytes uploaded, zero mutation records, unchanged source hashes, clean doctor, and no-op resume all passed. A deterministic interruption/lease-expiry recovery test proves four live batch attempts close as expired and resume to five artifacts without duplicate completion. |
 
 ## Completed M9 Phase 1
@@ -356,12 +357,10 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Implement selective M9 invalidation from
-[`CASE_AND_STREAMING_EXECUTION.md`](CASE_AND_STREAMING_EXECUTION.md): identify
-which linked selections, clusters, rules, and proposals are stale after new
-evidence, then offer only their narrow recomputation path. After disposable
-coverage, run one owner-selected review-only pilot before any organization
-action.
+Selective M9 invalidation and the disposable Case/review acceptance proof are
+complete. Before any organization action, receive explicit owner direction for
+one selected, backed-up, review-only pilot root and its objective, granularity,
+signals, and ambiguity policy.
 
 Preserve the stopped SigLIP2 evidence and working offline persistent-worker
 contract, but rerun visual qualification through the ordinary streaming job
