@@ -1089,6 +1089,46 @@ MIGRATIONS: tuple[Migration, ...] = (
             ON pipeline_releases(job_id);
         """,
     ),
+    Migration(
+        version=20,
+        name="append only bounded inspection attempts",
+        sql=r"""
+        CREATE TABLE IF NOT EXISTS inspection_attempts (
+            inspection_attempt_id TEXT PRIMARY KEY,
+            case_id TEXT REFERENCES cases(case_id),
+            schema_version INTEGER NOT NULL CHECK(schema_version = 1),
+            subject_kind TEXT NOT NULL,
+            subject_handle TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            tool TEXT NOT NULL,
+            tool_version TEXT NOT NULL,
+            model TEXT NOT NULL,
+            model_version TEXT NOT NULL,
+            scope_json TEXT NOT NULL,
+            findings_json TEXT NOT NULL,
+            failures_json TEXT NOT NULL,
+            fallbacks_json TEXT NOT NULL,
+            source_identity_recheck_json TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_inspection_attempts_case_created
+            ON inspection_attempts(case_id, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_inspection_attempts_subject_created
+            ON inspection_attempts(subject_kind, subject_handle, created_at DESC);
+
+        DROP TRIGGER IF EXISTS immutable_inspection_attempts_update;
+        CREATE TRIGGER immutable_inspection_attempts_update
+        BEFORE UPDATE ON inspection_attempts BEGIN
+            SELECT RAISE(ABORT, 'inspection attempts are append-only');
+        END;
+        DROP TRIGGER IF EXISTS immutable_inspection_attempts_delete;
+        CREATE TRIGGER immutable_inspection_attempts_delete
+        BEFORE DELETE ON inspection_attempts BEGIN
+            SELECT RAISE(ABORT, 'inspection attempts are append-only');
+        END;
+        """,
+    ),
 )
 
 

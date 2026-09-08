@@ -116,7 +116,7 @@ def _fixture(tmp_path: Path) -> tuple[Ledger, dict, list[dict]]:
 def test_cluster_exact_is_immutable_reused_and_exports_no_vectors(tmp_path: Path) -> None:
     ledger, selection, rows = _fixture(tmp_path)
     try:
-        assert SCHEMA_VERSION == 19
+        assert SCHEMA_VERSION == 20
         spec = {"schema_version": 1, "selection_id": selection["selection_id"], "algorithm": "exact_components",
                 "signals": [{"kind": "exact-content"}], "limits": _limits()}
         first = run_cluster(ledger, spec)
