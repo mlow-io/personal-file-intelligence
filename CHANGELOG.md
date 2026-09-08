@@ -13,6 +13,17 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 
 ### Added
 
+- Added schema v20 append-only `InspectionAttempt` v1 records with bounded
+  subject handles, actor/tool/model provenance, inspected scope,
+  findings/failures/fallbacks, and source-identity rechecks. These durable
+  observations remain provider-neutral and grant no review or mutation
+  authority.
+- Added bounded cross-release persistent batching for an executor-owned set of
+  streaming release jobs, compact release summaries, and durable resource-pause
+  receipts. Lease expiry and job cancellation now close live attempts before
+  recovery or cancellation changes queue state. A 253-file disposable
+  acceptance proves early releases, one persistent worker start, and
+  idempotent resume without personal files or real model calls.
 - Added schema v19 durable pipeline microbatch release records, committed
   scan-checkpoint callbacks, targeted hash-ready release, bounded RunSpec
   pre-admission, and streaming RunSpec evidence jobs. Releases retain ordinary

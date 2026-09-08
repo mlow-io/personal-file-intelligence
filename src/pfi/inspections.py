@@ -29,10 +29,13 @@ def append_inspection_attempt(
     recheck = validated["source_identity_recheck"]
     expected = recheck.get("expected", {})
     observed = recheck.get("observed", {})
+    missing_observed_keys = set(expected) - set(observed)
     differences = [
         key for key in set(expected).intersection(observed)
         if expected[key] != observed[key]
     ]
+    if recheck["status"] == "matched" and missing_observed_keys:
+        raise ValueError("matched source identity recheck is missing observed identities")
     if recheck["status"] == "matched" and differences:
         raise ValueError("matched source identity recheck contains differing identities")
     if recheck["status"] == "changed" and not differences:

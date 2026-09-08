@@ -7,19 +7,30 @@
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
 **Current cursor:** The active M11 clustering foundation, Milestone-6 agent
-workflow hardening, Milestone-7 durable Case v1 envelope, and the first
-streaming-executor slice are implemented through schema v19. The case envelope records objective, operating mode,
+workflow hardening, Milestone-7 durable Case v1 envelope, the bounded
+streaming-executor slice, and the M9 inspection-record foundation are
+implemented through schema v20. The case envelope records objective, operating mode,
 constraints, status, append-only events, typed links to existing durable
 objects, and a bounded pre-registration root preview that registers and
 mutates nothing. `case-create`, `case-show`, `case-summary`, `case-link`,
 `case-resume`, and `case-root-preview` are compact and cursor/byte bounded,
 and a RunSpec may attach to one case within its recorded constraints. For an
-admitted root, a RunSpec now hashes each committed catalog microbatch, creates
-a durable immutable selection/release/job receipt, and may execute that batch
-before the scan finishes; incomplete or non-hash-ready input falls back to the
-established whole-root path. The next open gate is completing Milestone 8
-cross-release batching, pause/recovery measurement, and interruption
-acceptance before Milestone 9 inspection/review/co-movement/impact lifecycle.
+admitted root, a RunSpec hashes each committed catalog microbatch, creates a
+durable immutable selection/release/job receipt, and may execute that batch
+before the scan finishes. Compatible persistent work across that checkpoint's
+explicit release jobs shares a bounded batch without merging item leases or
+attempts. Resource pressure is recorded in a paused attempt plus compact
+workflow release receipt and returns the run in resumable `running` state
+without a same-session retry loop; expired leases and cancellations close their
+live attempts before queue/job state changes. The disposable 253-file
+acceptance proves two early releases, a single persistent worker start, and
+resume without new jobs or attempts. Schema v20 also records append-only,
+provider-neutral InspectionAttempt v1 rows with bounded subject, provenance,
+scope, findings/failures/fallbacks, and meaningful source-identity rechecks.
+Incomplete or non-hash-ready input still follows the established whole-root
+path. The next open gate is the M9 review inbox, co-movement, and impact
+lifecycle, plus a real-provider release-candidate measurement before an owner
+pilot.
 PFI remains headless and ledger-owned with no cloud/API, MCP, UI,
 automatic model
 download, or cluster-authorized filesystem-mutation path. The historical M10
@@ -68,7 +79,7 @@ contract discoverable. Missing limits fail cleanly, owner intent preferences
 persist and influence comparison diagnostics, derived revisions preserve label
 provenance without inventing geometric measurements, and the tested workflow
 ends with zero approvals, transactions, or source mutations. The full suite is
-170 passing tests.
+177 passing tests.
 
 ## Authority map
 

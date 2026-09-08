@@ -155,7 +155,46 @@ def _release_result_state(job_state: str) -> str:
         return "complete"
     if job_state == "failed":
         return "failed"
+    if job_state == "cancelled":
+        return "cancelled"
     return "partial"
+
+
+def _compact_release_summary(ledger: Ledger, release: dict[str, Any]) -> dict[str, Any]:
+    """Return a small, durable-job-backed executor receipt for one release."""
+    job_id = release.get("job_id")
+    job = (
+        ledger.connection.execute("SELECT state FROM jobs WHERE job_id=?", (job_id,)).fetchone()
+        if job_id else None
+    )
+    item_counts = {
+        row["state"]: int(row["count"])
+        for row in ledger.connection.execute(
+            "SELECT state, COUNT(*) AS count FROM job_items WHERE job_id=? GROUP BY state",
+            (job_id,),
+        ).fetchall()
+    } if job_id else {}
+    attempt_counts = {
+        row["state"]: int(row["count"])
+        for row in ledger.connection.execute(
+            """
+            SELECT attempts.state, COUNT(*) AS count
+            FROM job_attempts AS attempts
+            JOIN job_items AS items ON items.item_id=attempts.item_id
+            WHERE items.job_id=? GROUP BY attempts.state
+            """,
+            (job_id,),
+        ).fetchall()
+    } if job_id else {}
+    return {
+        "release_id": release["release_id"],
+        "job_id": job_id,
+        "selection_id": release["selection_id"],
+        "release_state": release["state"],
+        "job_state": job["state"] if job is not None else None,
+        "item_states": item_counts,
+        "attempt_states": attempt_counts,
+    }
 
 
 def _run_pipeline_release(
@@ -227,6 +266,17 @@ def _run_spec(
         )
         streaming_enabled = bool(streaming_admission and streaming_admission["eligible"])
         streaming_fallback_required = False
+        streaming_pause_receipts: list[dict[str, Any]] = []
+
+        def record_resource_pause(release: dict[str, Any], result: dict[str, Any]) -> None:
+            pause = result.get("resource_pause")
+            if pause is not None:
+                streaming_pause_receipts.append({
+                    "release_id": release["release_id"],
+                    "step_id": release["step_id"],
+                    "job_id": release["job_id"],
+                    "pause": pause,
+                })
 
         def release_catalog_checkpoint(checkpoint: dict[str, Any]) -> None:
             """Create immutable releases, then drain their compatible items together."""
@@ -292,11 +342,12 @@ def _run_spec(
             if not runnable:
                 return
             if len(runnable) == 1:
-                _run_pipeline_release(
+                executed = _run_pipeline_release(
                     ledger, runnable[0], worker_id=worker_id,
                     resource_profile=spec["resource_profile"], limits=limits,
                     worker_runtimes=worker_runtimes,
                 )
+                record_resource_pause(runnable[0], executed["job"])
                 return
             for release in runnable:
                 set_pipeline_release_state(ledger, release["release_id"], "running")
@@ -316,9 +367,10 @@ def _run_spec(
                 raise
             for release in runnable:
                 result = results[release["job_id"]]
-                set_pipeline_release_state(
+                updated = set_pipeline_release_state(
                     ledger, release["release_id"], _release_result_state(result["state"])
                 )
+                record_resource_pause(updated, result)
 
         if spec.get("index_profile", "baseline") == "baseline":
             name = f"index:{root_index}"
@@ -332,7 +384,12 @@ def _run_spec(
                 )
                 try:
                     if step["handle_type"] == "pipeline-run" and step["handle_id"]:
-                        result = baseline_index(ledger, resume_run_id=step["handle_id"])
+                        result = baseline_index(
+                            ledger, resume_run_id=step["handle_id"],
+                            on_catalog_checkpoint=(
+                                release_catalog_checkpoint if streaming_enabled else None
+                            ),
+                        )
                     else:
                         result = baseline_index(
                             ledger, root_path, worker_id=worker_id,
@@ -396,13 +453,27 @@ def _run_spec(
                         release for release in list_pipeline_releases(ledger, run_id)
                         if release["step_id"] == step["step_id"]
                     ]
-                    for release in releases:
-                        if release["state"] != "complete":
-                            _run_pipeline_release(
-                                ledger, release, worker_id=worker_id,
-                                resource_profile=spec["resource_profile"], limits=limits,
-                                worker_runtimes=worker_runtimes,
-                            )
+                    resource_pauses = [
+                        receipt for receipt in streaming_pause_receipts
+                        if receipt["step_id"] == step["step_id"]
+                    ]
+                    # A retryable resource pause is a deliberate backpressure
+                    # boundary. Do not spin the same job again at the end of
+                    # this executor session; a later RunSpec resume gets a new
+                    # lease/attempt and preserves this receipt.
+                    if not resource_pauses:
+                        for release in releases:
+                            if release["state"] != "complete":
+                                executed = _run_pipeline_release(
+                                    ledger, release, worker_id=worker_id,
+                                    resource_profile=spec["resource_profile"], limits=limits,
+                                    worker_runtimes=worker_runtimes,
+                                )
+                                record_resource_pause(release, executed["job"])
+                        resource_pauses = [
+                            receipt for receipt in streaming_pause_receipts
+                            if receipt["step_id"] == step["step_id"]
+                        ]
                     releases = [
                         release for release in list_pipeline_releases(ledger, run_id)
                         if release["step_id"] == step["step_id"]
@@ -411,6 +482,8 @@ def _run_spec(
                     for release in releases:
                         states[release["state"]] = states.get(release["state"], 0) + 1
                     state = "complete" if not releases or states == {"complete": len(releases)} else "partial"
+                    if states.get("cancelled"):
+                        state = "cancelled"
                     _set_step_handle(
                         ledger, step["step_id"], attempt_id,
                         handle_type="pipeline-release-registry", handle_id=run_id,
@@ -420,9 +493,20 @@ def _run_spec(
                         result={
                             "release_count": len(releases),
                             "release_states": states,
+                            "release_summaries": [
+                                _compact_release_summary(ledger, release) for release in releases
+                            ],
+                            "resource_pauses": resource_pauses,
                             "streaming_admission": streaming_admission,
                         },
                     )
+                    if resource_pauses:
+                        failures.append(f"{name}: resource pause")
+                        _set_run_state(ledger, run_id, "running", error=failures[-1])
+                        return pipeline_run_details(ledger, run_id)
+                    if state == "cancelled":
+                        _set_run_state(ledger, run_id, "cancelled", error=f"{name}: cancelled")
+                        return pipeline_run_details(ledger, run_id)
                     if state != "complete":
                         failures.append(f"{name}: streaming releases {states}")
                         if spec.get("failure_policy", "stop") == "stop":

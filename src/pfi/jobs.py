@@ -379,18 +379,35 @@ def _parse_time(value: str) -> datetime:
 
 
 def recover_expired_leases(ledger: Ledger, job_id: str | None = None) -> int:
-    params: list[Any] = [utc_now()]
-    sql = """
-        UPDATE job_items SET state='pending', lease_owner=NULL, lease_expires_at=NULL,
-            last_error='worker lease expired; item returned to queue', updated_at=?
-        WHERE state='running' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?
-    """
-    params.append(utc_now())
+    now = utc_now()
+    where = "state='running' AND lease_expires_at IS NOT NULL AND lease_expires_at < ?"
+    lease_params: list[Any] = [now]
     if job_id:
-        sql += " AND job_id=?"
-        params.append(job_id)
-    cursor = ledger.connection.execute(sql, params)
-    ledger.connection.commit()
+        where += " AND job_id=?"
+        lease_params.append(job_id)
+    with ledger.transaction() as connection:
+        # A recovered lease is a durable event, not a silently overwritten
+        # running attempt.  The retry receives a fresh attempt number when it
+        # is claimed again.
+        connection.execute(
+            f"""
+            UPDATE job_attempts SET state='expired_lease',
+                error=COALESCE(error, 'worker lease expired; item returned to queue'),
+                completed_at=?
+            WHERE state='running' AND item_id IN (
+                SELECT item_id FROM job_items WHERE {where}
+            )
+            """,
+            (now, *lease_params),
+        )
+        cursor = connection.execute(
+            f"""
+            UPDATE job_items SET state='pending', lease_owner=NULL, lease_expires_at=NULL,
+                last_error='worker lease expired; item returned to queue', updated_at=?
+            WHERE {where}
+            """,
+            (now, *lease_params),
+        )
     return cursor.rowcount
 
 
@@ -1479,12 +1496,22 @@ def run_compatible_jobs(
     unique_job_ids = tuple(dict.fromkeys(job_ids))
     if not unique_job_ids:
         return {}
-    run_job(
+    combined = run_job(
         ledger, unique_job_ids[0], worker_id=worker_id,
         resource_profile=resource_profile, resource_limits=resource_limits,
         worker_runtimes=worker_runtimes, compatible_job_ids=unique_job_ids,
     )
-    return {candidate_job_id: _refresh_job(ledger, candidate_job_id) for candidate_job_id in unique_job_ids}
+    results = {
+        candidate_job_id: _refresh_job(ledger, candidate_job_id)
+        for candidate_job_id in unique_job_ids
+    }
+    if (pause := combined["resource_pause"]) is not None:
+        row = ledger.connection.execute(
+            "SELECT job_id FROM job_items WHERE item_id=?", (pause["item_id"],)
+        ).fetchone()
+        if row is not None and row["job_id"] in results:
+            results[row["job_id"]]["resource_pause"] = pause
+    return results
 
 
 def import_external_results(ledger: Ledger, source: str | Path) -> dict[str, Any]:
@@ -1532,6 +1559,20 @@ def cancel_job(ledger: Ledger, job_id: str) -> dict[str, Any]:
         job = connection.execute("SELECT state FROM jobs WHERE job_id=?", (job_id,)).fetchone()
         if job is None:
             raise ValueError(f"unknown job: {job_id}")
+        if job["state"] == "cancelled":
+            return {"job_id": job_id, "state": "cancelled"}
+        if job["state"] in {"completed", "partially_completed", "failed"}:
+            raise ValueError("cannot cancel a terminal job")
+        connection.execute(
+            """
+            UPDATE job_attempts SET state='cancelled',
+                error=COALESCE(error, 'job cancelled by request'), completed_at=?
+            WHERE state IN ('running', 'awaiting_external') AND item_id IN (
+                SELECT item_id FROM job_items WHERE job_id=?
+            )
+            """,
+            (now, job_id),
+        )
         connection.execute(
             """
             UPDATE job_items SET state='cancelled', lease_owner=NULL, lease_expires_at=NULL,

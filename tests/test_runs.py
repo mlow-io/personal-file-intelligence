@@ -189,3 +189,57 @@ def test_runspec_batches_compatible_streaming_release_jobs(tmp_path: Path) -> No
         assert {attempt["state"] for attempt in attempts} == {"completed"}
         measurements = [json.loads(attempt["measurements_json"]) for attempt in attempts]
         assert [attempt["batch_item_count"] for attempt in measurements] == [2, 2]
+
+
+def test_runspec_persists_streaming_resource_pause_and_resumes_without_spin(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "note.txt").write_text("resource pause receipt", encoding="utf-8")
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        register_workflow(ledger, {
+            "schema_version": 1, "name": "documents", "version": "1",
+            "requirements": [{"kind": "text.extract"}],
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "native", "adapter": "builtin-text",
+            "capabilities": [{"kind": "text.extract"}], "config": {},
+            "resources": {"estimated_peak_item_bytes": 1024},
+        })
+        register_policy(ledger, {
+            "name": "local", "version": "1",
+            "tiers": [{"provider": "native", "kinds": ["text.extract"]}],
+        })
+        spec = {
+            "schema_version": 1, "roots": [str(root)], "index_profile": "baseline",
+            "workflows": [{"name": "documents", "version": "1", "policy": "local"}],
+            "resource_profile": "interactive",
+            "limits": {"max_files": 10, "max_input_bytes": 100000,
+                       "max_pairwise_comparisons": 10, "max_media_items": 10},
+            "failure_policy": "stop", "stop_before": "approval",
+        }
+        monkeypatch.setenv("PFI_TEST_AVAILABLE_MEMORY_BYTES", "1")
+        paused = run_spec(ledger, spec, worker_id="pytest")
+        assert paused["run"]["state"] == "running"
+        workflow = next(step for step in paused["steps"] if step["name"] == "workflow:0:0")
+        assert workflow["state"] == "partial"
+        assert len(workflow["result"]["resource_pauses"]) == 1
+        assert workflow["result"]["release_summaries"][0]["attempt_states"] == {
+            "paused_resource": 1,
+        }
+        assert ledger.connection.execute("SELECT COUNT(*) FROM job_attempts").fetchone()[0] == 1
+
+        monkeypatch.delenv("PFI_TEST_AVAILABLE_MEMORY_BYTES")
+        resumed = run_spec(ledger, resume_run_id=paused["run"]["run_id"], worker_id="pytest")
+        assert resumed["run"]["state"] == "complete"
+        states = [row["state"] for row in ledger.connection.execute(
+            "SELECT state FROM job_attempts ORDER BY attempt_number"
+        ).fetchall()]
+        assert states == ["paused_resource", "completed"]
+        workflow = next(step for step in resumed["steps"] if step["name"] == "workflow:0:0")
+        assert workflow["result"]["resource_pauses"] == []
+        assert workflow["result"]["release_summaries"][0]["attempt_states"] == {
+            "completed": 1,
+            "paused_resource": 1,
+        }

@@ -239,15 +239,23 @@ from conversation.
 
 ## Milestone 8 — Bounded streaming admission and batch execution
 
-**Current implementation note (September 8):** schema v19 now persists
-run-owned microbatch release records. An admitted RunSpec can hash a committed
-catalog batch, create an immutable selection and ordinary evidence job, and
-execute it while scanning remains in progress; non-hash-ready input falls back
-to the established whole-root path. The checklist remains open until
-cross-release batching, pause/recovery receipts, and measured acceptance are
-complete.
+**Current implementation note (September 8):** schema v20 persists run-owned
+microbatch release records and append-only inspection attempts. An admitted
+RunSpec hashes a committed catalog batch, creates an immutable selection and
+ordinary evidence job, and executes it while scanning remains in progress.
+Compatible persistent items from the explicitly owned release jobs can share
+one bounded batch while retaining their own leases, attempts, validation, and
+completion transactions. Retryable resource pressure is a durable pause: its
+job attempt and workflow receipt persist, the RunSpec remains resumable, and
+the executor does not spin a second attempt in the same session. Expired
+leases and cancellations likewise close their live attempt receipts before
+the item/job state changes. A disposable 253-file mixed root exercised two
+early releases, one worker start, and idempotent resume. Incomplete or
+non-hash-ready input still follows the established whole-root path. The
+checklist remains open for general dependency release, complete measurement
+coverage, and a real-provider release-candidate run.
 
-- [ ] Preserve one durable job item per file/evidence obligation, but claim and
+- [x] Preserve one durable job item per file/evidence obligation, but claim and
   execute bounded temporary batches of compatible ready items grouped by
   provider release, evidence kind, configuration, modality, and resource class.
 - [ ] Replace global baseline/workflow barriers with dependency-driven release:
@@ -257,7 +265,7 @@ complete.
 - [ ] Enforce combined batch item, source-byte, decoded-size, output/vector,
   memory, runtime, and complexity limits. Validate each result independently,
   commit successes in short batched transactions, and retry only failed items.
-- [ ] Keep one persistent worker per admitted model release across compatible
+- [x] Keep one persistent worker per admitted model release across compatible
   jobs in an executor session. Permit overlap only when the resource governor
   admits it; keep large competing GPU models, canonical writes, and final
   disappearance reconciliation serialized by default.
@@ -273,7 +281,7 @@ unnecessary model reloads, and cannot mark disappearances from a partial scan.
 
 ## Milestone 9 — Inspection, review, co-movement, and impact lifecycle
 
-- [ ] Persist bounded `InspectionAttempt` records with subject handles, reason,
+- [x] Persist bounded `InspectionAttempt` records with subject handles, reason,
   actor/model, tool/version, inspected pages/frames/ranges, failures,
   fallbacks, findings, and source-identity recheck.
 - [ ] Add a case-scoped typed review inbox for ambiguity, conflicting or

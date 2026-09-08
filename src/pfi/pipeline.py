@@ -291,7 +291,7 @@ def set_pipeline_release_state(
     ledger: Ledger, release_id: str, state: str,
 ) -> dict[str, Any]:
     """Advance the mutable execution receipt without changing release inputs."""
-    if state not in {"registered", "dispatched", "running", "complete", "partial", "failed"}:
+    if state not in {"registered", "dispatched", "running", "complete", "partial", "failed", "cancelled"}:
         raise ValueError(f"unsupported pipeline release state: {state}")
     with ledger.transaction() as connection:
         row = connection.execute(

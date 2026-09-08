@@ -74,3 +74,23 @@ def test_inspection_contract_rejects_provider_objects_and_invalid_ranges(tmp_pat
                 _record(scope={"ranges": [{"unit": "byte", "start": 8, "end": 7}]}),
             )
         assert ledger.connection.execute("SELECT COUNT(*) FROM inspection_attempts").fetchone()[0] == 0
+
+
+def test_inspection_recheck_requires_meaningful_matched_identity(tmp_path) -> None:
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        with pytest.raises(ValueError, match="non-empty"):
+            append_inspection_attempt(
+                ledger,
+                _record(source_identity_recheck={
+                    "status": "matched", "expected": {}, "observed": {},
+                }),
+            )
+        with pytest.raises(ValueError, match="missing observed identities"):
+            append_inspection_attempt(
+                ledger,
+                _record(source_identity_recheck={
+                    "status": "matched",
+                    "expected": {"content_sha256": "a" * 64, "byte_size": 42},
+                    "observed": {"content_sha256": "a" * 64},
+                }),
+            )

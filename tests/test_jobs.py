@@ -220,6 +220,7 @@ def test_job_cancellation_preserves_completed_items_and_evidence(tmp_path: Path)
         assert partial["state"] == "pending"
         assert ledger.connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 1
         assert cancel_job(ledger, job["job_id"])["state"] == "cancelled"
+        assert cancel_job(ledger, job["job_id"])["state"] == "cancelled"
         states = {
             row["state"]: row["count"] for row in ledger.connection.execute(
                 "SELECT state, COUNT(*) AS count FROM job_items GROUP BY state"
@@ -227,6 +228,53 @@ def test_job_cancellation_preserves_completed_items_and_evidence(tmp_path: Path)
         }
         assert states == {"cancelled": 1, "completed": 1}
         assert ledger.connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 1
+
+
+def test_lease_recovery_and_cancellation_close_live_attempt_receipts(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "note.txt").write_text("durable interruption receipts", encoding="utf-8")
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        _, selection_id = _fixture(ledger, root)
+        register_workflow(ledger, {
+            "schema_version": 1, "name": "receipt", "version": "1",
+            "requirements": [{"kind": "text.extract"}],
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "native", "adapter": "builtin-text",
+            "capabilities": [{"kind": "text.extract"}], "config": {},
+        })
+        register_policy(ledger, {
+            "name": "receipt", "version": "1",
+            "tiers": [{"provider": "native", "kinds": ["text.extract"]}],
+        })
+        job = create_evidence_job(
+            ledger, workflow="receipt", policy="receipt", selection_id=selection_id
+        )
+        claimed = jobs_module._claim_item(ledger, job["job_id"], "crashed-worker", 300)
+        assert claimed is not None
+        ledger.connection.execute(
+            "UPDATE job_items SET lease_expires_at='2000-01-01T00:00:00+00:00' WHERE item_id=?",
+            (claimed["item_id"],),
+        )
+        ledger.connection.commit()
+        assert recover_expired_leases(ledger, job["job_id"]) == 1
+        expired = ledger.connection.execute(
+            "SELECT state, error, completed_at FROM job_attempts WHERE attempt_id=?",
+            (claimed["attempt_id"],),
+        ).fetchone()
+        assert dict(expired)["state"] == "expired_lease"
+        assert "lease expired" in expired["error"]
+        assert expired["completed_at"] is not None
+
+        reclaimed = jobs_module._claim_item(ledger, job["job_id"], "cancelled-worker", 300)
+        assert reclaimed is not None
+        assert cancel_job(ledger, job["job_id"])["state"] == "cancelled"
+        states = [dict(row) for row in ledger.connection.execute(
+            "SELECT state, completed_at FROM job_attempts ORDER BY attempt_number"
+        ).fetchall()]
+        assert [row["state"] for row in states] == ["expired_lease", "cancelled"]
+        assert all(row["completed_at"] is not None for row in states)
 
 
 def test_job_remains_pinned_to_provider_release_after_current_provider_changes(tmp_path: Path) -> None:
