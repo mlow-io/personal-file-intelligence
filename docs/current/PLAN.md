@@ -2,7 +2,7 @@
 
 **Status:** Active — implementation authorized; cloud/API execution remains deferred
 
-**Updated:** September 7, 2026
+**Updated:** September 8, 2026
 
 **Branch:** `m9-coreml-runtime-qualification`
 
@@ -238,6 +238,14 @@ currently implemented technical object without reconstructing the workflow
 from conversation.
 
 ## Milestone 8 — Bounded streaming admission and batch execution
+
+**Current implementation note (September 8):** schema v19 now persists
+run-owned microbatch release records. An admitted RunSpec can hash a committed
+catalog batch, create an immutable selection and ordinary evidence job, and
+execute it while scanning remains in progress; non-hash-ready input falls back
+to the established whole-root path. The checklist remains open until
+cross-release batching, pause/recovery receipts, and measured acceptance are
+complete.
 
 - [ ] Preserve one durable job item per file/evidence obligation, but claim and
   execute bounded temporary batches of compatible ready items grouped by

@@ -13,6 +13,12 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 
 ### Added
 
+- Added schema v19 durable pipeline microbatch release records, committed
+  scan-checkpoint callbacks, targeted hash-ready release, bounded RunSpec
+  pre-admission, and streaming RunSpec evidence jobs. Releases retain ordinary
+  immutable selections and jobs; incomplete or non-hash-ready batches retain
+  the established whole-root path.
+
 - Added schema v18 durable Case v1: owner objective, operating mode, bounded
   constraints, status lifecycle, append-only trigger-enforced events and typed
   links to existing roots, runs, jobs, selections, cluster runs, proposals,
