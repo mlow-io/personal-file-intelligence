@@ -7,7 +7,7 @@ from pathlib import Path
 from pfi.db import Ledger
 from pfi.jobs import register_policy, register_provider
 from pfi.knowledge import register_workflow
-from pfi.runs import run_spec
+from pfi.runs import _streaming_admission, run_spec
 
 
 def test_runspec_composes_baseline_and_workflow_with_stable_handles(tmp_path: Path) -> None:
@@ -48,6 +48,9 @@ def test_runspec_composes_baseline_and_workflow_with_stable_handles(tmp_path: Pa
             ("index:0", "pipeline-run"),
             ("workflow:0:0", "job"),
         ]
+        admission = result["steps"][0]["result"]["streaming_admission"]
+        assert admission["eligible"] is True
+        assert admission["preview"]["file_count"] == 1
         assert ledger.connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 1
         job_count = ledger.connection.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
         resumed = run_spec(ledger, resume_run_id=result["run"]["run_id"], worker_id="pytest")
@@ -72,6 +75,21 @@ def test_runspec_refuses_root_limits_before_enrichment(tmp_path: Path) -> None:
         })
         assert result["run"]["state"] == "failed"
         assert "max_input_bytes" in result["run"]["error"]
+
+
+def test_streaming_admission_refuses_incomplete_or_over_limit_previews(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "one.txt").write_bytes(b"12345")
+    (root / "two.txt").write_bytes(b"67890")
+    over_limit = _streaming_admission(str(root), {"max_files": 1, "max_input_bytes": 20})
+    assert over_limit["eligible"] is False
+    assert over_limit["preview"]["truncated"] is False
+    assert any("max_files" in reason for reason in over_limit["reasons"])
+
+    bytes_over = _streaming_admission(str(root), {"max_files": 10, "max_input_bytes": 9})
+    assert bytes_over["eligible"] is False
+    assert any("max_input_bytes" in reason for reason in bytes_over["reasons"])
 
 
 def test_runspec_reuses_persistent_worker_across_compatible_workflow_jobs(tmp_path: Path) -> None:

@@ -6,7 +6,14 @@ from pathlib import Path
 from typing import Any
 
 from .contracts import validate_contract
-from .cases import attach_run_to_case, link_case_object, verify_case_for_run_spec
+from .cases import (
+    PREVIEW_HARD_MAX_DEPTH,
+    PREVIEW_HARD_MAX_ENTRIES,
+    attach_run_to_case,
+    link_case_object,
+    preview_root,
+    verify_case_for_run_spec,
+)
 from .db import Ledger
 from .jobs import close_worker_runtimes, create_evidence_job, run_job
 from .worker import PersistentJSONLWorker
@@ -96,6 +103,46 @@ def _enforce_root_limits(ledger: Ledger, root_id: str, limits: dict[str, int]) -
         raise ValueError(f"root contains {row['input_bytes']} bytes, above RunSpec max_input_bytes")
 
 
+def _streaming_admission(path: str, limits: dict[str, int]) -> dict[str, Any]:
+    """Bounded, read-only admission gate for future early provider release.
+
+    A truncated or inaccessible preview is deliberately ineligible: the
+    ordinary post-index RunSpec path remains available, but no provider work
+    may begin early while the file or byte envelope is uncertain.
+    """
+    requested_file_limit = limits.get("max_files")
+    entry_limit = PREVIEW_HARD_MAX_ENTRIES
+    if requested_file_limit is not None:
+        entry_limit = min(PREVIEW_HARD_MAX_ENTRIES, requested_file_limit + 1)
+    preview = preview_root(
+        path, max_entries=entry_limit, max_depth=PREVIEW_HARD_MAX_DEPTH,
+    )
+    reasons: list[str] = []
+    if preview["truncated"]:
+        reasons.append("root preview was truncated")
+    if preview["inaccessible_count"]:
+        reasons.append("root preview has inaccessible entries")
+    if requested_file_limit is not None and preview["file_count"] > requested_file_limit:
+        reasons.append(
+            f"root preview has {preview['file_count']} files above RunSpec max_files {requested_file_limit}"
+        )
+    requested_bytes = limits.get("max_input_bytes")
+    if requested_bytes is not None and preview["total_bytes"] > requested_bytes:
+        reasons.append(
+            f"root preview has {preview['total_bytes']} bytes above RunSpec max_input_bytes {requested_bytes}"
+        )
+    return {
+        "eligible": not reasons,
+        "reasons": reasons,
+        "preview": {
+            key: preview[key] for key in (
+                "file_count", "total_bytes", "truncated", "entry_limit", "max_depth",
+                "inaccessible_count", "placeholder_count",
+            )
+        },
+    }
+
+
 def _run_spec(
     ledger: Ledger,
     source: str | Path | dict[str, Any] | None = None,
@@ -127,6 +174,11 @@ def _run_spec(
     _set_run_state(ledger, run_id, "running")
     for root_index, root in enumerate(roots):
         root_path = root["path"]
+        streaming_admission = (
+            _streaming_admission(root_path, limits)
+            if spec.get("index_profile", "baseline") == "baseline" and spec.get("workflows")
+            else None
+        )
         if spec.get("index_profile", "baseline") == "baseline":
             name = f"index:{root_index}"
             step = ledger.connection.execute(
@@ -154,7 +206,11 @@ def _run_spec(
                     state = "complete" if result["run"]["state"] == "complete" else "partial"
                     _finish_step(
                         ledger, step["step_id"], attempt_id, state,
-                        result={"run_id": result["run"]["run_id"], "state": result["run"]["state"]},
+                        result={
+                            "run_id": result["run"]["run_id"],
+                            "state": result["run"]["state"],
+                            "streaming_admission": streaming_admission,
+                        },
                     )
                     if state != "complete":
                         failures.append(f"{name}: {result['run']['state']}")
