@@ -249,11 +249,15 @@ completion transactions. Retryable resource pressure is a durable pause: its
 job attempt and workflow receipt persist, the RunSpec remains resumable, and
 the executor does not spin a second attempt in the same session. Expired
 leases and cancellations likewise close their live attempt receipts before
-the item/job state changes. A disposable 253-file mixed root exercised two
-early releases, one worker start, and idempotent resume. Incomplete or
-non-hash-ready input still follows the established whole-root path. The
-checklist remains open for general dependency release, complete measurement
-coverage, and a real-provider release-candidate run.
+the item/job state changes. Independent prerequisites are scheduled ahead of
+same-tier dependents so a persistent provider can claim newly-ready work as a
+real batch. `scripts/m8_release_candidate.py` proves this through the pinned,
+offline BGE Small provider over 253 generated non-personal files: two early
+releases (250 + 3), one worker, executor and model batches of 2–4, zero
+uploads, no mutation records, clean doctor, and a no-op resume. A deterministic
+interruption test expires a live four-item batch and proves resumed completion
+without repeated artifacts. Incomplete or non-hash-ready input still follows
+the established whole-root path.
 
 - [x] Preserve one durable job item per file/evidence obligation, but claim and
   execute bounded temporary batches of compatible ready items grouped by
@@ -269,10 +273,12 @@ coverage, and a real-provider release-candidate run.
   jobs in an executor session. Permit overlap only when the resource governor
   admits it; keep large competing GPU models, canonical writes, and final
   disappearance reconciliation serialized by default.
-- [ ] Add backpressure, cancellation, crash/resume, lease recovery, and
-  per-batch/per-item measurements. Measure whole-stage barriers, singleton
-  dispatch, worker reload, database round trips, coverage SQL, and JSON vector
-  transport before adding more infrastructure.
+- [x] Add backpressure, cancellation, crash/resume, lease recovery, and
+  per-batch/per-item measurements. Prove early release, multi-item dispatch,
+  one worker load, interruption recovery, and no-op resume on a real local
+  provider before broadening the executor.
+- [ ] Add database-round-trip, coverage-SQL, and JSON-vector-transport tracing
+  only if a larger measured corpus identifies them as the next bottleneck.
 
 Acceptance: one bounded directory case begins eligible enrichment before the
 complete scan finishes, batches ordinary provider work without weakening

@@ -8,8 +8,8 @@
 
 **Current cursor:** The active M11 clustering foundation, Milestone-6 agent
 workflow hardening, Milestone-7 durable Case v1 envelope, the bounded
-streaming-executor slice, and the M9 inspection-record foundation are
-implemented through schema v20. The case envelope records objective, operating mode,
+streaming executor, and the M9 inspection-record foundation are implemented
+through schema v20. The case envelope records objective, operating mode,
 constraints, status, append-only events, typed links to existing durable
 objects, and a bounded pre-registration root preview that registers and
 mutates nothing. `case-create`, `case-show`, `case-summary`, `case-link`,
@@ -22,15 +22,18 @@ explicit release jobs shares a bounded batch without merging item leases or
 attempts. Resource pressure is recorded in a paused attempt plus compact
 workflow release receipt and returns the run in resumable `running` state
 without a same-session retry loop; expired leases and cancellations close their
-live attempts before queue/job state changes. The disposable 253-file
-acceptance proves two early releases, a single persistent worker start, and
-resume without new jobs or attempts. Schema v20 also records append-only,
+live attempts before queue/job state changes. The disposable real-provider
+release candidate uses cached offline BGE Small on 253 generated non-personal
+files: it proves two early releases (250 + 3), one worker load, executor and
+model batches of 2–4, zero uploads, unchanged sources, no mutation authority,
+clean diagnostics, and no-op resume without new jobs or attempts. A separate
+deterministic interruption proof expires a live four-item batch and resumes to
+five completed artifacts without repeating completed work. Schema v20 also records append-only,
 provider-neutral InspectionAttempt v1 rows with bounded subject, provenance,
 scope, findings/failures/fallbacks, and meaningful source-identity rechecks.
 Incomplete or non-hash-ready input still follows the established whole-root
 path. The next open gate is the M9 review inbox, co-movement, and impact
-lifecycle, plus a real-provider release-candidate measurement before an owner
-pilot.
+lifecycle before an owner pilot.
 PFI remains headless and ledger-owned with no cloud/API, MCP, UI,
 automatic model
 download, or cluster-authorized filesystem-mutation path. The historical M10
@@ -269,6 +272,7 @@ success gate are in
 | M10 bounded scanned-PDF OCR route | Apple Vision and an evaluation-only Tesseract/Poppler baseline now open scan-only PDFs locally, refuse above 100 pages/16 million rendered pixels per page/two million characters, render one temporary page at a time, and return page-to-character locators. A generated three-page route fixture returned Vision text but failed the 0.70 confidence floor at 0.567; no comparison, metric, or route selection proceeded. |
 | M12 surface decision | The first product-surface sequence is a read-only MCP adapter over existing bounded agent-inspection operations. The decision makes no client, schema, provider, or authority change; visual-review evidence is insufficient to choose a native review client. |
 | M11 Case v1 | Schema v18 adds the thin durable case envelope: objective, operating mode, constraints, status, append-only trigger-enforced events/links, proposed/admitted roots with bounded pre-registration preview (counts, bytes, facets, depth/fan-out, inaccessible, placeholders, packages, sidecars), compact `case-*` CLI operations, and RunSpec `case_id` attachment with path-scope, `stop_before`, `max_roots`, `max_files`, and `max_input_bytes` refusal. Focused tests cover migration, immutability, refusal side effects, bounded output, admission, linking, resume, doctor, backup/export, and black-box CLI behavior on disposable fixtures with zero approvals, transactions, or source mutations. |
+| M8 streaming release candidate | A generated 253-file root ran through cached offline BGE Small while scan checkpoints released 250 + 3 selections. One persistent worker executed real executor/model batches of 2–4; zero bytes uploaded, zero mutation records, unchanged source hashes, clean doctor, and no-op resume all passed. A deterministic interruption/lease-expiry recovery test proves four live batch attempts close as expired and resume to five artifacts without duplicate completion. |
 
 ## Completed M9 Phase 1
 
@@ -278,18 +282,17 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Known implementation risks
 
-- PFI now persists the durable user case spine, but streaming execution,
+- PFI now persists the durable user case spine and streaming executor, but
   inspection/review records, co-movement enforcement, and outcome/impact
   receipts remain open. Cases connect existing runs, jobs, selections,
   clusters, proposals, and transactions by typed append-only links; they do
   not yet carry per-inspection attempts or a typed review inbox, and
   manual-inspection/unresolved-review/goal-impact reporting is still not
   first-class.
-- Current RunSpec execution retains whole-stage/root/workflow barriers, claims
-  one job item at a time, and dispatches singleton provider calls. Provider
-  batch support alone does not remove repeated lifecycle and database overhead.
-  Durable items must remain per-file while a streaming executor forms bounded
-  temporary batches and releases dependencies after each committed microbatch.
+- The executor now proves streaming release, bounded persistent batching, and
+  interruption recovery. Fine-grained database-round-trip, coverage-SQL, and
+  JSON-vector-transport tracing remains deferred until a larger measured corpus
+  identifies it as the limiting cost.
 - Compound-file relationships are not yet enforced as co-movement constraints
   during organization compilation and preflight. A real mutation pilot must
   not proceed until partial RAW/JPEG, Live Photo, sidecar, subtitle, bundle, or
@@ -343,13 +346,10 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Implement Milestone 8 streaming batch execution from
-[`CASE_AND_STREAMING_EXECUTION.md`](CASE_AND_STREAMING_EXECUTION.md): replace
-global RunSpec stage barriers and singleton dispatch with bounded streaming
-work admission and temporary provider batches while retaining per-file durable
-job items, then follow with Milestone 9 inspection/review records,
-co-movement enforcement, and outcome/impact receipts before the owner
-organization pilot.
+Implement the remaining Milestone 9 decision layer from
+[`CASE_AND_STREAMING_EXECUTION.md`](CASE_AND_STREAMING_EXECUTION.md): typed
+review inbox records, co-movement enforcement, and outcome/impact receipts,
+then run one owner-selected review-only pilot before any organization action.
 
 Preserve the stopped SigLIP2 evidence and working offline persistent-worker
 contract, but rerun visual qualification through the ordinary streaming job

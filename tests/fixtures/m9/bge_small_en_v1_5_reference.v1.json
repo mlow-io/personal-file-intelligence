@@ -5984,7 +5984,7 @@
     },
     "model_id": "BAAI/bge-small-en-v1.5",
     "reference_runner": "providers/local-models/text_embedding_worker.py",
-    "reference_runner_sha256": "42866a27cffb27e3a6042463c4fc5f047db6d241443a8bd0682a6e36771bfaca",
+    "reference_runner_sha256": "365f4df5e5e43019c356e685299b2bd62c0cd993c4aeed1d04d07759ce3453bc",
     "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
   },
   "reference_runtime": {

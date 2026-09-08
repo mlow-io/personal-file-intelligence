@@ -386,6 +386,59 @@ def test_persistent_worker_loads_once_for_multiple_durable_items(tmp_path: Path)
         assert len({item["batch_provider_release_id"] for item in attempts}) == 1
 
 
+def test_persistent_batch_waits_for_same_tier_prerequisites(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    for index in range(5):
+        (root / f"item-{index}.txt").write_text(f"dependency fixture {index}", encoding="utf-8")
+    stub = Path(__file__).parents[1] / "examples" / "providers" / "persistent_stub.py"
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        scan = scan_root(ledger, root, hash_all=True)
+        register_workflow(ledger, {
+            "schema_version": 1, "name": "dependent-persistent", "version": "1",
+            "requirements": [
+                {"kind": "text.extract", "config": {"evidence_scope": "content"}},
+                {
+                    "kind": "fixture.persistent", "provider": "persistent",
+                    "config": {"input_evidence": ["text.extract"], "evidence_scope": "content"},
+                },
+            ],
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "native", "adapter": "builtin-text",
+            "capabilities": [{"kind": "text.extract"}], "config": {},
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "persistent", "adapter": "persistent-jsonl",
+            "capabilities": [{"kind": "fixture.persistent"}],
+            "config": {"command": [sys.executable, str(stub)], "timeout_seconds": 5},
+            "resources": {
+                "max_batch_items": 4, "max_batch_input_bytes": 1048576,
+                "estimated_model_bytes": 1, "estimated_peak_item_bytes": 1,
+            },
+        })
+        register_policy(ledger, {
+            "name": "dependent-persistent", "version": "1",
+            "tiers": [
+                {"provider": "native", "kinds": ["text.extract"]},
+                {"provider": "persistent", "kinds": ["fixture.persistent"]},
+            ],
+        })
+        job = create_evidence_job(
+            ledger, workflow="dependent-persistent", policy="dependent-persistent", root_id=scan["root_id"]
+        )
+        assert run_job(ledger, job["job_id"], worker_id="pytest")["state"] == "completed"
+        attempts = [json.loads(row["measurements_json"]) for row in ledger.connection.execute(
+            """
+            SELECT attempts.measurements_json FROM job_attempts AS attempts
+            JOIN job_items AS items ON items.item_id=attempts.item_id
+            WHERE items.kind='fixture.persistent' ORDER BY attempts.started_at, attempts.attempt_id
+            """
+        )]
+        assert [item["batch_item_count"] for item in attempts] == [4, 4, 4, 4, 1]
+        assert [item["persistent_worker_start_count"] for item in attempts] == [1, 1, 1, 1, 1]
+
+
 def test_persistent_batch_intersects_provider_and_profile_queue_limits() -> None:
     resources = {
         "max_batch_items": 16,
@@ -476,6 +529,67 @@ def test_unexpected_job_exception_closes_persistent_worker(
             run_job(ledger, job["job_id"], worker_id="pytest")
 
     assert closed == ["closed"]
+
+
+def test_interrupted_persistent_batch_recovers_expired_leases_without_repeating_artifacts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    for index in range(5):
+        (root / f"item-{index}.txt").write_text(f"recover batch {index}", encoding="utf-8")
+    stub = Path(__file__).parents[1] / "examples" / "providers" / "persistent_stub.py"
+    with Ledger(tmp_path / "ledger.sqlite3") as ledger:
+        scan = scan_root(ledger, root, hash_all=True)
+        register_workflow(ledger, {
+            "schema_version": 1, "name": "interrupted-batch", "version": "1",
+            "requirements": [{"kind": "fixture.interrupted"}],
+        })
+        register_provider(ledger, {
+            "schema_version": 1, "provider_id": "persistent", "adapter": "persistent-jsonl",
+            "capabilities": [{"kind": "fixture.interrupted"}],
+            "config": {"command": [sys.executable, str(stub)], "timeout_seconds": 5},
+            "resources": {
+                "max_batch_items": 4, "max_batch_input_bytes": 1048576,
+                "estimated_model_bytes": 1, "estimated_peak_item_bytes": 1,
+            },
+        })
+        register_policy(ledger, {
+            "name": "interrupted-batch", "version": "1",
+            "tiers": [{"provider": "persistent", "kinds": ["fixture.interrupted"]}],
+        })
+        job = create_evidence_job(
+            ledger, workflow="interrupted-batch", policy="interrupted-batch", root_id=scan["root_id"]
+        )
+        original = jobs_module._execute_persistent_batch
+
+        def interrupt_once(*_args: object, **_kwargs: object) -> tuple[list[object], list[object]]:
+            raise RuntimeError("simulated process interruption")
+
+        monkeypatch.setattr(jobs_module, "_execute_persistent_batch", interrupt_once)
+        with pytest.raises(RuntimeError, match="simulated process interruption"):
+            run_job(ledger, job["job_id"], worker_id="interrupted-worker")
+        live_attempts = ledger.connection.execute(
+            "SELECT COUNT(*) FROM job_attempts WHERE state='running'"
+        ).fetchone()[0]
+        assert live_attempts == 4
+        ledger.connection.execute(
+            "UPDATE job_items SET lease_expires_at='2000-01-01T00:00:00+00:00' WHERE state='running'"
+        )
+        ledger.connection.commit()
+        monkeypatch.setattr(jobs_module, "_execute_persistent_batch", original)
+        resumed = run_job(ledger, job["job_id"], worker_id="recovery-worker")
+        assert resumed["state"] == "completed"
+        assert ledger.connection.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 5
+        attempt_states = {
+            row["state"]: row["count"] for row in ledger.connection.execute(
+                "SELECT state, COUNT(*) AS count FROM job_attempts GROUP BY state"
+            )
+        }
+        assert attempt_states == {"completed": 5, "expired_lease": 4}
+        assert len({row["item_id"] for row in ledger.connection.execute(
+            "SELECT item_id FROM job_attempts WHERE state='completed'"
+        )}) == 5
 
 
 def test_persistent_worker_restarts_after_process_death_and_retries_item(tmp_path: Path) -> None:

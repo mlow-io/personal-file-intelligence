@@ -526,13 +526,24 @@ def _claim_item(
             )
     ledger.connection.commit()
     with ledger.transaction() as connection:
-        row = connection.execute(
+        candidates = connection.execute(
             f"""
             SELECT * FROM job_items WHERE job_id IN ({placeholders}) AND state='pending'
-            ORDER BY tier_index, created_at LIMIT 1
+            ORDER BY tier_index, created_at, item_id LIMIT 128
             """,
             job_ids,
-        ).fetchone()
+        ).fetchall()
+        # Work independent prerequisites ahead of ready dependent items at the
+        # same escalation tier.  This lets a bounded persistent provider claim
+        # several newly-unblocked dependent documents together instead of
+        # alternating one prerequisite and one singleton dependent request.
+        row = next(
+            (
+                candidate for candidate in candidates
+                if not _dependency_kinds(json.loads(candidate["requirement_json"]))
+            ),
+            candidates[0] if candidates else None,
+        )
         if row is None:
             return None
         expires = (datetime.now(timezone.utc) + timedelta(seconds=lease_seconds)).isoformat()

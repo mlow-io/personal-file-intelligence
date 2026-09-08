@@ -30,7 +30,7 @@ MAX_TOKENS = 512
 MAX_CHARACTERS = 100_000
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 REFERENCE_RUNNER = REPOSITORY / "providers/local-models/text_embedding_worker.py"
-REFERENCE_RUNNER_SHA256 = "42866a27cffb27e3a6042463c4fc5f047db6d241443a8bd0682a6e36771bfaca"
+REFERENCE_RUNNER_SHA256 = "365f4df5e5e43019c356e685299b2bd62c0cd993c4aeed1d04d07759ce3453bc"
 REFERENCE_RUNTIME = {
     "python": "3.13.2",
     "machine": "arm64",

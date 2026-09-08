@@ -21,9 +21,13 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 - Added bounded cross-release persistent batching for an executor-owned set of
   streaming release jobs, compact release summaries, and durable resource-pause
   receipts. Lease expiry and job cancellation now close live attempts before
-  recovery or cancellation changes queue state. A 253-file disposable
-  acceptance proves early releases, one persistent worker start, and
-  idempotent resume without personal files or real model calls.
+  recovery or cancellation changes queue state. Independent prerequisites now
+  run ahead of same-tier dependents so the pinned offline BGE worker receives
+  real multi-document batches. A generated 253-file release candidate proves
+  early 250 + 3 releases, one worker load, executor/model batches of 2–4,
+  zero upload/mutation, clean diagnostics, and idempotent resume. A
+  deterministic interruption/lease-expiry test proves recovery without
+  duplicate artifacts; no personal files or network calls were used.
 - Added schema v19 durable pipeline microbatch release records, committed
   scan-checkpoint callbacks, targeted hash-ready release, bounded RunSpec
   pre-admission, and streaming RunSpec evidence jobs. Releases retain ordinary

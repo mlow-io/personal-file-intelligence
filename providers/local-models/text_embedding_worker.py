@@ -184,28 +184,56 @@ class Embedder:
         return len(encoded["input_ids"])
 
     def _encode_segments(self, requests: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        responses: list[dict[str, Any]] = []
-        for request in requests:
+        prepared: list[tuple[str, str, list[tuple[int, int, int]]]] = []
+        flat_segments: list[tuple[int, int, str]] = []
+        for request_index, request in enumerate(requests):
             source_kind, source_text = _segment_source_kind(request)
             max_tokens, max_segments = _segment_limits(request, model_max_tokens=self.args.max_tokens)
             boundaries = _segment_text(
                 source_text, max_tokens=max_tokens, max_segments=max_segments,
                 token_count=self._document_token_count,
             )
-            embedded: list[dict[str, Any]] = []
-            for offset in range(0, len(boundaries), self.args.max_batch_items):
-                batch = boundaries[offset:offset + self.args.max_batch_items]
-                embedded.extend(self.encode([
-                    {
-                        "kind": "embedding.text", "task": "search_document",
-                        "text": source_text[start:end], "evidence_inputs": [],
-                        "_preserve_text": True,
-                    }
-                    for start, end, _ in batch
-                ]))
+            prepared.append((source_kind, source_text, boundaries))
+            flat_segments.extend(
+                (request_index, ordinal, source_text[start:end])
+                for ordinal, (start, end, _) in enumerate(boundaries)
+            )
+
+        # The persistent worker receives several document requests at once.
+        # Flatten their segments before invoking the model so one-segment
+        # documents still occupy the model's declared batch envelope.
+        embedded: dict[tuple[int, int], dict[str, Any]] = {}
+        batch_sizes: dict[int, list[int]] = {index: [] for index in range(len(requests))}
+        for offset in range(0, len(flat_segments), self.args.max_batch_items):
+            batch = flat_segments[offset:offset + self.args.max_batch_items]
+            results = self.encode([
+                {
+                    "kind": "embedding.text", "task": "search_document",
+                    "text": text, "evidence_inputs": [], "_preserve_text": True,
+                }
+                for _, _, text in batch
+            ])
+            for (request_index, ordinal, _), result in zip(batch, results, strict=True):
+                embedded[(request_index, ordinal)] = result
+                batch_sizes[request_index].append(len(batch))
+
+        responses: list[dict[str, Any]] = []
+        for request_index, (source_kind, source_text, boundaries) in enumerate(prepared):
+            document_embedded = [embedded[(request_index, ordinal)] for ordinal in range(len(boundaries))]
+            embedded_measurements = [
+                dict(result.get("measurements", {})) for result in document_embedded
+            ]
+            inference_latency_ms = sum(
+                float(value.get("inference_latency_ms") or 0)
+                for value in embedded_measurements
+            )
+            input_token_count = sum(
+                int(value.get("input_token_count") or 0)
+                for value in embedded_measurements
+            )
             segments = []
             for ordinal, ((start, end, token_count), embedded_result) in enumerate(
-                zip(boundaries, embedded, strict=True)
+                zip(boundaries, document_embedded, strict=True)
             ):
                 if embedded_result["measurements"]["truncated"]:
                     raise ValueError("segment encoder reported truncation")
@@ -228,6 +256,14 @@ class Embedder:
                         "backend": self.args.backend, "device": self.args.device,
                         "offline": True, "model_load_ms": self.model_load_ms,
                         "segment_count": len(segments), "max_segment_tokens": max_tokens,
+                        "segment_embedding_batch_count": len(batch_sizes[request_index]),
+                        "max_segment_embedding_batch_items": max(batch_sizes[request_index]),
+                        "inference_latency_ms": inference_latency_ms,
+                        "throughput_items_per_second": (
+                            len(segments) / (inference_latency_ms / 1000)
+                            if inference_latency_ms else None
+                        ),
+                        "input_token_count": input_token_count,
                         "truncated": False, "pooling": self.args.pooling,
                         "query_prefix": self.args.query_prefix,
                         "document_prefix": self.args.document_prefix,
