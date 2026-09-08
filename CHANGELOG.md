@@ -13,6 +13,15 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 
 ### Added
 
+- Added read-only selective invalidation reporting for explicit changed file
+  and artifact handles. It derives why only related selections, cluster runs,
+  saved rules, and proposals are current or stale from immutable snapshots,
+  declared evidence dependencies, and pinned vector inputs. The companion
+  `impact-recompute` command refreshes exactly one requested derived target
+  through the existing immutable paths; it never creates a workflow graph,
+  walks dependents, or mutates a source. Disposable fixtures prove source
+  identity and new-evidence paths, retained history, and narrow refreshes.
+
 - Added schema v21's case-scoped typed review inbox: immutable bounded review
   items, append-only attributable decisions, provider-neutral contracts, and
   compact review CLI operations. Reviews cannot approve proposals, issue

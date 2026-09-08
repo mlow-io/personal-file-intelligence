@@ -302,7 +302,7 @@ unnecessary model reloads, and cannot mark disappearances from a partial scan.
   satisfaction, completed/reused/refused/unresolved work, observed or executed
   source changes, affected handles, stale derived views, recomputation options,
   recovery/undo handles, and resource/context savings.
-- [ ] Recompute only derived views invalidated by new evidence. Preserve prior
+- [x] Recompute only derived views invalidated by new evidence. Preserve prior
   results and report why each dependent selection, cluster, rule, or proposal
   is current or stale.
 
@@ -321,8 +321,11 @@ Neither surface approves a proposal, mints a capability, or mutates a source.
 Verified exact/accepted-user relationships and deterministic same-directory
 RAW/JPEG/XMP units expand a proposal into a new immutable selection; unpaired
 sidecars, ambiguous relationships, and attachment directories refuse at
-planning or live preflight. The remaining M9 work is automatic, selective
-invalidation/recomputation rather than a broad workflow engine.
+planning or live preflight. `impact-report` now derives only the related
+current/stale selections, cluster runs, rules, and proposals from explicit
+source or artifact handles without writing a second state graph.
+`impact-recompute` refreshes exactly one named target through its existing
+immutable path and never walks dependents or acts on the filesystem.
 
 ## Milestone 10 — Required local visual-embedding qualification
 

@@ -76,6 +76,7 @@ from .cases import (
 )
 from .reviews import create_review_item, decide_review_item, review_inbox
 from .outcomes import case_outcomes, record_case_outcome
+from .invalidation import impact_report, recompute_impact
 from .scanner import (
     HYDRATION_POLICIES,
     exact_duplicate_groups,
@@ -278,6 +279,21 @@ def build_parser() -> argparse.ArgumentParser:
     outcome_list.add_argument("--cursor")
     outcome_list.add_argument("--limit", type=int, default=25)
     outcome_list.add_argument("--max-bytes", type=int, default=131072)
+
+    impact = commands.add_parser(
+        "impact-report",
+        help="Read-only selective stale/current report for changed source or evidence handles",
+    )
+    impact.add_argument("--file", dest="file_ids", action="append", default=[])
+    impact.add_argument("--artifact", dest="artifact_ids", action="append", default=[])
+    impact.add_argument("--limit", type=int, default=100)
+
+    recompute = commands.add_parser(
+        "impact-recompute",
+        help="Explicitly refresh exactly one stale derived view; never walks dependents",
+    )
+    recompute.add_argument("kind", choices=["selection", "cluster-run", "rule", "proposal"])
+    recompute.add_argument("handle")
 
     summary = commands.add_parser("summary", help="Return a bounded agent-facing ledger summary")
     summary.add_argument("kind", choices=["job", "selection", "duplicates", "evidence"])
@@ -758,6 +774,13 @@ def dispatch(args: argparse.Namespace) -> Any:
                 ledger, args.case_id, cursor=args.cursor, limit=args.limit,
                 max_bytes=args.max_bytes,
             )
+        if args.command == "impact-report":
+            return impact_report(
+                ledger, file_ids=args.file_ids, artifact_ids=args.artifact_ids,
+                limit=args.limit,
+            )
+        if args.command == "impact-recompute":
+            return recompute_impact(ledger, kind=args.kind, handle=args.handle)
         if args.command == "summary":
             if args.kind == "job":
                 if not args.identifier:

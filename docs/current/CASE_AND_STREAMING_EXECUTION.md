@@ -1,11 +1,11 @@
 # Case Lifecycle and Streaming Execution Design
 
-**Status:** Case v1, typed links/events, and bounded root preview are
-implemented (schema v18, Milestone 7). Streaming batch execution, durable
-inspections, the review inbox, co-movement enforcement, and outcome receipts
-remain implementation pending.
+**Status:** Case v1, typed links/events, bounded root preview, streaming batch
+execution, durable inspections, the review inbox, co-movement enforcement,
+outcome receipts, and selective invalidation reporting are implemented
+(schema v22, Milestones 7–9).
 
-**Updated:** September 7, 2026
+**Updated:** September 8, 2026
 
 This note records two related gaps discovered during agent workflow review:
 
@@ -159,8 +159,13 @@ Every completed or stopped case should expose a bounded receipt containing:
 - measured reuse, context reduction, provider loads, resource use, and time.
 
 New evidence marks dependent derived views stale; it never silently deletes or
-replaces their history. Impact reporting should say why a view is stale and
-what narrower recomputation would refresh it.
+replaces their history. `impact-report` derives that state from explicit
+file/artifact handles, immutable selection snapshots, declared QuerySpec
+dependencies, and pinned cluster-vector inputs. It reports related views as
+current or stale without writing an alternate dependency graph. The only
+refresh surface is `impact-recompute` for one named selection, cluster run,
+rule, or proposal; it creates the normal next immutable record and never
+walks downstream dependents.
 
 ## Delivery order and gates
 

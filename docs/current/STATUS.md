@@ -37,8 +37,13 @@ and dependency-impact receipts. Verified co-movement expands a proposal into
 a new immutable selection, while ambiguous sidecars/relationships and live
 attachment-directory changes fail closed at planning or preflight.
 Incomplete or non-hash-ready input still follows the established whole-root
-path. The next open gate is selective invalidation/recomputation before an
-owner review-only pilot.
+path. M9 selective invalidation is now complete: the read-only
+`impact-report` takes explicit changed file/artifact handles and derives the
+related selection, cluster, rule, and proposal state from retained immutable
+bindings, including a reason and a narrow refresh option. `impact-recompute`
+acts on only one requested target through the ordinary immutable path. The
+next safe step is a disposable end-to-end case/review acceptance test, then
+only an owner-selected review-only pilot.
 PFI remains headless and ledger-owned with no cloud/API, MCP, UI,
 automatic model
 download, or cluster-authorized filesystem-mutation path. The historical M10
@@ -277,6 +282,7 @@ success gate are in
 | M10 bounded scanned-PDF OCR route | Apple Vision and an evaluation-only Tesseract/Poppler baseline now open scan-only PDFs locally, refuse above 100 pages/16 million rendered pixels per page/two million characters, render one temporary page at a time, and return page-to-character locators. A generated three-page route fixture returned Vision text but failed the 0.70 confidence floor at 0.567; no comparison, metric, or route selection proceeded. |
 | M12 surface decision | The first product-surface sequence is a read-only MCP adapter over existing bounded agent-inspection operations. The decision makes no client, schema, provider, or authority change; visual-review evidence is insufficient to choose a native review client. |
 | M11 Case v1 | Schema v18 adds the thin durable case envelope: objective, operating mode, constraints, status, append-only trigger-enforced events/links, proposed/admitted roots with bounded pre-registration preview (counts, bytes, facets, depth/fan-out, inaccessible, placeholders, packages, sidecars), compact `case-*` CLI operations, and RunSpec `case_id` attachment with path-scope, `stop_before`, `max_roots`, `max_files`, and `max_input_bytes` refusal. Focused tests cover migration, immutability, refusal side effects, bounded output, admission, linking, resume, doctor, backup/export, and black-box CLI behavior on disposable fixtures with zero approvals, transactions, or source mutations. |
+| M9 selective invalidation | `impact-report` is a read-only, bounded report over explicit changed file/artifact handles. It compares immutable selection snapshots, declared QuerySpec evidence dependencies, and pinned cluster vector inputs, then reports only related selections, clusters, rules, and proposals as current or stale with a reason and one narrow refresh option. `impact-recompute` refreshes one explicit target through the existing immutable selection/cluster/rule/proposal path without an automatic dependency walk. Disposable fixtures prove source-identity and newer-evidence invalidation, retained prior records, and one-target recomputation with no source mutation. |
 | M8 streaming release candidate | A generated 253-file root ran through cached offline BGE Small while scan checkpoints released 250 + 3 selections. One persistent worker executed real executor/model batches of 2–4; zero bytes uploaded, zero mutation records, unchanged source hashes, clean doctor, and no-op resume all passed. A deterministic interruption/lease-expiry recovery test proves four live batch attempts close as expired and resume to five artifacts without duplicate completion. |
 
 ## Completed M9 Phase 1
@@ -288,10 +294,10 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 ## Known implementation risks
 
 - PFI now persists the durable case spine, inspections, review decisions,
-  co-movement enforcement, and outcome/impact receipts. It still does not
-  automatically invalidate or selectively recompute each linked selection,
-  cluster, rule, or proposal after new evidence; receipts report the reason
-  and bounded recomputation option until that narrower engine work is added.
+  co-movement enforcement, and outcome/impact receipts. Selective invalidation
+  is deliberately computed read-only from explicit source/evidence handles;
+  it preserves immutable history and offers only a one-target explicit refresh,
+  rather than an automatic dependency walker.
 - The executor now proves streaming release, bounded persistent batching, and
   interruption recovery. Fine-grained database-round-trip, coverage-SQL, and
   JSON-vector-transport tracing remains deferred until a larger measured corpus
