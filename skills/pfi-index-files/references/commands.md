@@ -1,7 +1,7 @@
 # Index Commands
 
 ```sh
-PFI=~/personal-file-intelligence/bin/pfi
+PFI=bin/pfi
 "$PFI" roots
 "$PFI" index /absolute/selected/root
 "$PFI" run-show RUN_ID

@@ -5,7 +5,7 @@ description: Evaluate providers and fill versioned evidence requirements using d
 
 # PFI Enrich Files
 
-Use `~/personal-file-intelligence/bin/pfi`. Evidence is advisory and versioned; it never authorizes filesystem mutation.
+Use `bin/pfi` (or `~/personal-file-intelligence/bin/pfi`). Evidence is advisory and versioned; it never authorizes filesystem mutation.
 
 ## Workflow
 

@@ -3,7 +3,7 @@
 Preferred resumable workflow:
 
 ```sh
-PFI=~/personal-file-intelligence/bin/pfi
+PFI=bin/pfi
 "$PFI" workflow-load /absolute/workflow.json
 "$PFI" provider-load /absolute/provider.json
 "$PFI" policy-load /absolute/policy.json

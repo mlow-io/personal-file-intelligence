@@ -18,7 +18,7 @@
 Commands:
 
 ```sh
-PFI=~/personal-file-intelligence/bin/pfi
+PFI=bin/pfi
 "$PFI" proposal-create /absolute/proposal.json
 "$PFI" proposal-show PROPOSAL_ID
 "$PFI" proposal-preflight PROPOSAL_ID

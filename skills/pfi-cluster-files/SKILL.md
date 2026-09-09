@@ -5,7 +5,7 @@ description: Compare bounded, versioned file cluster configurations over PFI evi
 
 # PFI Cluster Files
 
-Use `~/personal-file-intelligence/bin/pfi`. Clustering is a
+Use `bin/pfi` (or `~/personal-file-intelligence/bin/pfi`). Clustering is a
 derived, read-only ledger operation. It does not authorize an organization
 proposal, capability, source-path mutation, overwrite, or deletion.
 

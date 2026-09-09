@@ -3,7 +3,7 @@
 Keep benchmark truth/predictions separate from production evidence. Evaluation-set files and retrieval relevance targets must already have SHA-256 identities.
 
 ```sh
-PFI=~/personal-file-intelligence/bin/pfi
+PFI=bin/pfi
 "$PFI" release-register /absolute/model-release.json
 "$PFI" eval-create /absolute/eval-set.json
 "$PFI" eval-show EVAL_SET

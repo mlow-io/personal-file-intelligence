@@ -11,9 +11,9 @@ Select and calibrate candidates against a private evaluation corpus before relyi
 Run:
 
 ```sh
-~/personal-file-intelligence/bin/pfi job-create \
+bin/pfi job-create \
   sensitive-media-local-consensus --selection SELECTION_ID --policy sensitive-local-consensus
-~/personal-file-intelligence/bin/pfi job-run JOB_ID --worker-id codex
+bin/pfi job-run JOB_ID --worker-id codex
 ```
 
 The result stores both input artifacts, their provenance, and a synthesized `classification.sensitive` artifact. Never equate this classification with permission to delete or expose material.

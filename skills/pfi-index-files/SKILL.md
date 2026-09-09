@@ -5,7 +5,7 @@ description: Index or refresh one explicitly selected local directory in the per
 
 # PFI Index Files
 
-Use `~/personal-file-intelligence/bin/pfi`. All commands return JSON.
+Use `bin/pfi` (or `~/personal-file-intelligence/bin/pfi`). All commands return JSON.
 
 ## Workflow
 

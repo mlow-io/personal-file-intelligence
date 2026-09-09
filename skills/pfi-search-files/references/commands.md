@@ -1,7 +1,7 @@
 # Search Commands
 
 ```sh
-PFI=~/personal-file-intelligence/bin/pfi
+PFI=bin/pfi
 "$PFI" search "receipt camera" --root /absolute/root --ext pdf --limit 100
 "$PFI" search "receipt camera" --root /absolute/root --save-selection
 "$PFI" vector-search "technical screenshots about CPU cache" \
