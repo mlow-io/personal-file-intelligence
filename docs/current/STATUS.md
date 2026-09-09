@@ -46,8 +46,14 @@ report now also distinguishes current from stale supplied evidence and points
 stale evidence to the existing bounded workflow before a dependent refresh.
 Recomputation follows only the target selection's explicit refresh lineage,
 never another independently created snapshot of the same QuerySpec. The
-next safe step is now owner direction for one selected, backed-up,
-review-only pilot; the disposable end-to-end case/review proof is complete.
+one delegated bounded-backup review-only pilot is complete. It scanned and
+hash-clustered 330 files (193.5 MB) in a separate ignored ledger, found zero
+exact duplicate edges, had a clean doctor result, and observed zero source
+drift on a final hash reuse scan. No provider/model, proposal, approval,
+transaction, or source mutation occurred. The case ended `partially-met`: its
+semantic/structural grouping question remains intentionally out of scope for
+the hash-only pilot. This does not satisfy M11's richer fixture acceptance or
+authorize organization.
 PFI remains headless and ledger-owned with no cloud/API, MCP, UI,
 automatic model
 download, or cluster-authorized filesystem-mutation path. The historical M10
@@ -288,6 +294,7 @@ success gate are in
 | M11 Case v1 | Schema v18 adds the thin durable case envelope: objective, operating mode, constraints, status, append-only trigger-enforced events/links, proposed/admitted roots with bounded pre-registration preview (counts, bytes, facets, depth/fan-out, inaccessible, placeholders, packages, sidecars), compact `case-*` CLI operations, and RunSpec `case_id` attachment with path-scope, `stop_before`, `max_roots`, `max_files`, and `max_input_bytes` refusal. Focused tests cover migration, immutability, refusal side effects, bounded output, admission, linking, resume, doctor, backup/export, and black-box CLI behavior on disposable fixtures with zero approvals, transactions, or source mutations. |
 | M9 selective invalidation | `impact-report` is a read-only, bounded report over explicit changed file/artifact handles. It compares immutable selection snapshots, declared QuerySpec evidence dependencies, and pinned cluster vector inputs, then reports only related selections, clusters, rules, and proposals as current or stale with a reason and one narrow refresh option. Supplied evidence is itself reported current or stale and stale evidence directs the user to the existing bounded workflow; no provider is scheduled. `impact-recompute` refreshes one explicit target through the existing immutable selection/cluster/rule/proposal path without an automatic dependency walk, following only the target's explicit selection-refresh lineage. Disposable fixtures prove source-identity and newer-evidence invalidation, retained prior records, independent QuerySpec executions, and one-target recomputation with no source mutation. |
 | Disposable case/review acceptance | A three-file disposable root now proves the review-only Case path end to end: case preview/admission, scan/hash, immutable selection, exact-duplicate clustering, durable matched-identity inspection, case review item and attributable owner decision, completed outcome receipt, and bounded case/review/outcome summaries. It asserts zero proposals, approvals, transactions, or operations and byte-identical sources before/after. |
+| Delegated review-only pilot | One bounded owner backup export ran in a separate ignored ledger with a 500-file/250 MB cap. Two complete hash scans covered 330 files / 193.5 MB; the final scan reused every hash and observed no source drift. Exact-content clustering yielded 330 singleton groups and zero duplicate edges; doctor was clean. The `partially-met` Case outcome records that no model/provider, review decision, proposal, approval, transaction, or filesystem mutation occurred. The private receipt/report remains outside Git. |
 | M8 streaming release candidate | A generated 253-file root ran through cached offline BGE Small while scan checkpoints released 250 + 3 selections. One persistent worker executed real executor/model batches of 2–4; zero bytes uploaded, zero mutation records, unchanged source hashes, clean doctor, and no-op resume all passed. A deterministic interruption/lease-expiry recovery test proves four live batch attempts close as expired and resume to five artifacts without duplicate completion. |
 
 ## Completed M9 Phase 1
@@ -361,10 +368,13 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Selective M9 invalidation and the disposable Case/review acceptance proof are
-complete. Before any organization action, receive explicit owner direction for
-one selected, backed-up, review-only pilot root and its objective, granularity,
-signals, and ambiguity policy.
+Selective M9 invalidation and one bounded review-only pilot are complete. The
+next repository-backed implementation slice is the deterministic mixed-
+document Case fixture: exact pair, topical vector pair, one ambiguous boundary
+item, and one outlier; compare three declared configurations, retain an
+interpretation/revision, create a boundary-only enrichment request, and prove
+cluster-backed shadow planning with no mutation. Do not begin another owner
+pilot or any organization action without new direction.
 
 Preserve the stopped SigLIP2 evidence and working offline persistent-worker
 contract, but rerun visual qualification through the ordinary streaming job

@@ -30,6 +30,11 @@ All notable implementation changes are recorded here. Architecture reasoning bel
   admission, scan/hash, immutable selection, exact clustering, durable
   inspection, typed review/decision, outcome receipt, bounded summaries, and
   unchanged-source/zero-mutation assertions.
+- Completed one owner-delegated, review-only pilot against a bounded backup
+  export in an ignored isolated ledger. Two hash scans covered 330 files with
+  no observed drift; exact-content clustering found no duplicate edges and
+  doctor was clean. The `partially-met` outcome and private receipt record no
+  model/provider, proposal, approval, transaction, or source mutation.
 
 - Added schema v21's case-scoped typed review inbox: immutable bounded review
   items, append-only attributable decisions, provider-neutral contracts, and
