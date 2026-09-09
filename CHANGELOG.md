@@ -26,6 +26,16 @@ All notable implementation changes are recorded here. Architecture reasoning bel
   Impact reports now distinguish current from stale supplied evidence and
   direct stale evidence to the existing bounded workflow without scheduling a
   provider or running a model.
+- Added a deterministic mixed-document Case/review acceptance fixture in
+  `tests/test_case_review_e2e.py` covering an exact duplicate document pair, a
+  topical pair with deterministic pinned text vectors, an ambiguous boundary
+  document, and an unrelated outlier. The test verifies comparison of broad,
+  balanced, and fine cluster configurations, deterministic boundary and noise
+  isolation, agent-suggested and owner-confirmed labeling with an immutable
+  revision preserving base history, a bounded boundary-only enrichment-request
+  review item and attributable decision, cluster-backed useful group selection,
+  shadow-only organization planning, zero proposals/approvals/transactions, and
+  unchanged source files.
 - Added a disposable end-to-end Case/review acceptance test covering root
   admission, scan/hash, immutable selection, exact clustering, durable
   inspection, typed review/decision, outcome receipt, bounded summaries, and

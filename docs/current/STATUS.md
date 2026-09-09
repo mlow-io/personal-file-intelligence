@@ -296,6 +296,7 @@ success gate are in
 | Disposable case/review acceptance | A three-file disposable root now proves the review-only Case path end to end: case preview/admission, scan/hash, immutable selection, exact-duplicate clustering, durable matched-identity inspection, case review item and attributable owner decision, completed outcome receipt, and bounded case/review/outcome summaries. It asserts zero proposals, approvals, transactions, or operations and byte-identical sources before/after. |
 | Delegated review-only pilot | One bounded owner backup export ran in a separate ignored ledger with a 500-file/250 MB cap. Two complete hash scans covered 330 files / 193.5 MB; the final scan reused every hash and observed no source drift. Exact-content clustering yielded 330 singleton groups and zero duplicate edges; doctor was clean. The `partially-met` Case outcome records that no model/provider, review decision, proposal, approval, transaction, or filesystem mutation occurred. The private receipt/report remains outside Git. |
 | M8 streaming release candidate | A generated 253-file root ran through cached offline BGE Small while scan checkpoints released 250 + 3 selections. One persistent worker executed real executor/model batches of 2–4; zero bytes uploaded, zero mutation records, unchanged source hashes, clean doctor, and no-op resume all passed. A deterministic interruption/lease-expiry recovery test proves four live batch attempts close as expired and resume to five artifacts without duplicate completion. |
+| Mixed-document Case/review acceptance | A six-file disposable fixture (exact duplicate pair, topical vector pair, ambiguous boundary document, and unrelated outlier) proves the document-side M11 workflow: comparing broad/balanced/fine configurations, deterministic memberships and boundary/noise isolation, agent-suggested and owner-confirmed labeling, immutable derived revision retaining base history, a boundary-only enrichment-request review item and attributable decision, cluster-backed useful selection, shadow-only organization planning, and verified zero approvals, transactions, operations, or source mutations. |
 
 ## Completed M9 Phase 1
 
@@ -368,13 +369,12 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Selective M9 invalidation and one bounded review-only pilot are complete. The
-next repository-backed implementation slice is the deterministic mixed-
-document Case fixture: exact pair, topical vector pair, one ambiguous boundary
-item, and one outlier; compare three declared configurations, retain an
-interpretation/revision, create a boundary-only enrichment request, and prove
-cluster-backed shadow planning with no mutation. Do not begin another owner
-pilot or any organization action without new direction.
+Selective M9 invalidation, one bounded review-only pilot, and the deterministic
+mixed-document Case/review acceptance fixture are complete. The next
+repository-backed implementation slice is the deterministic mixed-image
+fixture with the qualified local visual release and rerun visual qualification
+through the ordinary streaming job path. Do not begin another owner pilot or
+any organization action without new direction.
 
 Preserve the stopped SigLIP2 evidence and working offline persistent-worker
 contract, but rerun visual qualification through the ordinary streaming job
