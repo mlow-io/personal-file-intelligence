@@ -56,3 +56,12 @@ Detailed records of historical evaluations and design RFCs are preserved in dedi
 2. **Two-Phase Mutation Authority:** Proposals are compiled in shadow mode first (`--shadow`), inspected via `proposal-show` and `proposal-preflight`, and executed only with an expiring capability bound to the exact plan hash.
 3. **Zero Raw Deletions:** Deletions are executed only as `trash` movements to native macOS Trash (`~/.Trash`). Any transaction can be reversed with exact SHA-256 fidelity.
 4. **Environment Invariant:** Python 3.13.2 executed directly in the host environment (no virtualenv).
+
+---
+
+## 5. Active Plan Tracks (Milestones 12 & 13)
+
+- **Track 12A:** Pilot Runner Enhancement (`--target <path>` & adversarial edge cases in `scripts/run_owner_pilot.py`).
+- **Track 12B:** Real-World Owner Pilot on uncurated local directory (`~/Downloads`).
+- **Track 12C:** Agent-Simulation & Actor-Critic Evaluation Harness (`scripts/simulate_agent_session.py`).
+- **Track 13:** Read-Only Model Context Protocol (MCP) Server Adapter (`pfi_tree`, `pfi_query`, `pfi_roots`).

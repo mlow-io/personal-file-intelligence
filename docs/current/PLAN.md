@@ -1,39 +1,45 @@
-# Active M12 Owner Pilot Execution Plan
+# Active M12 Owner Pilot & Surface Execution Plan
 
 **Status:** Active — Tactical Remediation (RM-1..RM-8) complete; Schema v23 active.
 **Updated:** September 9, 2026
 **Branch:** `develop` (mirrored to `main`)
 
 ## Objective
-Execute bounded, real-world owner pilot trials on uncurated local directories (e.g., `~/Downloads` containing duplicates, copies, and multi-format files). Validate token efficiency, safe discovery, zero-risk shadow proposals, APFS cloning, and 100% reversible native macOS trash operations.
+Execute bounded real-world owner pilot trials on uncurated local directories (e.g., `~/Downloads`), harden the pilot harness against adversarial filesystem edge cases, validate agent behavioral compliance via simulation, and implement the approved read-only Model Context Protocol (MCP) server adapter.
 
 ## Completed Milestones (Archived)
 - **M1–M8:** Headless streaming pipeline, schema v16, receipts, and crash recovery (`docs/archive/M8_EXECUTION_HARDENING.md`).
 - **M9–M11:** Private embeddings (BGE Small), offline qualification, and agent-guided clustering (`docs/archive/M11_PLAN.md`).
 - **RM-1–RM-8:** Nested root detection, companion co-movement (.xmp/.mov), native macOS Trash (`trash` action), APFS `clonefile`, hierarchical directory rollups (`pfi tree`), probe hashing & `.pfiignore`, query micro-DSL (`pfi query`), and end-to-end pilot verification harness (`scripts/run_owner_pilot.py`).
 
-## Milestone 12 — Real-World Owner Pilot Checklist
+---
 
-- [ ] **Stage 1: Safe Discovery & Bounded Ingestion**
-  - Register target directory (e.g. `~/Downloads` or representative test folder) with fast-probe hashing.
-  - Verify `.pfiignore` honors ephemeral/scratch patterns (`*.download`, `*.crdownload`, `.DS_Store`).
-  - Run `pfi tree` with depth zoom to inspect space usage and format breakdown without context bloat.
+## Active Execution Tracks
 
-- [ ] **Stage 2: Token-Efficient Retrieval & Selection**
-  - Execute Query Micro-DSL searches (e.g., `ext:pdf,png,zip size:>10M`, duplicate name patterns `*(1)*`, `*-1*`, `*copy*`).
-  - Generate immutable selection snapshots (`--save-selection`).
-  - Validate exact content duplicates via SHA-256 cluster components.
+### Track 12A: Pilot Runner Enhancement & Adversarial Hardening
+- [ ] **CLI Target Option:** Add `--target <path>` and `--shadow` flags to `scripts/run_owner_pilot.py` to enable live folder audits in read-only mode without mocking.
+- [ ] **Adversarial Filesystem Suite:** Expand synthetic fixtures with challenging edge cases:
+  - Unicode characters, emojis, trailing whitespace, and complex naming patterns (`Report (1) copy - 2.pdf`).
+  - Zero-byte files, broken symlinks, deeply nested directory trees (>15 levels), and permission-denied entries.
+- [ ] **Gatekeeper Integrity:** Preserve the default synthetic 9-step regression run at <= 0.10s.
 
-- [ ] **Stage 3: Shadow Proposal Compilation**
-  - Formulate non-destructive reorganization and deduplication specs (preferring APFS hardlink/clone or moving redundant copies to native Trash).
-  - Run proposal compilation with `--shadow` to verify path mapping and companion co-movement.
-  - Run `proposal-preflight` to enforce disk safety, package boundary isolation (`.app`), and capability binding.
+### Track 12B: Real-World Owner Pilot on Uncurated Data (`~/Downloads`)
+- [ ] **Stage 1 (Discovery):** Register target root with fast-probe hashing; verify `.pfiignore` prunes transient items (`*.download`, `*.crdownload`, `.DS_Store`).
+- [ ] **Stage 2 (Tree Rollup):** Run `bin/pfi tree [root] --depth 2` to inspect space consumers and format distribution without dumping flat file lists.
+- [ ] **Stage 3 (Micro-DSL Query):** Use `bin/pfi query "name:*(*)*,*-1*,*copy*" --format compact-table` to isolate redundant candidate copies.
+- [ ] **Stage 4 (Shadow Proposal):** Compile deduplication plan with `--shadow`, confirming APFS zero-byte cloning for staging and companion co-movement (`.xmp` sidecars).
+- [ ] **Stage 5 (Preflight & Capability):** Run `proposal-preflight`, review plan hash with owner, mint single-use capability, and apply with `--effect trash`.
+- [ ] **Stage 6 (Undo Trial):** Verify files arrived safely in `~/.Trash`, then run `transaction-undo` on a sample item to prove 100% byte-for-byte SHA-256 restoration.
 
-- [ ] **Stage 4: Owner Review & Capability-Bound Execution**
-  - Present user with exact plan hash, affected items/bytes, and summary.
-  - Obtain user explicit approval and generate short-lived capability token.
-  - Apply proposal (`apply-proposal`) and verify atomic execution receipt.
+### Track 12C: Agent-Simulation & Actor-Critic Evaluation Harness
+- [ ] **Simulation Runner:** Build `scripts/simulate_agent_session.py` (or Antigravity subagent simulation harness).
+- [ ] **Owner Persona:** Implement a skeptical owner prompt (worried about losing files, asks about disk savings, refuses to approve without a verified plan hash, and tests undo).
+- [ ] **Compliance Scorecard:** Automatically assert:
+  - Token efficiency (used `pfi tree` / `pfi query` instead of dumping flat file lists).
+  - Protocol safety (compiled with `--shadow`, minted plan-hash capability token, routed deletions to macOS Trash, zero raw `rm -rf`).
 
-- [ ] **Stage 5: Fidelity & Undo Verification**
-  - Verify deduplicated/moved files in filesystem and macOS Trash (`~/.Trash`).
-  - Execute `transaction-recovery` / `undo` trial on a subset to demonstrate 100% byte-for-byte fidelity restoration.
+### Track 13: Read-Only Model Context Protocol (MCP) Adapter
+- [ ] **MCP Server Foundation:** Implement lightweight, read-only MCP server over existing CLI inspection logic (per `docs/evaluations/M12_PRODUCT_SURFACE_DECISION_2026-09-03.md`).
+- [ ] **Exposed Tools:** Expose `pfi_tree`, `pfi_query`, `pfi_summary`, and `pfi_roots`.
+- [ ] **Strict Isolation:** Exclude all write, capability, and mutation paths from the MCP surface.
+- [ ] **Client Integration:** Validate with Claude Desktop, Cursor, or Antigravity MCP client configuration.
