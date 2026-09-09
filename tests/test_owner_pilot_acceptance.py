@@ -119,6 +119,27 @@ def create_pilot_dataset(root: Path) -> dict[str, Any]:
     node_dir.mkdir(parents=True, exist_ok=True)
     (node_dir / "index.js").write_text("module.exports = {};\n", encoding="utf-8")
 
+    # 9. Adversarial edge cases (Unicode, emojis, trailing space, complex dups, zero-byte, broken symlink, deep nesting)
+    adv_dir = root / "Adversarial"
+    adv_dir.mkdir(parents=True, exist_ok=True)
+    (adv_dir / "Résumé_2026.pdf").write_bytes(b"%PDF-1.4\nUnicode Resume Sample\n%%EOF")
+    (adv_dir / "Données_financières_2025.txt").write_text("Données financières avec accents éèàç", encoding="utf-8")
+    (adv_dir / "📸_vacation_emoji.jpg").write_bytes(b"JPEG_WITH_EMOJI_NAME")
+    (adv_dir / "trailing_space .txt").write_text("Filename has a trailing space before extension", encoding="utf-8")
+    (adv_dir / "zero_byte_sentinel.dat").write_bytes(b"")
+    (adv_dir / "Report (1) copy - 2.pdf").write_bytes((fin_dir / "Invoices" / "invoice_1001.pdf").read_bytes())
+    try:
+        os.symlink("nonexistent_target_sentinel.txt", adv_dir / "broken_link.txt")
+    except OSError:
+        pass
+
+    # Deep nesting (>15 levels)
+    deep_path = adv_dir
+    for level in range(1, 17):
+        deep_path = deep_path / f"level_{level:02d}"
+    deep_path.mkdir(parents=True, exist_ok=True)
+    (deep_path / "deep_nested_sentinel.txt").write_text("Deep nested file at level 16", encoding="utf-8")
+
     return {
         "root": root,
         "fin_dir": fin_dir,
@@ -127,6 +148,7 @@ def create_pilot_dataset(root: Path) -> dict[str, Any]:
         "backups_dir": backups_dir,
         "app_dir": app_dir,
         "docs_dir": docs_dir,
+        "adv_dir": adv_dir,
     }
 
 
@@ -213,6 +235,29 @@ def test_owner_pilot_full_acceptance_lifecycle(tmp_path: Path) -> None:
             "SELECT COUNT(*) AS c FROM search_fts WHERE search_fts MATCH 'receipt'"
         ).fetchone()["c"]
         assert fts_hits > 0
+
+        # Verify adversarial fixtures cataloged cleanly
+        unicode_file = ledger.connection.execute(
+            "SELECT relative_path, byte_size FROM files WHERE relative_path='Adversarial/Résumé_2026.pdf'"
+        ).fetchone()
+        assert unicode_file is not None
+
+        emoji_file = ledger.connection.execute(
+            "SELECT relative_path FROM files WHERE relative_path LIKE '%📸%'"
+        ).fetchone()
+        assert emoji_file is not None
+
+        zero_byte = ledger.connection.execute(
+            "SELECT content_sha256 FROM files WHERE relative_path='Adversarial/zero_byte_sentinel.dat'"
+        ).fetchone()
+        assert zero_byte is not None
+        assert zero_byte["content_sha256"] == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
+        deep_file = ledger.connection.execute(
+            "SELECT relative_path FROM files WHERE relative_path LIKE '%deep_nested_sentinel.txt'"
+        ).fetchone()
+        assert deep_file is not None
+        assert "level_16" in deep_file["relative_path"]
 
         # =====================================================================
         # STEP 3: Progressive Semantic Zoom (Tree Summary) (RM-5)

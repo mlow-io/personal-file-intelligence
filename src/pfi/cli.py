@@ -600,6 +600,7 @@ def build_parser() -> argparse.ArgumentParser:
     proposal_preflight = commands.add_parser("proposal-preflight", help="Revalidate a proposal without mutation")
     proposal_preflight.add_argument("proposal_id")
     proposal_preflight.add_argument("--allow-unpaired", action="store_true")
+    proposal_preflight.add_argument("--trash-dir")
 
     approval_create = commands.add_parser("approval-create", help="Persist a time- and scope-bounded capability for an exact reviewed plan")
     approval_create.add_argument("proposal_id")
@@ -1158,6 +1159,7 @@ def dispatch(args: argparse.Namespace) -> Any:
                 args.proposal_id,
                 allow_unpaired=getattr(args, "allow_unpaired", False),
                 quarantine_dir=settings.quarantine_dir,
+                trash_dir=args.trash_dir,
             )
         if args.command == "approval-create":
             return create_approval(

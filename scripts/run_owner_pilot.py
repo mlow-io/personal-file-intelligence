@@ -227,20 +227,121 @@ def run_owner_pilot(workspace: Path, *, verbose: bool = False) -> dict[str, Any]
     }
 
 
+def run_target_audit(
+    target_path: Path,
+    workspace: Path,
+    *,
+    shadow: bool = True,
+    verbose: bool = False,
+) -> dict[str, Any]:
+    target_path = target_path.expanduser().resolve()
+    if not target_path.is_dir():
+        raise ValueError(f"Target directory does not exist or is not a directory: {target_path}")
+
+    ledger_path = workspace / "audit_ledger.sqlite3"
+    t0 = time.perf_counter()
+
+    with Ledger(ledger_path) as ledger:
+        # Step 1: Root Registration
+        _log(1, "Target Root Registration", "RUNNING")
+        root_info = register_root(ledger, target_path)
+        root_id = root_info["root_id"]
+        _log(1, "Target Root Registration", "PASS", f"Bound root {root_id[:8]} -> {target_path}")
+
+        # Step 2: Fast Two-Tier Scan
+        _log(2, "Two-Tier Scan & FTS Indexing", "RUNNING")
+        scan_stats = scan_root(ledger, target_path, hash_all=True)
+        active_count = ledger.connection.execute(
+            "SELECT COUNT(*) AS c FROM files WHERE root_id=? AND status='active'", (root_id,)
+        ).fetchone()["c"]
+        total_bytes = ledger.connection.execute(
+            "SELECT COALESCE(SUM(byte_size), 0) AS b FROM files WHERE root_id=? AND status='active'", (root_id,)
+        ).fetchone()["b"]
+        _log(2, "Two-Tier Scan & FTS Indexing", "PASS", f"{active_count} files ({total_bytes:,} bytes) cataloged")
+
+        # Step 3: Progressive Semantic Zoom (Tree)
+        _log(3, "Progressive Semantic Zoom (Tree)", "RUNNING")
+        tree_summary = directory_tree_summary(ledger, root_id=root_id, depth=2)
+        if verbose:
+            print("\n--- Directory Tree Summary ---")
+            print(tree_summary["rendered"])
+            print("------------------------------\n")
+        _log(3, "Progressive Semantic Zoom (Tree)", "PASS", f"{tree_summary['node_count']} directory nodes aggregated")
+
+        # Step 4: Query Micro-DSL & Duplicate Discovery
+        _log(4, "Query Micro-DSL & Duplicate Discovery", "RUNNING")
+        dup_rel_stats = build_exact_duplicate_relationships(ledger, root_id)
+        dup_res = run_query_spec(ledger, parse_query_dsl("duplicate:yes", root=str(target_path)))
+        pattern_res = run_query_spec(ledger, parse_query_dsl("name:*(*)*,*-1*,*copy*", root=str(target_path)))
+        if verbose:
+            if pattern_res["count"] > 0:
+                print("\n--- Pattern Candidate Duplicates (Compact Table) ---")
+                print(format_compact_table(ledger, pattern_res))
+                print("----------------------------------------------------\n")
+            if dup_res["count"] > 0:
+                print("\n--- Exact Content Duplicates (Compact Table) ---")
+                print(format_compact_table(ledger, dup_res))
+                print("-----------------------------------------------\n")
+        _log(4, "Query Micro-DSL & Duplicate Discovery", "PASS", f"{dup_res['count']} exact duplicates, {pattern_res['count']} pattern candidates")
+
+        # Step 5: Shadow Organization Spec Compilation
+        _log(5, "Shadow Organization Spec Compilation", "RUNNING")
+        candidate_ids = list(dict.fromkeys(
+            [item["file_id"] for item in pattern_res.get("items", [])] +
+            [item["file_id"] for item in dup_res.get("items", [])]
+        ))
+        if candidate_ids:
+            sel = create_selection(ledger, file_ids=candidate_ids, query={"audit": 1}, root_id=root_id)
+            org_spec = {
+                "schema_version": 1,
+                "selection_id": sel["selection_id"],
+                "rules": [
+                    {"name": "recycle_candidates", "when": [{"op": "path_glob", "pattern": "*"}], "action": "trash"},
+                ],
+            }
+            compiled = compile_organization_spec(ledger, org_spec, persist_proposal=not shadow)
+            ops = compiled.get("operations", [])
+            proposal = compiled.get("proposal")
+            _log(5, "Shadow Organization Spec Compilation", "PASS", f"Compiled {len(ops)} operations in shadow mode (mutation=False)")
+
+            # Step 6: Preflight Safety Verification (if proposal persisted)
+            if proposal:
+                _log(6, "Preflight Safety Verification", "RUNNING")
+                report = preflight(ledger, proposal["proposal_id"])
+                _log(6, "Preflight Safety Verification", "PASS" if report["ok"] else "FAIL", f"Preflight ok={report['ok']}")
+        else:
+            _log(5, "Shadow Organization Spec Compilation", "PASS", "No duplicate candidates found to propose")
+
+    elapsed = time.perf_counter() - t0
+    return {
+        "ok": True,
+        "target": str(target_path),
+        "elapsed_seconds": round(elapsed, 3),
+        "active_files_cataloged": active_count,
+        "shadow": shadow,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run the PFI Owner Pilot integration lifecycle")
+    parser.add_argument("--target", type=Path, default=None, help="Target a real filesystem directory for audit")
+    parser.add_argument("--shadow", action="store_true", help="Compile and preflight organization in shadow mode without mutation")
     parser.add_argument("--keep", action="store_true", help="Retain temporary workspace after completion")
     parser.add_argument("--verbose", "-v", action="store_true", help="Print intermediate tree and query outputs")
     args = parser.parse_args()
 
     workspace = Path(tempfile.mkdtemp(prefix="pfi-owner-pilot-"))
+    mode_desc = f"Target: {args.target} (shadow={args.shadow})" if args.target else "Synthetic Acceptance Fixtures"
     print("=" * 72)
-    print("PFI Owner Pilot Integration Runner (Tactical Remediation Milestone RM-8)")
+    print(f"PFI Owner Pilot Integration Runner [{mode_desc}]")
     print("=" * 72)
     print(f"Workspace: {workspace}\n")
 
     try:
-        result = run_owner_pilot(workspace, verbose=args.verbose)
+        if args.target:
+            result = run_target_audit(args.target, workspace, shadow=args.shadow or True, verbose=args.verbose)
+        else:
+            result = run_owner_pilot(workspace, verbose=args.verbose)
         print("\n" + "=" * 72)
         print(f"\033[92mOwner Pilot Acceptance: 100% SUCCESS in {result['elapsed_seconds']}s\033[0m")
         print("=" * 72)

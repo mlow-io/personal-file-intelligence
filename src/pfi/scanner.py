@@ -373,6 +373,7 @@ def _prune_unseen_directories(ledger: Ledger, root_id: str, started: str) -> Non
     ).fetchall()
     for row in stale:
         ledger.connection.execute("DELETE FROM directories WHERE dir_id=?", (row["dir_id"],))
+    ledger.connection.commit()
 
 
 def update_directory_rollups(ledger: Ledger, root_id: str) -> None:

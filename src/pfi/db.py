@@ -279,6 +279,8 @@ class Ledger:
 
     @contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
+        if getattr(self.connection, "in_transaction", False):
+            self.connection.commit()
         try:
             self.connection.execute("BEGIN IMMEDIATE")
             yield self.connection

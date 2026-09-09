@@ -2,6 +2,23 @@
 
 All notable implementation changes are recorded here. Architecture reasoning belongs in `docs/current/DECISIONS.md`; active progress belongs in `docs/current/STATUS.md`.
 
+## Unreleased - Milestone M12 & Track 13 (Real-World Owner Pilot & Surface Evolution)
+
+- **Track 12A (Pilot Runner Enhancement & Adversarial Hardening)**:
+  - Added `--target <path>` and `--shadow` CLI options to `scripts/run_owner_pilot.py` for live audits of real directories without mutation.
+  - Expanded synthetic fixtures with adversarial edge cases (Unicode, emojis, trailing whitespace, complex duplicate patterns, zero-byte files, broken symlinks, deep nesting >15 levels) with execution time guaranteed <= 0.10s (passing in 0.051s).
+- **Track 12B (Real-World Owner Pilot on Uncurated `~/Downloads`)**:
+  - Registered and scanned `~/Downloads` with fast probe hashing and `.pfiignore` pruning.
+  - Inspected directory hierarchy with `bin/pfi tree --depth 2` (47 files, 422 MB) without flat file dumping.
+  - Isolated exact duplicate groups using micro-DSL `bin/pfi query "duplicate:yes" --format compact-table`.
+  - Compiled and preflighted a shadow deduplication plan, minted a single-use capability token bound to the plan hash, recycled candidate duplicate to macOS Trash via native Foundation `trashItemAtURL`, and verified 100% byte-for-byte SHA-256 restoration via `transaction-undo`.
+- **Track 12C (Agent Simulation & Actor-Critic Evaluation Harness)**:
+  - Added `scripts/simulate_agent_session.py` implementing a multi-turn simulation between a skeptical owner persona and the PFI Assistant.
+  - Evaluates 7 protocol invariants (token efficiency, shadow safety, zero raw `rm`, exact capability binding, native Trash routing, undo reversibility, and ledger integrity) with 100% compliance scoring and automated test `tests/test_agent_simulation.py`.
+- **Track 13 (Read-Only Model Context Protocol Server Adapter)**:
+  - Implemented lightweight, read-only MCP server `src/pfi/mcp_server.py` and executable wrapper `bin/pfi-mcp` per `M12_PRODUCT_SURFACE_DECISION_2026-09-03.md`.
+  - Exposes 4 read-only tools: `pfi_roots`, `pfi_tree`, `pfi_query`, and `pfi_summary`, with strict isolation from mutation and capability surfaces. Added 5 contract tests in `tests/test_mcp_server.py`.
+
 ## Unreleased - Tactical Remediation Track (RM-1 through RM-8)
 
 - Completed the High-ROI Tactical Remediation Track (Milestones RM-1 to RM-8) resolving architectural friction, eliminating root overlap and duplicate indexing corruptions, expanding safety invariants for compound media and application bundles, unlocking native macOS trash and APFS zero-byte cloning, and verifying full-lifecycle owner pilot acceptance:

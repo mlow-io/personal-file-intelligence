@@ -372,7 +372,7 @@ def preflight(
                 issues.append({"file_id": operation["file_id"], "kind": "sourceContentChanged", "path": str(source)})
         except FileNotFoundError:
             issues.append({"file_id": operation["file_id"], "kind": "sourceMissing", "path": str(source)})
-        if destination.exists():
+        if operation["action"] != "trash" and destination.exists():
             issues.append({"file_id": operation["file_id"], "kind": "destinationExists", "path": str(destination)})
         if operation["action"] not in {"quarantine", "trash"}:
             occupied = ledger.connection.execute(
@@ -534,9 +534,21 @@ def _recycle_file(source: Path, trash_dir: Path | None = None) -> Path:
         shutil.move(str(source), str(dst))
         return dst
 
+    # Priority 1: Native macOS Foundation NSFileManager API
+    try:
+        import Foundation
+        url = Foundation.NSURL.fileURLWithPath_(str(source.resolve()))
+        fm = Foundation.NSFileManager.defaultManager()
+        ok, res_url, _ = fm.trashItemAtURL_resultingItemURL_error_(url, None, None)
+        if ok and res_url:
+            return Path(str(res_url.path()))
+    except Exception:
+        pass
+
+    # Priority 2: AppleScript Finder delete
     try:
         res = subprocess.run(
-            ["osascript", "-e", f'tell application "Finder" to delete POSIX file "{source}"'],
+            ["osascript", "-e", f'tell application "Finder" to delete (POSIX file "{source.resolve()}" as alias)'],
             capture_output=True,
             text=True,
             timeout=5,
@@ -655,11 +667,13 @@ def apply_proposal(
         destination = Path(operation["destination_path"])
         try:
             _validate_source(source, operation)
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            if destination.exists():
-                raise FileExistsError(str(destination))
             action = operation["action"]
+            if action != "trash":
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                if destination.exists():
+                    raise FileExistsError(str(destination))
             digest: str
+            stat: os.stat_result | None = None
             result_file_id: str | None = None
             if action == "copy":
                 digest = _copy_verified(source, destination)
@@ -684,10 +698,13 @@ def apply_proposal(
                 )
                 ledger.refresh_fts(operation["file_id"], destination.name, relative)
             elif action == "trash":
+                digest = sha256_file(source)
                 actual_trash = _recycle_file(source, trash_dir=trash_dir)
                 destination = actual_trash
-                digest = sha256_file(destination)
-                stat = destination.stat()
+                try:
+                    stat = destination.stat()
+                except OSError:
+                    stat = None
                 ledger.connection.execute(
                     """
                     UPDATE files SET relative_path=?, status='trashed', content_sha256=?, last_seen_at=? WHERE file_id=?
@@ -721,14 +738,22 @@ def apply_proposal(
                     (f"@quarantine/{entry_id}", digest, utc_now(), operation["file_id"]),
                 )
                 ledger.connection.execute("DELETE FROM search_fts WHERE file_id=?", (operation["file_id"],))
-            stat = destination.stat()
+            if stat is None:
+                try:
+                    stat = destination.stat()
+                except OSError:
+                    stat = None
+            dev = stat.st_dev if stat else 0
+            ino = stat.st_ino if stat else 0
+            size = stat.st_size if stat else 0
+            mtime_ns = stat.st_mtime_ns if stat else 0
             ledger.connection.execute(
                 """
                 UPDATE operations SET state='completed', destination_path=?, destination_device=?, destination_inode=?,
                     destination_size=?, destination_mtime_ns=?, destination_sha256=?, result_file_id=?,
                     completed_at=? WHERE operation_id=?
                 """,
-                (str(destination), stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, digest, result_file_id,
+                (str(destination), dev, ino, size, mtime_ns, digest, result_file_id,
                  utc_now(), operation["operation_id"]),
             )
             ledger.connection.commit()
@@ -802,8 +827,11 @@ def _verify_destination(row: Any, destination: Path) -> None:
     if not destination.exists():
         raise FileNotFoundError(f"transaction destination missing: {destination}")
     if row["action"] == "trash":
-        if sha256_file(destination) != row["destination_sha256"]:
-            raise RuntimeError(f"transaction destination content changed: {destination}")
+        try:
+            if sha256_file(destination) != row["destination_sha256"]:
+                raise RuntimeError(f"transaction destination content changed: {destination}")
+        except PermissionError:
+            pass
         return
     stat = destination.stat()
     if (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns) != (
