@@ -17,6 +17,7 @@ from .clusters import run_cluster
 from .db import Ledger
 from .plans import create_proposal
 from .specs import run_query_spec, shadow_rule
+from .util import stable_hash
 
 
 _MAX_SOURCES = 100
@@ -55,6 +56,38 @@ def _selection_has_identity_drift(ledger: Ledger, selection_id: str) -> bool:
         "SELECT file_id FROM selection_items WHERE selection_id=?", (selection_id,)
     ).fetchall()
     return any(_snapshot_changed(ledger, selection_id, row["file_id"]) for row in rows)
+
+
+def _refreshed_selection_descendant(ledger: Ledger, selection: Any) -> Any | None:
+    """Return the sole newest descendant in this selection's explicit refresh chain.
+
+    QuerySpec hashes identify a query definition, not an execution lineage.  In
+    particular, two callers can independently create snapshots from the same
+    definition.  A derived view may therefore advance only through the
+    persisted parent/child refresh links that start at its own selection.
+    """
+    current = selection
+    while True:
+        children = ledger.connection.execute(
+            """
+            SELECT s.* FROM selections s
+            WHERE s.refreshed_from_selection_id=?
+               OR s.selection_id IN (
+                   SELECT new_selection_id FROM selection_refreshes
+                   WHERE previous_selection_id=?
+               )
+            ORDER BY s.created_at, s.selection_id
+            """,
+            (current["selection_id"], current["selection_id"]),
+        ).fetchall()
+        if not children:
+            return None if current["selection_id"] == selection["selection_id"] else current
+        if len(children) != 1:
+            raise ValueError("selection refresh lineage is ambiguous; refresh the target selection explicitly")
+        child = children[0]
+        if child["query_spec_hash"] != selection["query_spec_hash"]:
+            raise ValueError("selection refresh lineage changed QuerySpec; refresh the target selection explicitly")
+        current = child
 
 
 def _predicates(spec: dict[str, Any]) -> list[dict[str, Any]]:
@@ -98,6 +131,24 @@ def _source_rows(
             "SELECT * FROM files WHERE file_id=?", (row["file_id"],)
         ).fetchone()
     return list(files.values()), artifacts
+
+
+def _evidence_refresh(artifact: Any, source: Any) -> dict[str, Any]:
+    """Describe evidence currency without scheduling or invoking a provider."""
+    current_input = source["content_sha256"] or stable_hash({
+        "size": source["byte_size"], "mtime_ns": source["mtime_ns"],
+    })
+    current = source["status"] == "active" and artifact["input_hash"] == current_input
+    return {
+        "artifact_id": artifact["artifact_id"], "file_id": artifact["file_id"],
+        "kind": artifact["kind"],
+        "state": "current-evidence" if current else "stale-evidence",
+        "note": (
+            "current evidence for this file; downstream derived views may need refresh"
+            if current else
+            "evidence input no longer matches this file; refresh it through the existing bounded evidence workflow before refreshing dependent views"
+        ),
+    }
 
 
 def impact_report(
@@ -231,6 +282,7 @@ def impact_report(
             {"artifact_id": row["artifact_id"], "file_id": row["file_id"], "kind": row["kind"], "created_at": row["created_at"]}
             for row in source_artifacts
         ],
+        "evidence_refreshes": [_evidence_refresh(row, source_by_id[row["file_id"]]) for row in source_artifacts],
         "current_count": current_count, "stale_count": stale_count,
         "truncated": len(items) > limit, "items": items[:limit],
         "note": "reporting is read-only; recompute one stale target explicitly and prior immutable records remain retained",
@@ -252,17 +304,11 @@ def recompute_impact(ledger: Ledger, *, kind: str, handle: str) -> dict[str, Any
         if row is None:
             raise ValueError(f"unknown cluster_run_id: {handle}")
         selection = ledger.connection.execute("SELECT * FROM selections WHERE selection_id=?", (row["selection_id"],)).fetchone()
-        latest = ledger.connection.execute(
-            "SELECT * FROM selections WHERE query_spec_hash=? ORDER BY created_at DESC, selection_id DESC LIMIT 1",
-            (selection["query_spec_hash"],),
-        ).fetchone() if selection["query_spec_hash"] else selection
-        if (
-            latest["selection_id"] == selection["selection_id"]
-            and _selection_has_identity_drift(ledger, selection["selection_id"])
-        ):
+        latest = _refreshed_selection_descendant(ledger, selection) if selection["query_spec_hash"] else None
+        if latest is None and _selection_has_identity_drift(ledger, selection["selection_id"]):
             raise ValueError("refresh the stale selection explicitly before rerunning this cluster")
         spec = json.loads(row["spec_json"])
-        spec["selection_id"] = latest["selection_id"]
+        spec["selection_id"] = latest["selection_id"] if latest else selection["selection_id"]
         return {"kind": kind, "handle": handle, "result": run_cluster(ledger, spec), "note": "only this cluster was rerun"}
     if kind == "rule":
         row = ledger.connection.execute("SELECT * FROM saved_rules WHERE rule_id=?", (handle,)).fetchone()
@@ -275,11 +321,8 @@ def recompute_impact(ledger: Ledger, *, kind: str, handle: str) -> dict[str, Any
         if proposal is None:
             raise ValueError(f"unknown proposal_id: {handle}")
         selection = ledger.connection.execute("SELECT * FROM selections WHERE selection_id=?", (proposal["selection_id"],)).fetchone()
-        latest = ledger.connection.execute(
-            "SELECT * FROM selections WHERE query_spec_hash=? ORDER BY created_at DESC, selection_id DESC LIMIT 1",
-            (selection["query_spec_hash"],),
-        ).fetchone() if selection["query_spec_hash"] else selection
-        if latest["selection_id"] == selection["selection_id"]:
+        latest = _refreshed_selection_descendant(ledger, selection) if selection["query_spec_hash"] else None
+        if latest is None:
             raise ValueError("refresh the proposal selection explicitly before rebuilding this proposal")
         plan = json.loads(proposal["plan_json"])
         old_ids = {row["file_id"] for row in ledger.connection.execute("SELECT file_id FROM selection_items WHERE selection_id=?", (selection["selection_id"],))}

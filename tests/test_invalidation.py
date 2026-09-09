@@ -141,11 +141,60 @@ def test_new_evidence_only_invalidates_declared_query_and_pinned_vector_dependen
         replacement = put_vector(rows[0]["file_id"], "replacement")
         report = impact_report(ledger, artifact_ids=[replacement])
         states = _states(report)
+        assert report["evidence_refreshes"] == [{
+            "artifact_id": replacement, "file_id": rows[0]["file_id"], "kind": "embedding.text",
+            "state": "current-evidence",
+            "note": "current evidence for this file; downstream derived views may need refresh",
+        }]
         assert states[("selection", selected["selection_id"])]["state"] == "stale"
         assert states[("cluster-run", cluster["cluster_run_id"])]["state"] == "stale"
         assert states[("selection", unrelated["selection_id"])]["state"] == "current"
         assert states[("selection", unrelated["selection_id"])]["recompute"] == "none"
         assert first != replacement
+        changed = root / "one.txt"
+        changed.write_text("new source bytes", encoding="utf-8")
+        os.utime(changed, ns=(changed.stat().st_atime_ns, changed.stat().st_mtime_ns + 1_000_000))
+        scan_root(ledger, root, hash_all=True)
+        stale_evidence = impact_report(ledger, artifact_ids=[replacement])["evidence_refreshes"]
+        assert stale_evidence[0]["state"] == "stale-evidence"
+        assert "bounded evidence workflow" in stale_evidence[0]["note"]
+    finally:
+        ledger.close()
+
+
+def test_recompute_follows_only_the_target_selection_refresh_lineage(tmp_path: Path) -> None:
+    ledger, root, rows, selection, cluster, _rule, proposal = _source_fixture(tmp_path)
+    try:
+        changed = root / "one.txt"
+        changed.write_text("one changed", encoding="utf-8")
+        os.utime(changed, ns=(changed.stat().st_atime_ns, changed.stat().st_mtime_ns + 1_000_000))
+        scan_root(ledger, root, hash_all=True)
+
+        refreshed = recompute_impact(ledger, kind="selection", handle=selection["selection_id"])["result"]["selection"]
+        selection_row = ledger.connection.execute(
+            "SELECT query_json, query_spec_hash, root_id FROM selections WHERE selection_id=?",
+            (selection["selection_id"],),
+        ).fetchone()
+        query = json.loads(selection_row["query_json"])
+        independent = create_selection(ledger, file_ids=[row["file_id"] for row in rows], query=query,
+                                       root_id=selection_row["root_id"])
+        ledger.connection.execute(
+            "UPDATE selections SET query_spec_hash=? WHERE selection_id=?",
+            (selection_row["query_spec_hash"], independent["selection_id"]),
+        )
+        ledger.connection.commit()
+
+        rerun = recompute_impact(ledger, kind="cluster-run", handle=cluster["cluster_run_id"])["result"]
+        rebuilt = recompute_impact(ledger, kind="proposal", handle=proposal["proposal_id"])["result"]
+        rerun_selection = ledger.connection.execute(
+            "SELECT selection_id FROM cluster_runs WHERE cluster_run_id=?", (rerun["cluster_run_id"],)
+        ).fetchone()["selection_id"]
+        proposal_selection = ledger.connection.execute(
+            "SELECT selection_id FROM proposals WHERE proposal_id=?", (rebuilt["proposal_id"],)
+        ).fetchone()["selection_id"]
+        assert refreshed["selection_id"] != independent["selection_id"]
+        assert rerun_selection == refreshed["selection_id"]
+        assert proposal_selection == refreshed["selection_id"]
     finally:
         ledger.close()
 

@@ -21,6 +21,11 @@ All notable implementation changes are recorded here. Architecture reasoning bel
   through the existing immutable paths; it never creates a workflow graph,
   walks dependents, or mutates a source. Disposable fixtures prove source
   identity and new-evidence paths, retained history, and narrow refreshes.
+- Tightened selective recomputation to follow only an explicit selection
+  refresh lineage, never an unrelated snapshot sharing the same QuerySpec.
+  Impact reports now distinguish current from stale supplied evidence and
+  direct stale evidence to the existing bounded workflow without scheduling a
+  provider or running a model.
 - Added a disposable end-to-end Case/review acceptance test covering root
   admission, scan/hash, immutable selection, exact clustering, durable
   inspection, typed review/decision, outcome receipt, bounded summaries, and
