@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import collections
+import fnmatch
 import os
 import stat as stat_module
 import uuid
@@ -10,7 +12,47 @@ from pathlib import Path
 from typing import Any
 
 from .db import Ledger
-from .util import canonical_json, mime_for, normalized_path, sha256_file, utc_now
+from .util import canonical_json, fast_probe_hash, mime_for, normalized_path, sha256_file, utc_now
+
+
+DEFAULT_IGNORED = {
+    "node_modules",
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".DS_Store",
+    "DerivedData",
+    "target",
+    "dist",
+    "build",
+}
+
+
+def _load_ignore_patterns(root_path: Path) -> list[str]:
+    patterns: list[str] = []
+    for filename in [".pfiignore", ".gitignore"]:
+        p = root_path / filename
+        if p.is_file():
+            try:
+                for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+                    line = line.strip()
+                    if line and not line.startswith("#"):
+                        patterns.append(line.rstrip("/"))
+            except OSError:
+                pass
+    return patterns
+
+
+def _is_ignored(name: str, rel_path: str, patterns: list[str]) -> bool:
+    if name in DEFAULT_IGNORED:
+        return True
+    for pat in patterns:
+        if fnmatch.fnmatch(name, pat) or fnmatch.fnmatch(rel_path, pat):
+            return True
+        if "/" not in pat and fnmatch.fnmatch(name, pat):
+            return True
+    return False
 
 
 HYDRATION_POLICIES = {"local_only", "allow_download", "require_approval"}
@@ -25,13 +67,27 @@ class _ScanCancelled(RuntimeError):
     pass
 
 
-def register_root(ledger: Ledger, path: str | Path) -> dict[str, Any]:
+def register_root(
+    ledger: Ledger, path: str | Path, *, allow_nested: bool = False
+) -> dict[str, Any]:
     root = normalized_path(path)
     if not root.is_dir():
         raise ValueError(f"root is not a directory: {root}")
-    row = ledger.connection.execute("SELECT * FROM roots WHERE path = ?", (str(root),)).fetchone()
-    if row:
-        return dict(row)
+    rows = ledger.connection.execute("SELECT * FROM roots").fetchall()
+    for row in rows:
+        existing_path = normalized_path(row["path"], strict=False)
+        if root == existing_path:
+            return dict(row)
+        if root.is_relative_to(existing_path):
+            if not allow_nested:
+                raise ValueError(
+                    f"Cannot register nested root '{root}': already covered by parent root '{existing_path}'"
+                )
+        if existing_path.is_relative_to(root):
+            raise ValueError(
+                f"Cannot register parent root '{root}': encloses existing child root '{existing_path}'"
+            )
+
     root_id = str(uuid.uuid4())
     now = utc_now()
     ledger.connection.execute(
@@ -42,6 +98,23 @@ def register_root(ledger: Ledger, path: str | Path) -> dict[str, Any]:
     return dict(
         ledger.connection.execute("SELECT * FROM roots WHERE root_id=?", (root_id,)).fetchone()
     )
+
+
+def resolve_canonical_root(ledger: Ledger, file_path: str | Path) -> tuple[str, str] | None:
+    canonical = normalized_path(file_path, strict=False)
+    rows = ledger.connection.execute("SELECT root_id, path FROM roots").fetchall()
+    matches: list[tuple[int, str, str]] = []
+    for row in rows:
+        r_path = normalized_path(row["path"], strict=False)
+        if canonical == r_path:
+            matches.append((len(r_path.parts), row["root_id"], "."))
+        elif canonical.is_relative_to(r_path):
+            rel = str(canonical.relative_to(r_path))
+            matches.append((len(r_path.parts), row["root_id"], rel))
+    if not matches:
+        return None
+    matches.sort(key=lambda item: item[0], reverse=True)
+    return (matches[0][1], matches[0][2])
 
 
 def _existing_for_path(ledger: Ledger, root_id: str, relative_path: str):
@@ -241,10 +314,117 @@ def _finish_scan(
     return completed, missing_count
 
 
+def _record_directory(
+    ledger: Ledger,
+    root_id: str,
+    root_path: Path,
+    dir_path: Path | str,
+    seen_at: str,
+) -> str:
+    path_obj = Path(dir_path)
+    try:
+        rel = path_obj.relative_to(root_path)
+    except ValueError:
+        return ""
+    rel_str = "" if rel == Path(".") else rel.as_posix()
+    name = (root_path.name or root_id) if rel_str == "" else rel.name
+    depth = 0 if rel_str == "" else len(rel.parts)
+
+    parent_dir_id = None
+    if rel_str != "":
+        parent_rel = "" if rel.parent == Path(".") else rel.parent.as_posix()
+        p_row = ledger.connection.execute(
+            "SELECT dir_id FROM directories WHERE root_id=? AND relative_path=?",
+            (root_id, parent_rel),
+        ).fetchone()
+        if p_row:
+            parent_dir_id = p_row["dir_id"]
+        else:
+            parent_dir_id = _record_directory(
+                ledger, root_id, root_path, root_path / parent_rel, seen_at
+            )
+
+    existing = ledger.connection.execute(
+        "SELECT dir_id FROM directories WHERE root_id=? AND relative_path=?",
+        (root_id, rel_str),
+    ).fetchone()
+    dir_id = existing["dir_id"] if existing else str(uuid.uuid4())
+
+    ledger.connection.execute(
+        """
+        INSERT INTO directories(
+            dir_id, root_id, parent_dir_id, relative_path, name, depth, last_seen_at
+        ) VALUES(?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(root_id, relative_path) DO UPDATE SET
+            parent_dir_id=excluded.parent_dir_id,
+            name=excluded.name,
+            depth=excluded.depth,
+            last_seen_at=excluded.last_seen_at
+        """,
+        (dir_id, root_id, parent_dir_id, rel_str, name, depth, seen_at),
+    )
+    return dir_id
+
+
+def _prune_unseen_directories(ledger: Ledger, root_id: str, started: str) -> None:
+    stale = ledger.connection.execute(
+        "SELECT dir_id FROM directories WHERE root_id=? AND last_seen_at < ? ORDER BY depth DESC",
+        (root_id, started),
+    ).fetchall()
+    for row in stale:
+        ledger.connection.execute("DELETE FROM directories WHERE dir_id=?", (row["dir_id"],))
+
+
+def update_directory_rollups(ledger: Ledger, root_id: str) -> None:
+    direct_counts: dict[str, int] = collections.defaultdict(int)
+    direct_bytes: dict[str, int] = collections.defaultdict(int)
+    for row in ledger.connection.execute(
+        "SELECT relative_path, byte_size FROM files WHERE root_id=? AND status='active'",
+        (root_id,),
+    ):
+        rel_p = Path(row["relative_path"]).parent
+        dir_rel = "" if rel_p == Path(".") else rel_p.as_posix()
+        direct_counts[dir_rel] += 1
+        direct_bytes[dir_rel] += int(row["byte_size"] or 0)
+
+    dirs = ledger.connection.execute(
+        "SELECT dir_id, parent_dir_id, relative_path, depth FROM directories WHERE root_id=? ORDER BY depth DESC",
+        (root_id,),
+    ).fetchall()
+
+    id_to_rel = {row["dir_id"]: row["relative_path"] for row in dirs}
+    rollup_counts = dict(direct_counts)
+    rollup_bytes = dict(direct_bytes)
+
+    for row in dirs:
+        rel = row["relative_path"]
+        p_id = row["parent_dir_id"]
+        if p_id and p_id in id_to_rel:
+            p_rel = id_to_rel[p_id]
+            rollup_counts[p_rel] = rollup_counts.get(p_rel, 0) + rollup_counts.get(rel, 0)
+            rollup_bytes[p_rel] = rollup_bytes.get(p_rel, 0) + rollup_bytes.get(rel, 0)
+
+    updates = [
+        (
+            rollup_counts.get(row["relative_path"], 0),
+            rollup_bytes.get(row["relative_path"], 0),
+            row["dir_id"],
+        )
+        for row in dirs
+    ]
+    if updates:
+        ledger.connection.executemany(
+            "UPDATE directories SET cached_file_count=?, cached_byte_size=? WHERE dir_id=?",
+            updates,
+        )
+        ledger.connection.commit()
+
+
 def scan_root(
     ledger: Ledger,
     path: str | Path,
     *,
+    allow_nested: bool = False,
     hash_all: bool = False,
     include_hidden: bool = False,
     hydration_policy: str = "local_only",
@@ -264,7 +444,7 @@ def scan_root(
     if lease_seconds < 1 or lease_seconds > 86_400:
         raise ValueError("lease_seconds must be between 1 and 86400")
 
-    root_record = register_root(ledger, path)
+    root_record = register_root(ledger, path, allow_nested=allow_nested)
     root_path = Path(root_record["path"])
     root_id = root_record["root_id"]
     recover_expired_scans(ledger, root_id=root_id)
@@ -373,15 +553,44 @@ def scan_root(
             })
         checkpoint_file_ids = []
 
+    ignore_patterns = _load_ignore_patterns(root_path)
+
     try:
         for directory, dirnames, filenames in os.walk(
             root_path, followlinks=False, onerror=walk_error
         ):
             if cancel_check and cancel_check():
                 raise _ScanCancelled("scan cancellation requested")
-            if not include_hidden:
-                dirnames[:] = [name for name in dirnames if not name.startswith(".")]
-                filenames = [name for name in filenames if not name.startswith(".")]
+
+            filtered_dirnames = []
+            for dname in dirnames:
+                if not include_hidden and dname.startswith("."):
+                    continue
+                d_rel = (
+                    dname
+                    if Path(directory) == root_path
+                    else f"{Path(directory).relative_to(root_path).as_posix()}/{dname}"
+                )
+                if _is_ignored(dname, d_rel, ignore_patterns):
+                    continue
+                filtered_dirnames.append(dname)
+            dirnames[:] = filtered_dirnames
+
+            filtered_filenames = []
+            for fname in filenames:
+                if not include_hidden and fname.startswith("."):
+                    continue
+                f_rel = (
+                    fname
+                    if Path(directory) == root_path
+                    else f"{Path(directory).relative_to(root_path).as_posix()}/{fname}"
+                )
+                if _is_ignored(fname, f_rel, ignore_patterns):
+                    continue
+                filtered_filenames.append(fname)
+            filenames = filtered_filenames
+
+            _record_directory(ledger, root_id, root_path, directory, started)
             for filename in filenames:
                 if cancel_check and cancel_check():
                     raise _ScanCancelled("scan cancellation requested")
@@ -395,6 +604,15 @@ def scan_root(
                     traversal_incomplete = True
                     record_error(str(absolute), "catalog", exc)
                     continue
+
+                other_root_file = ledger.connection.execute(
+                    "SELECT root_id, relative_path FROM files WHERE device = ? AND inode = ? AND root_id <> ? AND status = 'active'",
+                    (int(file_stat.st_dev), int(file_stat.st_ino), root_id),
+                ).fetchone()
+                if other_root_file is not None:
+                    raise ValueError(
+                        f"Catalog integrity violation: file '{relative}' already cataloged under root '{other_root_file['root_id']}' at '{other_root_file['relative_path']}'"
+                    )
 
                 existing = _existing_for_path(ledger, root_id, relative)
                 if existing is None:
@@ -419,23 +637,77 @@ def scan_root(
                     else:
                         was_audit = bool(content_hash and should_audit)
                         try:
-                            digest, stable_stat = _stable_sha256(
-                                absolute, expected_stat=file_stat
-                            )
-                            file_stat = stable_stat
-                            materialization = _materialization_state(absolute, file_stat)
-                            if was_audit:
-                                audit_rehashes += 1
+                            if file_stat.st_size <= 128 * 1024 or should_audit:
+                                digest, stable_stat = _stable_sha256(
+                                    absolute, expected_stat=file_stat
+                                )
+                                file_stat = stable_stat
+                                materialization = _materialization_state(absolute, file_stat)
+                                if was_audit:
+                                    audit_rehashes += 1
+                                else:
+                                    hashed += 1
+                                content_hash = digest
+                                ledger.connection.execute(
+                                    """
+                                    INSERT OR IGNORE INTO content_objects(sha256, byte_size, first_seen_at)
+                                    VALUES(?, ?, ?)
+                                    """,
+                                    (content_hash, file_stat.st_size, utc_now()),
+                                )
                             else:
-                                hashed += 1
-                            content_hash = digest
-                            ledger.connection.execute(
-                                """
-                                INSERT OR IGNORE INTO content_objects(sha256, byte_size, first_seen_at)
-                                VALUES(?, ?, ?)
-                                """,
-                                (content_hash, file_stat.st_size, utc_now()),
-                            )
+                                p_digest = fast_probe_hash(absolute, file_size=file_stat.st_size)
+                                probe_key = f"probe:{p_digest}"
+                                collision = ledger.connection.execute(
+                                    """
+                                    SELECT file_id, relative_path, content_sha256 FROM files
+                                    WHERE root_id=? AND status='active' AND (content_sha256=? OR content_sha256=?)
+                                    """,
+                                    (root_id, probe_key, p_digest),
+                                ).fetchone()
+                                if collision is None:
+                                    content_hash = probe_key
+                                    hashed += 1
+                                    ledger.connection.execute(
+                                        """
+                                        INSERT OR IGNORE INTO content_objects(sha256, byte_size, first_seen_at)
+                                        VALUES(?, ?, ?)
+                                        """,
+                                        (content_hash, file_stat.st_size, utc_now()),
+                                    )
+                                else:
+                                    digest, stable_stat = _stable_sha256(
+                                        absolute, expected_stat=file_stat
+                                    )
+                                    file_stat = stable_stat
+                                    materialization = _materialization_state(absolute, file_stat)
+                                    content_hash = digest
+                                    hashed += 1
+                                    ledger.connection.execute(
+                                        """
+                                        INSERT OR IGNORE INTO content_objects(sha256, byte_size, first_seen_at)
+                                        VALUES(?, ?, ?)
+                                        """,
+                                        (content_hash, file_stat.st_size, utc_now()),
+                                    )
+                                    other_hash = collision["content_sha256"]
+                                    if other_hash and other_hash.startswith("probe:"):
+                                        other_abs = root_path / collision["relative_path"]
+                                        try:
+                                            other_digest, other_stat = _stable_sha256(other_abs)
+                                            ledger.connection.execute(
+                                                """
+                                                INSERT OR IGNORE INTO content_objects(sha256, byte_size, first_seen_at)
+                                                VALUES(?, ?, ?)
+                                                """,
+                                                (other_digest, other_stat.st_size, utc_now()),
+                                            )
+                                            ledger.connection.execute(
+                                                "UPDATE files SET content_sha256=? WHERE file_id=?",
+                                                (other_digest, collision["file_id"]),
+                                            )
+                                        except OSError:
+                                            pass
                         except StaleInputError as exc:
                             stale_inputs += 1
                             record_error(str(absolute), "stale_input", exc)
@@ -510,6 +782,8 @@ def scan_root(
         checkpoint()
         state = "partial" if traversal_incomplete else "complete"
         enumeration_complete = not traversal_incomplete
+        if enumeration_complete:
+            _prune_unseen_directories(ledger, root_id, started)
         completed, missing_count = _finish_scan(
             ledger,
             scan_id=scan_id,
@@ -526,6 +800,7 @@ def scan_root(
             audit_rehashes=audit_rehashes,
             last_relative_path=last_relative_path,
         )
+        update_directory_rollups(ledger, root_id)
     except _ScanCancelled:
         ledger.connection.rollback()
         state = "cancelled"
@@ -754,7 +1029,7 @@ def hash_files(
     if audit_rehash_limit:
         for row in _paged_file_rows(
             ledger,
-            predicate="f.content_sha256 IS NOT NULL",
+            predicate="f.content_sha256 IS NOT NULL AND f.content_sha256 NOT LIKE 'probe:%'",
             root_id=root_id,
             page_size=page_size,
             limit=audit_rehash_limit,
@@ -775,7 +1050,7 @@ def hash_files(
                 f"""
                 SELECT f.*, r.path AS root_path
                 FROM files f JOIN roots r ON r.root_id=f.root_id
-                WHERE f.file_id=? AND f.status='active' AND f.content_sha256 IS NULL{root_predicate}
+                WHERE f.file_id=? AND f.status='active' AND (f.content_sha256 IS NULL OR f.content_sha256 LIKE 'probe:%'){root_predicate}
                 """,
                 params,
             ).fetchone()
@@ -784,7 +1059,7 @@ def hash_files(
     else:
         for row in _paged_file_rows(
             ledger,
-            predicate="f.content_sha256 IS NULL",
+            predicate="f.content_sha256 IS NULL OR f.content_sha256 LIKE 'probe:%'",
             root_id=root_id,
             page_size=page_size,
             limit=limit,

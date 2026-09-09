@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import base64
+import collections
+from datetime import datetime, timezone
 import json
+from pathlib import Path
 from typing import Any
 
 from .db import Ledger
@@ -291,3 +294,264 @@ def evidence_summary(
         items, more=coverage["needs_truncated"],
         last_key=items[-1]["cursor_key"] if items else None, max_bytes=max_bytes,
     )
+
+
+def _format_size(num_bytes: int) -> str:
+    if num_bytes < 1024:
+        return f"{num_bytes} B"
+    num = float(num_bytes)
+    for unit in ["KB", "MB", "GB", "TB"]:
+        num /= 1024.0
+        if num < 1024.0 or unit == "TB":
+            if num >= 100:
+                return f"{num:.0f} {unit}"
+            elif num >= 10:
+                return f"{num:.1f} {unit}"
+            else:
+                return f"{num:.1f} {unit}"
+    return f"{num:.1f} TB"
+
+
+def _format_extensions(exts: dict[str, int], total_files: int) -> str:
+    if not exts or total_files == 0:
+        return ""
+    sorted_exts = sorted(exts.items(), key=lambda x: x[1], reverse=True)
+    parts = []
+    for ext, count in sorted_exts[:3]:
+        pct = round((count / total_files) * 100)
+        if pct >= 15:
+            parts.append(f"{pct}% {ext}")
+        else:
+            parts.append(ext)
+    return f" [{', '.join(parts)}]" if parts else ""
+
+
+def directory_tree_summary(
+    ledger: Ledger,
+    root_id: str,
+    *,
+    path: str | None = None,
+    depth: int | None = None,
+    compact: bool = False,
+    max_bytes: int = 32768,
+) -> dict[str, Any]:
+    root_row = ledger.connection.execute(
+        "SELECT * FROM roots WHERE root_id=?", (root_id,)
+    ).fetchone()
+    if root_row is None:
+        raise ValueError(f"unknown root: {root_id}")
+    root_path = Path(root_row["path"])
+
+    if path is None or path == "" or path == ".":
+        target_rel = ""
+    else:
+        target_rel = Path(path).as_posix().strip("/")
+
+    target_dir = ledger.connection.execute(
+        "SELECT * FROM directories WHERE root_id=? AND relative_path=?",
+        (root_id, target_rel),
+    ).fetchone()
+    if target_dir is None:
+        raise ValueError(f"directory '{target_rel}' not found in root '{root_id}'")
+
+    base_depth = int(target_dir["depth"])
+    query_sql = "SELECT * FROM directories WHERE root_id=?"
+    params: list[Any] = [root_id]
+    if target_rel == "":
+        if depth is not None:
+            query_sql += " AND depth <= ?"
+            params.append(base_depth + depth)
+    else:
+        query_sql += " AND (relative_path=? OR relative_path LIKE ?)"
+        params.extend([target_rel, f"{target_rel}/%"])
+        if depth is not None:
+            query_sql += " AND depth <= ?"
+            params.append(base_depth + depth)
+
+    query_sql += " ORDER BY relative_path"
+    rows = ledger.connection.execute(query_sql, params).fetchall()
+
+    file_rows = ledger.connection.execute(
+        "SELECT relative_path, extension FROM files WHERE root_id=? AND status='active'",
+        (root_id,),
+    ).fetchall()
+
+    dir_ext_counts: dict[str, dict[str, int]] = collections.defaultdict(lambda: collections.defaultdict(int))
+    for f in file_rows:
+        ext = (f["extension"] or "").lstrip(".").upper()
+        if not ext:
+            continue
+        rel_p = Path(f["relative_path"])
+        curr = rel_p.parent
+        while True:
+            curr_str = "" if curr == Path(".") else curr.as_posix()
+            dir_ext_counts[curr_str][ext] += 1
+            if curr == Path(".") or curr_str == "":
+                break
+            curr = curr.parent
+
+    nodes_by_id = {}
+    children_by_parent: dict[str | None, list[str]] = collections.defaultdict(list)
+    for r in rows:
+        nodes_by_id[r["dir_id"]] = dict(r)
+        if r["dir_id"] != target_dir["dir_id"]:
+            children_by_parent[r["parent_dir_id"]].append(r["dir_id"])
+
+    for pid in children_by_parent:
+        children_by_parent[pid].sort(key=lambda did: nodes_by_id[did]["name"].lower())
+
+    lines: list[str] = []
+    truncated = False
+
+    def add_line(text: str) -> bool:
+        nonlocal truncated
+        current_bytes = sum(len(l.encode("utf-8")) + 1 for l in lines)
+        line_bytes = len(text.encode("utf-8")) + 1
+        if current_bytes + line_bytes > max_bytes - 100:
+            truncated = True
+            return False
+        lines.append(text)
+        return True
+
+    if compact:
+        for r in rows:
+            size_str = _format_size(r["cached_byte_size"])
+            f_count = r["cached_file_count"]
+            files_str = f"{f_count} file" if f_count == 1 else f"{f_count} files"
+            ext_str = _format_extensions(dir_ext_counts[r["relative_path"]], f_count)
+            display_path = (r["relative_path"] or "/") + "/"
+            line = f"{display_path} | {size_str} | {files_str}{ext_str}"
+            if not add_line(line):
+                break
+    else:
+        root_node = dict(target_dir)
+        root_name = root_node["name"]
+        root_size = _format_size(root_node["cached_byte_size"])
+        r_count = root_node["cached_file_count"]
+        root_files = f"{r_count} file" if r_count == 1 else f"{r_count} files"
+        root_ext = _format_extensions(dir_ext_counts[root_node["relative_path"]], r_count)
+        label = "[root] " if target_rel == "" else ""
+        if add_line(f"{label}{root_name}/ ({root_size}, {root_files}){root_ext}"):
+            def render_children(parent_id: str, prefix: str) -> None:
+                children = children_by_parent.get(parent_id, [])
+                for idx, cid in enumerate(children):
+                    is_last = (idx == len(children) - 1)
+                    connector = "└── " if is_last else "├── "
+                    node = nodes_by_id[cid]
+                    n_size = _format_size(node["cached_byte_size"])
+                    n_count = node["cached_file_count"]
+                    n_files = f"{n_count} file" if n_count == 1 else f"{n_count} files"
+                    n_ext = _format_extensions(dir_ext_counts[node["relative_path"]], n_count)
+                    line = f"{prefix}{connector}{node['name']}/ ({n_size}, {n_files}){n_ext}"
+                    if not add_line(line):
+                        return
+                    child_prefix = prefix + ("    " if is_last else "│   ")
+                    render_children(cid, child_prefix)
+
+            render_children(target_dir["dir_id"], "  ")
+
+    if truncated:
+        lines.append("... [truncated to fit within max_bytes limit]")
+
+    return {
+        "schema_version": 1,
+        "summary_type": "directory_tree",
+        "root_id": root_id,
+        "root_path": str(root_path),
+        "path": target_rel,
+        "depth": depth,
+        "compact": compact,
+        "total_files": target_dir["cached_file_count"],
+        "total_bytes": target_dir["cached_byte_size"],
+        "rendered": "\n".join(lines),
+        "node_count": len(rows),
+        "truncated": truncated,
+    }
+
+
+def format_compact_table(
+    ledger: Ledger,
+    query_result: dict[str, Any],
+    *,
+    max_bytes: int = 32768,
+) -> str:
+    raw_items = query_result.get("items") or []
+    selection = query_result.get("selection")
+    if selection and selection.get("items"):
+        items_source = selection["items"]
+    else:
+        items_source = raw_items
+
+    if not items_source:
+        return "ID | PATH | SIZE | MODIFIED | EVIDENCE"
+
+    file_ids = [item["file_id"] for item in items_source]
+    files_by_id: dict[str, Any] = {}
+    if file_ids:
+        placeholders = ",".join("?" * len(file_ids))
+        rows = ledger.connection.execute(
+            f"SELECT file_id, relative_path, byte_size, mtime_ns FROM files WHERE file_id IN ({placeholders})",
+            file_ids,
+        ).fetchall()
+        for r in rows:
+            files_by_id[r["file_id"]] = dict(r)
+
+    rows_data: list[tuple[str, str, str, str, str]] = []
+    for item in items_source:
+        fid = item["file_id"]
+        f_info = files_by_id.get(fid, item)
+        short_id = f"f-{fid[:6]}" if not fid.startswith("f-") else fid[:8]
+        rel_path = f_info.get("relative_path", "")
+        size_bytes = f_info.get("byte_size", 0)
+        size_str = _format_size(size_bytes)
+        mtime_ns = f_info.get("mtime_ns")
+        if mtime_ns:
+            mod_str = datetime.fromtimestamp(mtime_ns / 1e9, tz=timezone.utc).strftime("%Y-%m-%d")
+        else:
+            mod_str = "-"
+
+        ev_rows = ledger.connection.execute(
+            "SELECT kind, provider FROM artifacts WHERE file_id=? AND status='completed' ORDER BY created_at",
+            (fid,),
+        ).fetchall()
+        if ev_rows:
+            ev_list = []
+            for ev in ev_rows:
+                k = ev["kind"]
+                p = ev["provider"]
+                if k.startswith("document."):
+                    k = k[len("document."):]
+                elif k.startswith("text."):
+                    k = k[len("text."):]
+                elif k.startswith("embedding."):
+                    k = k[len("embedding."):]
+                ev_list.append(f"{k}:{p}" if p else k)
+            ev_str = ", ".join(ev_list)
+        else:
+            ev_str = "-"
+
+        rows_data.append((short_id, rel_path, size_str, mod_str, ev_str))
+
+    headers = ("ID", "PATH", "SIZE", "MODIFIED", "EVIDENCE")
+    col_widths = [len(h) for h in headers]
+    for row in rows_data:
+        for i, val in enumerate(row):
+            col_widths[i] = max(col_widths[i], len(val))
+
+    header_line = " | ".join(h.ljust(col_widths[i]) for i, h in enumerate(headers))
+    lines = [header_line]
+
+    truncated = False
+    for row in rows_data:
+        line = " | ".join(row[i].ljust(col_widths[i]) for i in range(len(row)))
+        current_bytes = sum(len(l.encode("utf-8")) + 1 for l in lines)
+        line_bytes = len(line.encode("utf-8")) + 1
+        if current_bytes + line_bytes > max_bytes - 100:
+            truncated = True
+            break
+        lines.append(line)
+
+    if truncated:
+        lines.append("... [truncated to fit within max_bytes limit]")
+
+    return "\n".join(lines)

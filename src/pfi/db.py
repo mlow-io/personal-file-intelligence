@@ -251,7 +251,7 @@ class Ledger:
                 )
             self.connection.executescript(migration.sql)
             self.connection.execute(
-                "INSERT INTO schema_migrations(version, name, applied_at) VALUES(?, ?, ?)",
+                "INSERT OR REPLACE INTO schema_migrations(version, name, applied_at) VALUES(?, ?, ?)",
                 (migration.version, migration.name, utc_now()),
             )
             self.connection.execute(

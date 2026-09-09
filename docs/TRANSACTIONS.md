@@ -3,10 +3,11 @@
 ## Effects
 
 - `move`: same registered root only; no overwrite; directory rename semantics; catalog path updated.
-- `copy`: same registered root only; no overwrite; SHA-256 verified; new file identity cataloged; source retained.
+- `copy`: same registered root only; no overwrite; APFS zero-byte `clonefile` Copy-on-Write when supported on macOS (fallback to `shutil.copy2`); SHA-256 verified; new file identity cataloged; source retained.
 - `quarantine`: engine-controlled private state directory; no caller-selected absolute path; SHA-256 recorded; source catalog record marked quarantined.
+- `trash`: native macOS Trash recycling (`~/.Trash`); file moved safely to user Trash; catalog marked `trashed` and purged from FTS; requires explicit single-use `--effect trash` capability.
 
-There is no general delete or purge effect. Undoing a copy may remove only the unchanged destination created by that recorded transaction.
+There is no raw unrecoverable deletion (`rm -rf`). Deletions are strictly mediated via reversible `trash` or `quarantine`. Undoing a trash action restores the file from the Trash back to its original location, verifies content SHA-256 fidelity, marks it `active`, and restores it to the FTS index. Undoing a copy removes only the unchanged destination created by that recorded transaction.
 
 ## Authority sequence
 

@@ -2,6 +2,18 @@
 
 All notable implementation changes are recorded here. Architecture reasoning belongs in `docs/current/DECISIONS.md`; active progress belongs in `docs/current/STATUS.md`.
 
+## Unreleased - Tactical Remediation Track (RM-1 through RM-8)
+
+- Completed the High-ROI Tactical Remediation Track (Milestones RM-1 to RM-8) resolving architectural friction, eliminating root overlap and duplicate indexing corruptions, expanding safety invariants for compound media and application bundles, unlocking native macOS trash and APFS zero-byte cloning, and verifying full-lifecycle owner pilot acceptance:
+  - **RM-1 (Nested Root Elimination & Path Canonicalization)**: Enforced strict root isolation in `register_root` and `scan_root`. Nested child roots and enclosing parent roots are rejected with clear errors. Added `resolve_canonical_root` to identify the most specific enclosing root.
+  - **RM-2 (Compound-File Co-Movement & Package Safety)**: Implemented automatic expansion of companion files (sidecars `.xmp`/`.srt`/`.vtt`, Live Photos `.heic`+`.mov`, RAW+JPEG pairs) with `co_movement_parent` linkage. Enforced macOS package boundary invariants (`.app`, `.photoslibrary`, etc.) refusing internal mutations with `InvalidPackageOperationError`. Added preflight detection for orphaned companions.
+  - **RM-3 (Native macOS Trash Action & Reversible Undo)**: Added `trash` action to `VALID_ACTIONS` and bounded `--effect trash` capability. Integrates with native macOS trash (or safe custom trash directory), removes files from `search_fts`, and provides 100% byte-for-byte fidelity restoration and FTS re-indexing on `undo_transaction`.
+  - **RM-4 (APFS Zero-Byte Cloning & Free Space Preflight)**: Implemented `apfs_clone` utilizing Darwin C `clonefile()` for instant zero-byte Copy-on-Write duplication with graceful fallback to `shutil.copy2`. Preflight enforces strict free space checking with 1.5x file size + 2GB safety buffer.
+  - **RM-5 (First-Class Directory Hierarchy & Progressive Zoom)**: Schema v23 introduced `directories` table with parent/child links and rollups (`cached_file_count`, `cached_byte_size`). Implemented progressive semantic zoom CLI `bin/pfi tree` and Python API `directory_tree_summary`.
+  - **RM-6 (Two-Tier Fast Hashing & Ignore Tree Pruning)**: Prunes ignored subtrees (`.git`, `node_modules`, `.venv`, `.pfiignore`, `.gitignore`) during traversal. Added two-tier probe hashing (`probe:<sha256(head+tail)>`) for files >128KB with automatic promotion and collision resolution to full SHA-256.
+  - **RM-7 (Agent Query Micro-DSL & Compact Outputs)**: Implemented `parse_query_dsl` supporting `ext:`, `size:`, `path:`, `evidence:`, `duplicate:`, and lexical text, compiling to strict QuerySpec v1. Added `bin/pfi query` CLI with token-saving `--format compact-table`.
+  - **RM-8 (End-to-End Owner Pilot Integration & Capstone Suite)**: Added comprehensive 9-step acceptance suite `tests/test_owner_pilot_acceptance.py` and standalone executable runner `scripts/run_owner_pilot.py` verifying full lifecycle on a 40+ file realistic mixed workspace with zero drift.
+
 ## Unreleased - M10 Owner Pilot Foundation, M11, and M12
 
 - Replaced SigLIP2's one-shot visual adapter with an offline, bounded persistent

@@ -45,7 +45,7 @@ def _decision(**overrides):
 
 def test_schema_v21_review_records_are_append_only_and_attributable(tmp_path) -> None:
     with Ledger(tmp_path / "ledger.sqlite3") as ledger:
-        assert SCHEMA_VERSION == 22
+        assert SCHEMA_VERSION >= 22
         case_id = _case(tmp_path, ledger)
         created = create_review_item(ledger, case_id, _item())
         decision = decide_review_item(ledger, created["review_item_id"], _decision())

@@ -52,7 +52,7 @@ from .evaluation import (
     provider_benchmark,
 )
 from .eval_manifests import import_retrieval_manifest
-from .specs import compile_organization_spec, list_rules, run_query_spec, save_rule, shadow_rule
+from .specs import compile_organization_spec, list_rules, parse_query_dsl, run_query_spec, save_rule, shadow_rule
 from .plans import (
     apply_proposal,
     create_approval,
@@ -91,8 +91,10 @@ from .util import utc_now
 from .vectors import vector_search
 from .summaries import (
     bootstrap_summary,
+    directory_tree_summary,
     duplicate_summary,
     evidence_summary,
+    format_compact_table,
     job_summary,
     query_summary,
     selection_summary,
@@ -109,7 +111,10 @@ from .clusters import (
 
 
 def _emit(value: Any) -> None:
-    print(json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False))
+    if isinstance(value, str):
+        print(value)
+    else:
+        print(json.dumps(value, indent=2, sort_keys=True, ensure_ascii=False))
 
 
 def _ledger(args: argparse.Namespace) -> Ledger:
@@ -167,6 +172,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scan.add_argument("--audit-rehash", type=int, default=0, dest="audit_rehash_limit")
     scan.add_argument("--batch-size", type=int, default=250)
+
+    tree = commands.add_parser("tree", help="Display hierarchical directory tree and rollups")
+    tree.add_argument("root", nargs="?", help="Root directory path or root_id")
+    tree.add_argument("--path", help="Relative subpath to zoom into")
+    tree.add_argument("--depth", type=int, default=None, help="Maximum traversal depth relative to target")
+    tree.add_argument("--compact", action="store_true", help="Format tree in compact single-line mode")
+    tree.add_argument("--max-bytes", type=int, default=32768, help="Output byte ceiling (default: 32768)")
+    tree.add_argument("--json", action="store_true", help="Output summary envelope as JSON")
 
     scan_recover = commands.add_parser(
         "scan-recover", help="Mark expired running scans failed while retaining checkpoints"
@@ -511,6 +524,14 @@ def build_parser() -> argparse.ArgumentParser:
     query_run.add_argument("--cursor", help="Continue compact selection rows")
     query_run.add_argument("--limit", type=int, default=50, help="Compact summary rows (1-200)")
     query_run.add_argument("--max-bytes", type=int, default=131072, help="Compact summary byte ceiling (4096-1048576)")
+
+    query_cmd = commands.add_parser("query", help="Query files using concise micro-DSL syntax")
+    query_cmd.add_argument("expression", help="DSL query expression (e.g. 'ext:pdf size:>1M')")
+    query_cmd.add_argument("--format", choices=["compact-table", "json"], default="compact-table", help="Output format (default: compact-table)")
+    query_cmd.add_argument("--limit", type=int, default=50, help="Maximum number of matches")
+    query_cmd.add_argument("--root", help="Root directory path or root_id")
+    query_cmd.add_argument("--max-bytes", type=int, default=32768, help="Byte ceiling for compact table")
+
     cluster_run = commands.add_parser(
         "cluster-run", help="Run bounded immutable clustering over one saved selection",
         description=(
@@ -578,11 +599,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     proposal_preflight = commands.add_parser("proposal-preflight", help="Revalidate a proposal without mutation")
     proposal_preflight.add_argument("proposal_id")
+    proposal_preflight.add_argument("--allow-unpaired", action="store_true")
 
     approval_create = commands.add_parser("approval-create", help="Persist a time- and scope-bounded capability for an exact reviewed plan")
     approval_create.add_argument("proposal_id")
     approval_create.add_argument("--plan-hash", required=True)
-    approval_create.add_argument("--effect", action="append", required=True, choices=["move", "copy", "quarantine"])
+    approval_create.add_argument("--effect", action="append", required=True, choices=["move", "copy", "quarantine", "trash"])
     approval_create.add_argument("--actor", default="human")
     approval_create.add_argument("--expires-minutes", type=int, default=30)
     approval_create.add_argument("--max-items", type=int)
@@ -594,6 +616,7 @@ def build_parser() -> argparse.ArgumentParser:
     proposal_apply.add_argument("proposal_id")
     proposal_apply.add_argument("--approval", required=True, dest="approval_id")
     proposal_apply.add_argument("--actor", default="human")
+    proposal_apply.add_argument("--trash-dir")
 
     undo = commands.add_parser("transaction-undo", help="Undo an unchanged completed transaction")
     undo.add_argument("transaction_id")
@@ -698,6 +721,26 @@ def dispatch(args: argparse.Namespace) -> Any:
                 audit_rehash_limit=args.audit_rehash_limit,
                 batch_size=args.batch_size,
             )
+        if args.command == "tree":
+            root_id = resolve_root_id(ledger, args.root)
+            if root_id is None:
+                first_root = ledger.connection.execute(
+                    "SELECT root_id FROM roots ORDER BY created_at LIMIT 1"
+                ).fetchone()
+                if not first_root:
+                    raise ValueError("No roots registered in ledger. Register a root first.")
+                root_id = first_root["root_id"]
+            res = directory_tree_summary(
+                ledger,
+                root_id,
+                path=args.path,
+                depth=args.depth,
+                compact=args.compact,
+                max_bytes=args.max_bytes,
+            )
+            if getattr(args, "json", False):
+                return res
+            return res["rendered"]
         if args.command == "scan-recover":
             return {
                 "recovered_count": recover_expired_scans(
@@ -1047,6 +1090,13 @@ def dispatch(args: argparse.Namespace) -> Any:
                     ledger, result, cursor=args.cursor, limit=args.limit, max_bytes=args.max_bytes,
                 )
             return result
+        if args.command == "query":
+            root_id = resolve_root_id(ledger, args.root)
+            spec = parse_query_dsl(args.expression, root=root_id, limit=args.limit)
+            result = run_query_spec(ledger, spec)
+            if args.format == "compact-table":
+                return format_compact_table(ledger, result, max_bytes=args.max_bytes)
+            return result
         if args.command == "cluster-run":
             return run_cluster(ledger, args.spec)
         if args.command == "cluster-compare":
@@ -1103,7 +1153,12 @@ def dispatch(args: argparse.Namespace) -> Any:
         if args.command == "proposal-show":
             return proposal_details(ledger, args.proposal_id)
         if args.command == "proposal-preflight":
-            return preflight(ledger, args.proposal_id, quarantine_dir=settings.quarantine_dir)
+            return preflight(
+                ledger,
+                args.proposal_id,
+                allow_unpaired=getattr(args, "allow_unpaired", False),
+                quarantine_dir=settings.quarantine_dir,
+            )
         if args.command == "approval-create":
             return create_approval(
                 ledger, args.proposal_id, args.plan_hash, actor=args.actor,
@@ -1120,6 +1175,7 @@ def dispatch(args: argparse.Namespace) -> Any:
             return apply_proposal(
                 ledger, args.proposal_id, args.approval_id,
                 actor=args.actor, quarantine_dir=settings.quarantine_dir,
+                trash_dir=getattr(args, "trash_dir", None),
             )
         if args.command == "transaction-undo":
             return undo_transaction(ledger, args.transaction_id, args.approve, actor=args.actor)

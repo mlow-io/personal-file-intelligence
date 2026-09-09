@@ -1,15 +1,27 @@
 # M11 Agent-Guided Clustering and Interpretation Status
 
-**Updated:** September 8, 2026
+**Updated:** September 9, 2026
 
 **Branch:** `m9-coreml-runtime-qualification`
 
 **Foundation:** `main` at `35f7bc5eecca2f6e7b1daea2a3278d2fdc26215f`
 
-**Current cursor:** The active M11 clustering foundation, Milestone-6 agent
+**Current cursor:** The Tactical Remediation Track (RM-1 through RM-8) and
+Schema Migration v23 (`directories` hierarchy with cached file and byte rollups)
+are complete. Nested root overlapping is permanently eliminated, compound-file
+co-movement (.xmp sidecars, Live Photo .heic/.mov pairs, RAW+JPEG) and macOS
+package safety invariants (.app bundles) are enforced, native macOS trash
+recycling with complete byte-for-byte undo fidelity is implemented, APFS
+zero-byte copy-on-write (`clonefile`) and free space preflight checks are
+active, two-tier fast hashing with .pfiignore pruning eliminates scanning
+bottlenecks, and the Agent Query Micro-DSL provides token-saving compact table
+views. The complete 9-step owner pilot acceptance lifecycle is proven in
+`tests/test_owner_pilot_acceptance.py` and `scripts/run_owner_pilot.py` on a
+40+ file mixed-format dataset with zero catalog drift. All 218 test suite
+targets pass cleanly. The active M11 clustering foundation, Milestone-6 agent
 workflow hardening, Milestone-7 durable Case v1 envelope, the bounded
 streaming executor, and the M9 inspection/review/outcome foundation are
-implemented through schema v22. The case envelope records objective, operating mode,
+implemented through schema v23. The case envelope records objective, operating mode,
 constraints, status, append-only events, typed links to existing durable
 objects, and a bounded pre-registration root preview that registers and
 mutates nothing. `case-create`, `case-show`, `case-summary`, `case-link`,

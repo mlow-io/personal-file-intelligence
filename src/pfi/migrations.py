@@ -1230,6 +1230,25 @@ MIGRATIONS: tuple[Migration, ...] = (
         END;
         """,
     ),
+    Migration(
+        version=23,
+        name="first class directory tree and rollup hierarchy",
+        sql=r"""
+        CREATE TABLE IF NOT EXISTS directories (
+            dir_id TEXT PRIMARY KEY,
+            root_id TEXT NOT NULL REFERENCES roots(root_id),
+            parent_dir_id TEXT REFERENCES directories(dir_id),
+            relative_path TEXT NOT NULL,
+            name TEXT NOT NULL,
+            depth INTEGER NOT NULL,
+            cached_file_count INTEGER NOT NULL DEFAULT 0,
+            cached_byte_size INTEGER NOT NULL DEFAULT 0,
+            last_seen_at TEXT NOT NULL,
+            UNIQUE(root_id, relative_path)
+        );
+        CREATE INDEX IF NOT EXISTS idx_dir_parent ON directories(root_id, parent_dir_id);
+        """,
+    ),
 )
 
 

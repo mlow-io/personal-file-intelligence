@@ -4,7 +4,7 @@
 
 This repository is the hardened headless implementation of the shared RoteOrganizerMac and MediaVault direction. It optimizes for useful personal operation through Codex, Claude, scripts, and the JSON CLI before investing in a native UI.
 
-This document describes the implemented schema-v18 headless system. The retired M8 design RFC is historical context, not active authority; [`current/PLAN.md`](current/PLAN.md) and [`current/STATUS.md`](current/STATUS.md) record completion evidence and deliberate post-release work.
+This document describes the implemented schema-v23 headless system. The retired M8 design RFC is historical context, not active authority; [`current/PLAN.md`](current/PLAN.md) and [`current/STATUS.md`](current/STATUS.md) record completion evidence and deliberate post-release work.
 
 ## Authority order
 
@@ -189,18 +189,20 @@ PFI does not implement a general DAG language. Supported composition stays typed
 
 ## Mutation capabilities and recovery
 
-Mutation has four separate gates: an immutable selection, an exact plan, live preflight, and a persisted capability. The capability is single-use and binds proposal, plan hash, actor, effects, root, maximum items/bytes, and expiration. Execution atomically consumes it while acquiring a root mutation lock and journaling every intended operation before the first filesystem call.
+Mutation has four separate gates: an immutable selection, an exact plan, live preflight, and a persisted capability. The capability is single-use and binds proposal, plan hash, actor, effects (`move`, `copy`, `quarantine`, `trash`), root, maximum items/bytes, and expiration. Execution atomically consumes it while acquiring a root mutation lock and journaling every intended operation before the first filesystem call.
 
-Moves stay inside the registered root. Copies are hashed after writing and cataloged as new file identities. Quarantine uses an engine-controlled private state directory; cross-volume quarantine copies are verified before the source is removed. Undo rechecks destination metadata and SHA-256 before restoring a move/quarantine or removing only the copy created by that transaction. Partial state retains a root lock and exposes filesystem facts through `transaction-recovery`.
+Moves stay inside the registered root. Compound-file units (RAW+JPEG, Live Photos, `.xmp`/`.srt` sidecars) are co-moved together by `CompoundFileExpander`; orphaned companions are rejected at preflight. Internal mutations inside macOS packages (`.app`, `.photoslibrary`, `.bundle`) are strictly prohibited with `InvalidPackageOperationError`. Copies leverage APFS zero-byte Copy-on-Write (`clonefile`) on Apple filesystems with graceful fallback to `shutil.copy2` and 2GB free-space preflight headroom. Deletions are securely routed to the native macOS Trash (`~/.Trash`) rather than destructive `rm -rf`, with the catalog marked `trashed` and purged from FTS. Quarantine uses an engine-controlled private state directory; cross-volume quarantine copies are verified before the source is removed. Undo rechecks destination metadata and SHA-256 before restoring a move/quarantine/trash or removing only the copy created by that transaction. Partial state retains a root lock and exposes filesystem facts through `transaction-recovery`.
 
-## Agent tools
+## Agent tools and progressive disclosure
 
 The CLI follows the useful parts of Rote's tool contract:
 
-- compact JSON
+- compact JSON and Markdown tables
 - stable handles
 - row/byte-bounded summaries with cursors and explicit truncation
 - deterministic aggregates, facets, and representative samples before item-level drill-down
+- hierarchical directory rollups via `directories` (Schema v23) and progressive semantic zoom (`pfi tree`)
+- agent query micro-DSL (`pfi query "ext:pdf size:>1M"`) with token-conserving compact table formatting
 - read-heavy inspection
 - `NeedMoreContext` represented operationally as missing evidence or an ambiguous selection
 - model-generated proposals rather than model-executed mutations
@@ -208,7 +210,7 @@ The CLI follows the useful parts of Rote's tool contract:
 
 ## Persistent operational memory and context economy
 
-The catalog and evidence ledger—not a chat transcript—are the system's long-lived memory. A later session first performs cheap selected-root reconciliation, then reuses unchanged SHA-256 identities and current version-pinned artifacts. It schedules only new, changed, stale, missing, failed, or explicitly audited evidence. Expensive model work never reruns merely because a conversation ended.
+The catalog, directory rollups, and evidence ledger—not a chat transcript—are the system's long-lived memory. A later session first performs cheap selected-root reconciliation (with two-tier probe hashing for files >128KB and `.pfiignore` subtree pruning), then reuses unchanged SHA-256 identities and current version-pinned artifacts. It schedules only new, changed, stale, missing, failed, or explicitly audited evidence. Expensive model work never reruns merely because a conversation ended.
 
 Agents inspect this state through bounded summary, facet, coverage, relationship, selection, and cursor APIs. These return counts, representative samples, stable handles, truncation signals, and cost/coverage measurements before exposing item rows or raw content. A request such as “organize photos from this date range” therefore begins with ledger predicates and existing deterministic/semantic evidence; targeted file reads, visual inspection, or new enrichment are escalation steps, not the default. This reduces tokens and latency without hiding uncertainty or preventing exact drill-down.
 
@@ -222,14 +224,14 @@ Case inspection follows it too: `case-summary` and `case-resume` return the
 objective, status, link counts, admitted roots, and recent events before any
 drill-down, so a fresh session resumes the user's work from one case handle.
 
-PFI intentionally avoids an open-ended agent DSL. `RunSpec`, `QuerySpec`, and `OrganizationSpec` are the bounded typed composition layer. New summaries or predicates should be added when repeated real workflows need them; arbitrary loops, provider code, and unbounded result materialization do not enter the execution contract.
+PFI intentionally avoids an open-ended agent DSL. `RunSpec`, `QuerySpec`, and `OrganizationSpec` are the bounded typed composition layer, with `parse_query_dsl` compiling concise user/agent shorthand into validated QuerySpec objects. New summaries or predicates should be added when repeated real workflows need them; arbitrary loops, provider code, and unbounded result materialization do not enter the execution contract.
 
 ## Safety
 
-Search, hashing, extraction, embeddings, and classification are non-mutating. Organization is limited to same-root moves, refuses overwrite, journals intent before mutation, revalidates file identity, and supports undo only when the moved destination remains unchanged.
+Search, hashing, extraction, embeddings, and classification are non-mutating. Organization is limited to same-root moves, APFS copies, native macOS trash, and quarantine. It refuses overwrite, journals intent before mutation, revalidates file identity, guards compound companions and package boundaries, and supports undo only when the destination remains unchanged.
 
 ## Release-candidate boundary
 
-Implemented and acceptance-tested: referenced-root indexing, incremental hashes, deterministic media evidence, strict provider contracts, atomic immutable evidence, content reuse, resource admission, persistent-worker supervision, typed search/selection/proposal compilation, schema-v17 bounded immutable cluster/interpretation records, capability-bound mutation, recovery, undo, and schema-v18 durable case envelopes with bounded pre-registration root preview.
+Implemented and acceptance-tested: referenced-root indexing with nested-root protection, two-tier probe hashing, `.pfiignore` pruning, first-class directory tree rollups (`directories` schema v23), deterministic media evidence, strict provider contracts, atomic immutable evidence, content reuse, resource admission, persistent-worker supervision, typed search/selection/proposal compilation with query micro-DSL, schema-v17 bounded immutable cluster/interpretation records, compound-file co-movement, capability-bound mutation with APFS zero-byte cloning and native macOS trash recycling, recovery, byte-for-byte undo, and schema-v22 durable case envelopes. The full 9-step real-world owner pilot lifecycle is verified in `scripts/run_owner_pilot.py` and `tests/test_owner_pilot_acceptance.py`.
 
 Deliberately outside this release: private-corpus calibration, Core ML adoption as an ordinary provider (the qualified challenger remains unselected), direct cloud-provider execution, whole-Mac unattended indexing, MCP, SwiftUI, managed-vault storage, approximate vector indexes, and distributed services. The generic provider and evaluation contracts accept later text, SigLIP2, sensitive-media, and owner-directed agent review without changing ledger ownership or mutation safety.

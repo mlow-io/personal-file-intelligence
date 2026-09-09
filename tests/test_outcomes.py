@@ -49,7 +49,7 @@ def _receipt(**overrides):
 
 def test_schema_v22_case_outcome_receipts_are_append_only_and_terminal_safe(tmp_path) -> None:
     with Ledger(tmp_path / "ledger.sqlite3") as ledger:
-        assert SCHEMA_VERSION == 22
+        assert SCHEMA_VERSION >= 22
         case_id = _case(tmp_path, ledger)
         set_case_status(ledger, case_id, "completed")
         recorded = record_case_outcome(ledger, case_id, _receipt())

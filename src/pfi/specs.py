@@ -2,12 +2,20 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import shlex
 import uuid
 from pathlib import Path
 from typing import Any
 
 from .db import Ledger
-from .plans import create_proposal
+from .plans import (
+    _JPEG_EXTENSIONS,
+    _LIVE_PHOTO_IMAGE,
+    _LIVE_PHOTO_VIDEO,
+    _RAW_EXTENSIONS,
+    _SIDECAR_EXTENSIONS,
+    create_proposal,
+)
 from .contracts import validate_contract
 from .search import create_selection, resolve_root_id, selection_details
 from .util import canonical_json, ensure_relative_destination, fts_expression, stable_hash, utc_now
@@ -51,6 +59,97 @@ def validate_query_spec(spec: dict[str, Any]) -> dict[str, Any]:
     return normalized
 
 
+def _parse_size(val: str) -> int:
+    val = val.strip().upper()
+    units = {
+        "B": 1,
+        "K": 1024,
+        "KB": 1024,
+        "M": 1024 * 1024,
+        "MB": 1024 * 1024,
+        "G": 1024 * 1024 * 1024,
+        "GB": 1024 * 1024 * 1024,
+        "T": 1024 * 1024 * 1024 * 1024,
+        "TB": 1024 * 1024 * 1024 * 1024,
+    }
+    for unit, multiplier in sorted(units.items(), key=lambda x: len(x[0]), reverse=True):
+        if val.endswith(unit):
+            num_str = val[:-len(unit)].strip()
+            return int(float(num_str) * multiplier)
+    return int(val)
+
+
+def parse_query_dsl(
+    expression: str,
+    *,
+    root: str | None = None,
+    limit: int = 10000,
+) -> dict[str, Any]:
+    include: list[dict[str, Any]] = []
+    exclude: list[dict[str, Any]] = []
+    lexical_tokens: list[str] = []
+
+    tokens = shlex.split(expression)
+    for token in tokens:
+        if ":" not in token or token.startswith(":"):
+            lexical_tokens.append(token)
+            continue
+        key, val = token.split(":", 1)
+        key = key.lower()
+        if key == "ext":
+            exts = [e.strip().lstrip(".") for e in val.split(",") if e.strip()]
+            include.append({"op": "extension_in", "values": exts})
+        elif key == "size":
+            if val.startswith(">="):
+                include.append({"op": "size_between", "minimum": _parse_size(val[2:])})
+            elif val.startswith(">"):
+                include.append({"op": "size_between", "minimum": _parse_size(val[1:])})
+            elif val.startswith("<="):
+                include.append({"op": "size_between", "maximum": _parse_size(val[2:])})
+            elif val.startswith("<"):
+                include.append({"op": "size_between", "maximum": _parse_size(val[1:])})
+            elif ".." in val:
+                low, high = val.split("..", 1)
+                pred: dict[str, Any] = {"op": "size_between"}
+                if low:
+                    pred["minimum"] = _parse_size(low)
+                if high:
+                    pred["maximum"] = _parse_size(high)
+                include.append(pred)
+            else:
+                sz = _parse_size(val)
+                include.append({"op": "size_between", "minimum": sz, "maximum": sz})
+        elif key == "path":
+            include.append({"op": "path_glob", "pattern": val})
+        elif key == "evidence":
+            include.append({"op": "evidence", "kind": val})
+        elif key == "duplicate":
+            if val.lower() in ("yes", "true", "1"):
+                include.append({"op": "relationship", "relation_type": "exact_duplicate"})
+            elif val.lower() in ("no", "false", "0"):
+                exclude.append({"op": "relationship", "relation_type": "exact_duplicate"})
+        elif key == "root":
+            root = val
+        elif key == "limit":
+            limit = int(val)
+        else:
+            lexical_tokens.append(token)
+
+    if lexical_tokens:
+        include.append({"op": "lexical", "query": " ".join(lexical_tokens)})
+
+    spec: dict[str, Any] = {
+        "schema_version": 1,
+        "include_mode": "all",
+        "include": include,
+        "exclude": exclude,
+        "limit": limit,
+    }
+    if root is not None:
+        spec["root"] = root
+    return validate_query_spec(spec)
+
+
 def _lexical_ids(ledger: Ledger, query: str, root_id: str | None) -> set[str]:
     expression = fts_expression(query)
     if not expression:
@@ -70,16 +169,16 @@ def _lexical_ids(ledger: Ledger, query: str, root_id: str | None) -> set[str]:
 def _evidence_matches(ledger: Ledger, file_row: Any, predicate: dict[str, Any]) -> bool:
     kind = predicate.get("kind")
     correction = ledger.connection.execute(
-        "SELECT value_json FROM user_corrections WHERE file_id=? AND kind=? AND state='active' LIMIT 1",
-        (file_row["file_id"], kind),
+        "SELECT value_json FROM user_corrections WHERE file_id=? AND (kind=? OR kind LIKE ? OR kind LIKE ?) AND state='active' LIMIT 1",
+        (file_row["file_id"], kind, f"%.{kind}", f"{kind}.%"),
     ).fetchone()
     if correction:
         payload = json.loads(correction["value_json"])
         confidence = 1.0
         provider = "user-correction"
     else:
-        params: list[Any] = [file_row["file_id"], kind]
-        sql = "SELECT * FROM artifacts WHERE file_id=? AND kind=? AND status='completed'"
+        params: list[Any] = [file_row["file_id"], kind, f"%.{kind}", f"{kind}.%"]
+        sql = "SELECT * FROM artifacts WHERE file_id=? AND (kind=? OR kind LIKE ? OR kind LIKE ?) AND status='completed'"
         if predicate.get("provider"):
             sql += " AND provider=?"
             params.append(predicate["provider"])
@@ -138,17 +237,32 @@ def _predicate_matches(
     if op == "evidence":
         return _evidence_matches(ledger, file_row, predicate)
     if op == "relationship":
-        relation = ledger.connection.execute(
-            """
-            SELECT 1 FROM relationships
-            WHERE (source_file_id=? OR target_file_id=?) AND relation_type=?
-              AND (? IS NULL OR authority=?) AND (? IS NULL OR review_status=?)
-            LIMIT 1
-            """,
-            (file_row["file_id"], file_row["file_id"], predicate.get("relation_type"),
-             predicate.get("authority"), predicate.get("authority"),
-             predicate.get("review_status"), predicate.get("review_status")),
-        ).fetchone()
+        rel_type = predicate.get("relation_type")
+        if rel_type == "exact_duplicate":
+            relation = ledger.connection.execute(
+                """
+                SELECT 1 FROM relationships
+                WHERE (source_file_id=? OR target_file_id=?)
+                  AND relation_type IN ('exact_duplicate', 'exact-content-duplicate-of')
+                  AND (? IS NULL OR authority=?) AND (? IS NULL OR review_status=?)
+                LIMIT 1
+                """,
+                (file_row["file_id"], file_row["file_id"],
+                 predicate.get("authority"), predicate.get("authority"),
+                 predicate.get("review_status"), predicate.get("review_status")),
+            ).fetchone()
+        else:
+            relation = ledger.connection.execute(
+                """
+                SELECT 1 FROM relationships
+                WHERE (source_file_id=? OR target_file_id=?) AND relation_type=?
+                  AND (? IS NULL OR authority=?) AND (? IS NULL OR review_status=?)
+                LIMIT 1
+                """,
+                (file_row["file_id"], file_row["file_id"], rel_type,
+                 predicate.get("authority"), predicate.get("authority"),
+                 predicate.get("review_status"), predicate.get("review_status")),
+            ).fetchone()
         return relation is not None
     raise ValueError(f"unsupported predicate op: {op}")
 
@@ -265,10 +379,10 @@ def validate_organization_spec(spec: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("unmatched_policy must be leave or error")
     for rule in rules:
         action = rule.get("action", "move")
-        if action not in {"move", "copy", "quarantine"}:
-            raise ValueError("organization rule action must be move, copy, or quarantine")
-        if not isinstance(rule.get("when", []), list) or (action != "quarantine" and not rule.get("destination_folder")):
-            raise ValueError("each organization rule requires a when list and non-quarantine rules require destination_folder")
+        if action not in {"move", "copy", "quarantine", "trash"}:
+            raise ValueError("organization rule action must be move, copy, quarantine, or trash")
+        if not isinstance(rule.get("when", []), list) or (action not in {"quarantine", "trash"} and not rule.get("destination_folder")):
+            raise ValueError("each organization rule requires a when list and non-quarantine/non-trash rules require destination_folder")
         for predicate in rule.get("when", []):
             if predicate.get("op") not in PREDICATE_OPS:
                 raise ValueError(f"unsupported organization predicate: {predicate}")
@@ -276,6 +390,45 @@ def validate_organization_spec(spec: dict[str, Any]) -> dict[str, Any]:
         if naming.get("strategy", "preserve") not in {"preserve", "prefix", "suffix"}:
             raise ValueError("naming strategy must be preserve, prefix, or suffix")
     return spec
+
+
+class CompoundFileExpander:
+    @staticmethod
+    def find_companions(ledger: Ledger, root_id: str, relative_path: str) -> list[dict[str, Any]]:
+        path = Path(relative_path)
+        parent = str(path.parent)
+        stem = path.stem.lower()
+        ext = path.suffix.lower()
+
+        rows = ledger.connection.execute(
+            "SELECT * FROM files WHERE root_id=? AND status='active'",
+            (root_id,),
+        ).fetchall()
+
+        companions = []
+        for row in rows:
+            r_path = Path(row["relative_path"])
+            if str(r_path.parent) != parent or r_path.name == path.name:
+                continue
+            if r_path.stem.lower() != stem:
+                continue
+            c_ext = r_path.suffix.lower()
+
+            is_companion = False
+            if ext in _SIDECAR_EXTENSIONS or c_ext in _SIDECAR_EXTENSIONS:
+                is_companion = True
+            elif (ext in _LIVE_PHOTO_IMAGE and c_ext in _LIVE_PHOTO_VIDEO) or (
+                ext in _LIVE_PHOTO_VIDEO and c_ext in _LIVE_PHOTO_IMAGE
+            ):
+                is_companion = True
+            elif (ext in _RAW_EXTENSIONS and c_ext in _JPEG_EXTENSIONS) or (
+                ext in _JPEG_EXTENSIONS and c_ext in _RAW_EXTENSIONS
+            ):
+                is_companion = True
+
+            if is_companion:
+                companions.append(dict(row))
+        return companions
 
 
 def _destination_name(source_name: str, naming: dict[str, Any]) -> str:
@@ -326,8 +479,9 @@ def compile_organization_spec(
             raise ValueError(f"multiple organization rules match file {row['file_id']}")
         rule = matching[0]
         action = rule.get("action", "move")
-        if action == "quarantine":
+        if action in {"quarantine", "trash"}:
             destination = None
+            folder = None
         else:
             folder = ensure_relative_destination(str(rule["destination_folder"]) + "/placeholder").rsplit("/", 1)[0]
             name = _destination_name(Path(row["snapshot_path"]).name, rule.get("naming", {"strategy": "preserve"}))
@@ -343,25 +497,74 @@ def compile_organization_spec(
         if destination is not None:
             operation["destination_relative_path"] = destination
         operations.append(operation)
+
+        companions = CompoundFileExpander.find_companions(ledger, selection["root_id"], row["snapshot_path"])
+        for comp in companions:
+            if comp["file_id"] in {op["file_id"] for op in operations}:
+                continue
+            comp_name = _destination_name(Path(comp["relative_path"]).name, rule.get("naming", {"strategy": "preserve"}))
+            comp_dest = ensure_relative_destination(str(Path(folder) / comp_name)) if folder else None
+            if comp_dest is not None and comp_dest in destinations:
+                raise ValueError(f"multiple selected files compile to destination {comp_dest}")
+            if comp_dest is not None:
+                destinations.add(comp_dest)
+            comp_op = {
+                "file_id": comp["file_id"],
+                "action": action,
+                "reason": f"co-movement with {row['file_id']}",
+                "co_movement_parent": row["file_id"],
+            }
+            if comp_dest is not None:
+                comp_op["destination_relative_path"] = comp_dest
+            operations.append(comp_op)
+
     if unmatched and spec.get("unmatched_policy", "leave") == "error":
         raise ValueError(f"{len(unmatched)} selected files did not match an organization rule")
     if not operations:
         raise ValueError("organization spec produced no operations")
+
+    selected = {row["file_id"]: row for row in rows}
+    added_ids = [op["file_id"] for op in operations if op["file_id"] not in selected]
+    if added_ids:
+        for op in operations:
+            if op["file_id"] not in selected:
+                f_row = ledger.connection.execute(
+                    "SELECT * FROM files WHERE file_id=?", (op["file_id"],)
+                ).fetchone()
+                selected[op["file_id"]] = {
+                    "file_id": f_row["file_id"],
+                    "snapshot_path": f_row["relative_path"],
+                    "snapshot_device": f_row["device"],
+                    "snapshot_inode": f_row["inode"],
+                    "snapshot_size": f_row["byte_size"],
+                    "snapshot_mtime": f_row["mtime_ns"],
+                    "content_sha256": f_row["content_sha256"],
+                }
+        all_op_file_ids = [op["file_id"] for op in operations]
+        expanded_selection = create_selection(
+            ledger,
+            file_ids=all_op_file_ids,
+            query={"reason": "verified co-movement expansion", "source_selection_id": spec["selection_id"]},
+            root_id=selection["root_id"],
+        )
+        spec["selection_id"] = expanded_selection["selection_id"]
+        selection = expanded_selection
+
     proposal_spec = {
         "selection_id": spec["selection_id"],
         "summary": spec.get("summary", f"Organize {len(operations)} files by typed rules"),
         "operations": operations,
     }
     plan_operations = []
-    selected = {row["file_id"]: row for row in rows}
     for operation in operations:
         row = selected[operation["file_id"]]
         action = operation["action"]
         destination = (
             f"{selection['root_id']}/{row['file_id']}/{Path(row['snapshot_path']).name}"
-            if action == "quarantine" else operation["destination_relative_path"]
+            if action == "quarantine"
+            else (f".Trash/{selection['root_id']}/{row['file_id']}/{Path(row['snapshot_path']).name}" if action == "trash" else operation["destination_relative_path"])
         )
-        plan_operations.append({
+        op_dict = {
             "file_id": row["file_id"], "action": action,
             "source_relative_path": row["snapshot_path"],
             "destination_relative_path": destination,
@@ -369,7 +572,10 @@ def compile_organization_spec(
                          "byte_size": row["snapshot_size"], "mtime_ns": row["snapshot_mtime"],
                          "content_sha256": row["content_sha256"]},
             "reason": operation["reason"],
-        })
+        }
+        if "co_movement_parent" in operation:
+            op_dict["co_movement_parent"] = operation["co_movement_parent"]
+        plan_operations.append(op_dict)
     plan = {
         "schema_version": 1, "selection_id": spec["selection_id"],
         "selection_snapshot_hash": selection["snapshot_hash"], "root_id": selection["root_id"],
