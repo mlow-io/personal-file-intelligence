@@ -54,6 +54,28 @@ transaction, or source mutation occurred. The case ended `partially-met`: its
 semantic/structural grouping question remains intentionally out of scope for
 the hash-only pilot. This does not satisfy M11's richer fixture acceptance or
 authorize organization.
+
+The bounded, non-personal mixed-document semantic qualification using the
+existing offline BGE Small release (`bge-small-en-v1.5-segments`) is complete via
+`scripts/m11_bge_qualification.py` on an isolated, ignored pilot state in `.generated/m11_bge_pilot/`.
+It scanned and hashed a 6-document generated corpus (exact invoice duplicates,
+Apollo guidance topic pair, early aerospace navigation boundary document, and
+heirloom tomato outlier), executed the `text-retrieval-bge-small-segments`
+workflow (extracting text then storing 6 bounded segment vectors under model
+release `bge-small-en-v1.5-segments`), created an immutable selection, and
+compared broad (0.75), balanced (0.85), and fine (0.95) cluster configurations.
+Broad clustered the boundary with Apollo flight guidance (groups of 3 and 2,
+1 noise); balanced recommended 2 clean groups of 2 (exact pair, Apollo topic
+pair) with boundary and outlier isolated as noise; fine isolated only the exact
+pair (group of 2, 4 noise). The runner appended a bounded inspection attempt,
+recorded an agent suggestion and owner confirmation with an immutable relabel
+revision preserving base history, created and resolved an `enrichment-request`
+review item for the boundary document, compiled a shadow-only organization
+plan (`persist_proposal=False`), verified `doctor` clean, and confirmed zero
+source drift. Zero proposals, capability approvals, transactions, or operations
+were created, and no filesystem mutation occurred. A completed `case-outcome`
+and private report were recorded under `.generated/m11_bge_pilot/report.json`.
+
 PFI remains headless and ledger-owned with no cloud/API, MCP, UI,
 automatic model
 download, or cluster-authorized filesystem-mutation path. The historical M10
@@ -369,8 +391,9 @@ The detailed sequence and acceptance criteria live only in [`PLAN.md`](PLAN.md).
 
 ## Next action
 
-Selective M9 invalidation, one bounded review-only pilot, and the deterministic
-mixed-document Case/review acceptance fixture are complete. The next
+Selective M9 invalidation, one bounded review-only pilot, the deterministic
+mixed-document Case/review acceptance fixture, and the bounded BGE Small
+qualification on generated mixed documents are complete. The next
 repository-backed implementation slice is the deterministic mixed-image
 fixture with the qualified local visual release and rerun visual qualification
 through the ordinary streaming job path. Do not begin another owner pilot or

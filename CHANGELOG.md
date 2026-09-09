@@ -25,7 +25,15 @@ All notable implementation changes are recorded here. Architecture reasoning bel
   refresh lineage, never an unrelated snapshot sharing the same QuerySpec.
   Impact reports now distinguish current from stale supplied evidence and
   direct stale evidence to the existing bounded workflow without scheduling a
-  provider or running a model.
+- Added `scripts/m11_bge_qualification.py` to run a bounded, generated
+  non-personal mixed-document semantic qualification using the cached offline
+  BGE Small release (`bge-small-en-v1.5-segments`) through the normal PFI
+  workflow. The runner executes a read-only Case, scans and extracts 6 documents,
+  generates bounded segment vectors, compares broad (0.75), balanced (0.85), and
+  fine (0.95) cluster configurations, isolates an ambiguous boundary document,
+  records attributable label revisions and boundary enrichment review decisions,
+  compiles shadow organization without proposal persistence, verifies clean
+  diagnostics and zero source drift, and writes a completed case outcome receipt.
 - Added a deterministic mixed-document Case/review acceptance fixture in
   `tests/test_case_review_e2e.py` covering an exact duplicate document pair, a
   topical pair with deterministic pinned text vectors, an ambiguous boundary
