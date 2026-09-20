@@ -64,7 +64,7 @@ Rework PFI so normal agent use is task-oriented and case-driven: the agent inter
 - [ ] B2. Clustering: builds an immutable selection over the case roots, runs a bounded cluster run (existing `run_cluster`, selection-pinned with `max_items`/`max_runtime_seconds`) fusing verified identity + text evidence + filename/time signals; surfaces groups as case review items (`decisions_needed`) — accept / merge / split / exclude via the existing review machinery. Signal honesty: when vector evidence is absent the grouping runs on deterministic + lexical signals and the review output says which signals were fused — never presents a weaker grouping as a stronger one.
 - [ ] B3. Compilation: owner-confirmed groups map to destination folders (owner names the top-level destination; group names derived from owner-confirmed interpretations, never invented silently); then the standard shadow → review → exact-hash apply → verify → undo chain.
 - [ ] B4. Fold in M14 hardening: persist a preflight marker so `ready_for_review` is derivable in context, and clean up emptied destination directories on undo. The marker is an append-only case event — no schema migration (ADR-007/027 compliance).
-- [ ] B5. Acceptance: topical fixture (finance docs, photos, code) organized by confirmed topic; ambiguous groups block apply until decided; refusal paths coded; full undo restores the tree.
+- [ ] B5. Acceptance: topical fixture (finance docs, photos, code) organized by confirmed topic; ambiguous groups block apply until decided; refusal paths coded; full undo restores the tree. Review must scale both ways the owner uses it: full per-group review for small jobs, and category totals + stable sample paging for archives (deterministic group ordering so spot-checks are reproducible).
 
 ### Track 15C — Multi-root cases, exclusions, and large-tree posture
 
@@ -85,9 +85,17 @@ Rework PFI so normal agent use is task-oriented and case-driven: the agent inter
 - [ ] E2. Hard caps enforced by the runner: ≤30 commands/trial, ≤3 trials per invocation, small fixtures only, telemetry written under `.generated/agent_trials/`.
 - [ ] E3. One careful smoke run after 15A lands (dedup scenario through the task surface), results recorded. Prerequisite flagged for the owner at that point: working API access to GLM-5.3-Flash supplied via environment. The five-skill-vs-one-skill A/B stays deferred until the owner asks.
 
+### Track 15F — Date-bucket organization (`organize --strategy date`)
+
+Owner-selected 2026-09-19: year/month subbuckets wanted in tandem with semantic grouping, and photo archives get immediate value from date organization alone.
+
+- [ ] F1. Deterministic destination buckets (year, year/month, year/quarter) resolved at compile time from file timestamps (`--date-source modified|created`, with the documented caveat that copied files carry copy-time mtimes; an EXIF-original-date source is a later evidence-driven refinement, not fs metadata). Templates resolve into concrete destinations inside the plan hash; composes with preserve/flatten and the full M14 safety chain. No evidence dependency — can land independently of 15A/15B.
+- [ ] F2. Composition: semantic topic folders containing date subbuckets (or the reverse), owner-chosen depth; group naming stays owner-confirmed when semantic, deterministic when date-only.
+- [ ] F3. Acceptance: date-only e2e on a mixed fixture (files land in year/month buckets, undo restores byte-for-byte); review shows a bucket-distribution summary instead of per-file lists; composition smoke once 15B lands.
+
 ### Sequencing and gates
 
-1. 15A first (foundation; token-cheap). 15E plumbing (E1/E2, mock-tested) may proceed in parallel but its real run (E3) waits for 15A.
+1. 15A first (foundation; token-cheap). 15F (date buckets) has no evidence dependency and can land alongside 15A — it is the fastest real-world win for photo archives and mixed messes. 15E plumbing (E1/E2, mock-tested) may proceed in parallel but its real run (E3) waits for 15A.
 2. 15B after 15A (semantic needs evidence). 15C can interleave. 15D last (needs ≥2 actor types, i.e., 15E).
 3. One commit per completed track, mirrored to `main` by fast-forward, PLAN/STATUS/CHANGELOG updated at each track boundary.
 4. M14 leftovers inherited here: `ready_for_review` derivation and empty-dir cleanup (B4); cross-volume host testing remains deferred (engine EXDEV path covered by existing tests).
