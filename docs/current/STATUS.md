@@ -10,6 +10,8 @@
 
 ## 1. Current Operational Cursor
 
+**Active plan: M15 (semantic organization on the task surface) — planning complete in `PLAN.md`, implementation not started.** Owner decisions 2026-09-19: semantic organization is the next capability; any/multiple agents must be able to drive PFI (contract-only coupling); corpus targets are small folders, large media trees, and whole-home subsets; GLM-5.3-Flash agent trials run plumbing-first under strict token budgets.
+
 Milestone M14 (five tracks) is implemented and green. Normal agent operation is now task-oriented and case-driven: one canonical skill, ten task verbs, and a versioned byte-bounded context contract. The prior M12/Track 13 work (owner pilot, adversarial fixtures, read-only MCP adapter) remains intact underneath.
 
 1. **Track A (Correctness Blockers):**
