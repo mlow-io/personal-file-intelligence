@@ -189,8 +189,10 @@ def put_artifact(
     )
     content_evidence_id = None
     if content_scope:
-        if not row["content_sha256"]:
-            raise ValueError("content-scoped evidence requires SHA-256 content identity")
+        if not row["content_sha256"] or row["content_sha256"].startswith("probe:"):
+            raise ValueError(
+                "content-scoped evidence requires verified SHA-256 content identity, not a probe hash"
+            )
         existing_content = ledger.connection.execute(
             """
             SELECT content_evidence_id FROM content_evidence
@@ -274,7 +276,12 @@ def reuse_content_evidence(
     file_row = ledger.connection.execute(
         "SELECT content_sha256 FROM files WHERE file_id=? AND status='active'", (file_id,)
     ).fetchone()
-    if file_row is None or not file_row["content_sha256"]:
+    if (
+        file_row is None
+        or not file_row["content_sha256"]
+        or file_row["content_sha256"].startswith("probe:")
+    ):
+        # A probe key is not verified content identity; nothing can be reused.
         return None
     evidence = ledger.connection.execute(
         """

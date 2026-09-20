@@ -344,7 +344,9 @@ def _put_edge(edges: dict[tuple[str, str], dict[str, float]], left: str, right: 
 def _exact_edges(rows: list[dict[str, Any]], edges: dict[tuple[str, str], dict[str, float]]) -> dict[str, list[str]]:
     groups: dict[str, list[str]] = defaultdict(list)
     for row in rows:
-        if row["content_sha256"]:
+        # Only a verified full SHA-256 is exact content identity; probe keys
+        # remain heuristic and must never form an exact-content edge.
+        if row["content_sha256"] and not row["content_sha256"].startswith("probe:"):
             groups[row["content_sha256"]].append(row["file_id"])
     for members in groups.values():
         members.sort()

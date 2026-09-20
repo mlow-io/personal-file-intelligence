@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pfi.local/schemas/agent-capabilities.v1.json",
+  "title": "PFI agent capabilities envelope v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "summary_type", "operations", "intents"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "summary_type": {"const": "agent-capabilities"},
+    "operations": {"type": "array", "minItems": 1, "maxItems": 50, "items": {"$ref": "#/$defs/operation"}},
+    "intents": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"$ref": "#/$defs/intent"}}
+  },
+  "$defs": {
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "supported", "mutates_filesystem", "writes_ledger", "description"],
+      "properties": {
+        "operation": {"type": "string", "minLength": 1, "maxLength": 40},
+        "supported": {"type": "boolean"},
+        "mutates_filesystem": {"type": "boolean"},
+        "writes_ledger": {"type": "boolean"},
+        "description": {"type": "string", "minLength": 1, "maxLength": 500}
+      }
+    },
+    "intent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intent", "supported", "unsupported_operations", "fallback"],
+      "properties": {
+        "intent": {"type": "string", "minLength": 1, "maxLength": 40},
+        "supported": {"type": "boolean"},
+        "unsupported_operations": {"type": "array", "maxItems": 40, "items": {"type": "string", "minLength": 1, "maxLength": 40}},
+        "fallback": {"type": "string", "minLength": 1, "maxLength": 500}
+      }
+    }
+  }
+}

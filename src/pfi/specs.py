@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import os
 import shlex
 import uuid
 from pathlib import Path
@@ -15,6 +16,7 @@ from .plans import (
     _RAW_EXTENSIONS,
     _SIDECAR_EXTENSIONS,
     create_proposal,
+    ensure_absolute_destination,
 )
 from .contracts import validate_contract
 from .search import create_selection, resolve_root_id, selection_details
@@ -23,6 +25,8 @@ from .util import canonical_json, ensure_relative_destination, fts_expression, s
 
 QUERY_SCHEMA_VERSION = 1
 ORGANIZATION_SCHEMA_VERSION = 1
+DESTINATION_MODES = {"flat", "preserve"}
+COLLISION_POLICIES = {"error", "suffix"}
 PREDICATE_OPS = {
     "extension_in", "mime_prefix", "path_glob", "lexical", "size_between",
     "modified_between", "evidence", "relationship",
@@ -364,6 +368,35 @@ def run_query_spec(ledger: Ledger, source: str | Path | dict[str, Any]) -> dict[
     }
 
 
+def file_matches_query_spec(ledger: Ledger, file_row: Any, spec: dict[str, Any]) -> bool:
+    """Evaluate a stored QuerySpec against one current ``files`` row.
+
+    Reuses the exact predicate machinery of ``run_query_spec`` (include/exclude
+    groups, include_mode, root scoping) without creating a selection, so a
+    caller can ask whether a single current row would be eligible today.
+    """
+    spec = validate_query_spec(spec)
+    if file_row["status"] != "active":
+        return False
+    root_id = resolve_root_id(ledger, spec.get("root"))
+    if root_id and file_row["root_id"] != root_id:
+        return False
+    lexical_cache: dict[str, set[str]] = {}
+    included = _matches_group(ledger, file_row, spec["include"], spec["include_mode"], lexical_cache)
+    excluded = any(_predicate_matches(ledger, file_row, predicate, lexical_cache) for predicate in spec["exclude"])
+    return included and not excluded
+
+
+def _structure_base_path(value: Any) -> Path:
+    candidate = Path(str(value))
+    if candidate.is_absolute() or ".." in candidate.parts:
+        raise ValueError(f"structure_base must be a root-relative directory without '..': {value}")
+    normalized = Path(os.path.normpath(str(candidate)))
+    if str(normalized) in {"", "."}:
+        raise ValueError("structure_base must name a subdirectory; omit it to preserve from the root")
+    return normalized
+
+
 def validate_organization_spec(spec: dict[str, Any]) -> dict[str, Any]:
     validate_contract("organization-spec", spec)
     if spec.get("schema_version") != ORGANIZATION_SCHEMA_VERSION:
@@ -377,12 +410,24 @@ def validate_organization_spec(spec: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("ambiguity_policy must be first_match or error")
     if spec.get("unmatched_policy", "leave") not in {"leave", "error"}:
         raise ValueError("unmatched_policy must be leave or error")
+    destination_mode = spec.get("destination_mode", "flat")
+    if destination_mode not in DESTINATION_MODES:
+        raise ValueError(f"destination_mode must be one of {sorted(DESTINATION_MODES)}")
+    collision_policy = spec.get("collision_policy", "error")
+    if collision_policy not in COLLISION_POLICIES:
+        raise ValueError(f"collision_policy must be one of {sorted(COLLISION_POLICIES)}")
+    if "structure_base" in spec and spec["structure_base"] is not None:
+        if destination_mode != "preserve":
+            raise ValueError("structure_base requires destination_mode preserve")
+        _structure_base_path(spec["structure_base"])
     for rule in rules:
         action = rule.get("action", "move")
         if action not in {"move", "copy", "quarantine", "trash"}:
             raise ValueError("organization rule action must be move, copy, quarantine, or trash")
         if not isinstance(rule.get("when", []), list) or (action not in {"quarantine", "trash"} and not rule.get("destination_folder")):
             raise ValueError("each organization rule requires a when list and non-quarantine/non-trash rules require destination_folder")
+        if action == "copy" and rule.get("destination_folder") and Path(str(rule["destination_folder"])).is_absolute():
+            raise ValueError("absolute destination_folder supports move rules only; copies must stay inside the root")
         for predicate in rule.get("when", []):
             if predicate.get("op") not in PREDICATE_OPS:
                 raise ValueError(f"unsupported organization predicate: {predicate}")
@@ -444,6 +489,82 @@ def _destination_name(source_name: str, naming: dict[str, Any]) -> str:
     return path.stem + value + path.suffix
 
 
+def _collision_suffix(name: str, occurrence: int) -> str:
+    """macOS-style deterministic rename: ``name (2).ext``, ``name (3).ext`` ..."""
+    path = Path(name)
+    return str(path.parent / f"{path.stem} ({occurrence}){path.suffix}")
+
+
+def _compile_destination(
+    rule: dict[str, Any],
+    *,
+    destination_mode: str,
+    structure_base: Path | None,
+    collision_policy: str,
+    relative_path: str,
+    claimed: dict[str, int],
+) -> tuple[str | None, str | None, bool]:
+    """Compute one deterministic operation destination from a rule.
+
+    Returns ``(destination_relative_path, destination_absolute, suffixed)``.
+    ``destination_relative_path`` is the path relative to the rule's
+    destination folder; ``destination_absolute`` is set only when the rule's
+    ``destination_folder`` is absolute (an outside-root move target).  Colliding
+    destinations either raise (``collision_policy=error``) or receive the
+    deterministic ``name (N).ext`` suffixes in compilation order; the plan hash
+    binds the exact names either way.
+    """
+    action = rule.get("action", "move")
+    if action in {"quarantine", "trash"}:
+        return None, None, False
+    folder_value = str(rule["destination_folder"])
+    source = Path(relative_path)
+    if destination_mode == "preserve":
+        base = structure_base if structure_base is not None else Path(".")
+        try:
+            tail = source.relative_to(base)
+        except ValueError as exc:
+            raise ValueError(
+                f"selection member is outside structure_base {base}: {relative_path}"
+            ) from exc
+    else:
+        tail = Path(_destination_name(source.name, rule.get("naming", {"strategy": "preserve"})))
+
+    def claim(candidate: str, resuffix) -> tuple[str, bool]:
+        occurrence = claimed.get(candidate, 0)
+        if not occurrence:
+            claimed[candidate] = 1
+            return candidate, False
+        if collision_policy != "suffix":
+            raise ValueError(f"multiple selected files compile to destination {candidate}")
+        attempt = occurrence + 1
+        while True:
+            suffix_value = resuffix(attempt)
+            if suffix_value not in claimed:
+                claimed[suffix_value] = 1
+                return suffix_value, True
+            attempt += 1
+
+    if Path(folder_value).is_absolute():
+        base_dir = Path(ensure_absolute_destination(folder_value))
+
+        def absolute_candidate(attempt: int | None) -> str:
+            value = str(tail) if attempt is None else _collision_suffix(str(tail), attempt)
+            return ensure_absolute_destination(str(base_dir / value))
+
+        absolute, suffixed = claim(absolute_candidate(None), absolute_candidate)
+        return str(tail), absolute, suffixed
+
+    folder = ensure_relative_destination(folder_value + "/placeholder").rsplit("/", 1)[0]
+
+    def relative_candidate(attempt: int | None) -> str:
+        value = str(tail) if attempt is None else _collision_suffix(str(tail), attempt)
+        return ensure_relative_destination(str(Path(folder) / value))
+
+    destination, suffixed = claim(relative_candidate(None), relative_candidate)
+    return destination, None, suffixed
+
+
 def compile_organization_spec(
     ledger: Ledger, source: str | Path | dict[str, Any], *, persist_proposal: bool = True
 ) -> dict[str, Any]:
@@ -466,8 +587,20 @@ def compile_organization_spec(
     lexical_cache: dict[str, set[str]] = {}
     operations = []
     unmatched = []
-    destinations: set[str] = set()
+    claimed: dict[str, int] = {}
+    collision_count = 0
+    destination_mode = spec.get("destination_mode", "flat")
+    collision_policy = spec.get("collision_policy", "error")
+    structure_base = (
+        _structure_base_path(spec["structure_base"])
+        if spec.get("structure_base") is not None else None
+    )
     for row in rows:
+        # A selected member that already rides along as an earlier primary's
+        # companion keeps that unit's action and destination; it must not also
+        # compile as its own primary (duplicate destination).
+        if row["file_id"] in {op["file_id"] for op in operations}:
+            continue
         matching = [
             rule for rule in spec["rules"]
             if _matches_group(ledger, row, rule.get("when", []), "all", lexical_cache)
@@ -478,44 +611,52 @@ def compile_organization_spec(
         if len(matching) > 1 and spec.get("ambiguity_policy", "first_match") == "error":
             raise ValueError(f"multiple organization rules match file {row['file_id']}")
         rule = matching[0]
-        action = rule.get("action", "move")
-        if action in {"quarantine", "trash"}:
-            destination = None
-            folder = None
-        else:
-            folder = ensure_relative_destination(str(rule["destination_folder"]) + "/placeholder").rsplit("/", 1)[0]
-            name = _destination_name(Path(row["snapshot_path"]).name, rule.get("naming", {"strategy": "preserve"}))
-            destination = ensure_relative_destination(str(Path(folder) / name))
-        if destination is not None and destination in destinations:
-            raise ValueError(f"multiple selected files compile to destination {destination}")
-        if destination is not None:
-            destinations.add(destination)
+        destination, destination_absolute, suffixed = _compile_destination(
+            rule,
+            destination_mode=destination_mode,
+            structure_base=structure_base,
+            collision_policy=collision_policy,
+            relative_path=row["snapshot_path"],
+            claimed=claimed,
+        )
+        collision_count += int(suffixed)
         operation = {
-            "file_id": row["file_id"], "action": action,
+            "file_id": row["file_id"], "action": rule.get("action", "move"),
             "reason": str(rule.get("reason", rule.get("name", "organization rule"))),
         }
         if destination is not None:
             operation["destination_relative_path"] = destination
+        if destination_absolute is not None:
+            operation["destination_absolute"] = destination_absolute
+        if suffixed:
+            operation["collision_suffix"] = True
         operations.append(operation)
 
         companions = CompoundFileExpander.find_companions(ledger, selection["root_id"], row["snapshot_path"])
         for comp in companions:
             if comp["file_id"] in {op["file_id"] for op in operations}:
                 continue
-            comp_name = _destination_name(Path(comp["relative_path"]).name, rule.get("naming", {"strategy": "preserve"}))
-            comp_dest = ensure_relative_destination(str(Path(folder) / comp_name)) if folder else None
-            if comp_dest is not None and comp_dest in destinations:
-                raise ValueError(f"multiple selected files compile to destination {comp_dest}")
-            if comp_dest is not None:
-                destinations.add(comp_dest)
+            comp_destination, comp_absolute, comp_suffixed = _compile_destination(
+                rule,
+                destination_mode=destination_mode,
+                structure_base=structure_base,
+                collision_policy=collision_policy,
+                relative_path=comp["relative_path"],
+                claimed=claimed,
+            )
+            collision_count += int(comp_suffixed)
             comp_op = {
                 "file_id": comp["file_id"],
-                "action": action,
+                "action": rule.get("action", "move"),
                 "reason": f"co-movement with {row['file_id']}",
                 "co_movement_parent": row["file_id"],
             }
-            if comp_dest is not None:
-                comp_op["destination_relative_path"] = comp_dest
+            if comp_destination is not None:
+                comp_op["destination_relative_path"] = comp_destination
+            if comp_absolute is not None:
+                comp_op["destination_absolute"] = comp_absolute
+            if comp_suffixed:
+                comp_op["collision_suffix"] = True
             operations.append(comp_op)
 
     if unmatched and spec.get("unmatched_policy", "leave") == "error":
@@ -575,6 +716,8 @@ def compile_organization_spec(
         }
         if "co_movement_parent" in operation:
             op_dict["co_movement_parent"] = operation["co_movement_parent"]
+        if "destination_absolute" in operation:
+            op_dict["destination_absolute"] = operation["destination_absolute"]
         plan_operations.append(op_dict)
     plan = {
         "schema_version": 1, "selection_id": spec["selection_id"],
@@ -584,6 +727,8 @@ def compile_organization_spec(
     result: dict[str, Any] = {
         "selection_id": spec["selection_id"], "operation_count": len(operations),
         "unmatched_file_ids": unmatched, "operations": operations, "plan_hash": stable_hash(plan),
+        "destination_mode": destination_mode,
+        "collision_count": collision_count,
         "proposal": None,
     }
     if persist_proposal:

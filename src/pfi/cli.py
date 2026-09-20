@@ -6,8 +6,31 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from .agentapi import (
+    AGENT_COMMANDS,
+    DEFAULT_CONTEXT_MAX_BYTES,
+    PFIError,
+    capabilities,
+    case_context,
+    error_envelope,
+    explain,
+)
 from .config import load_settings
 from .db import Ledger
+from .tasks import (
+    DEFAULT_TASK_MAX_BYTES,
+    TASK_COMMANDS,
+    apply_task,
+    enrich_task,
+    find_task,
+    inspect_task,
+    organize_task,
+    resume_task,
+    review_task,
+    start_task,
+    undo_task,
+    verify_task,
+)
 from .evidence import enrich_text, import_artifacts, list_artifacts, query_artifacts, records_for_agent_review
 from .ml import embed_text, run_sensitive_media_pipeline, semantic_search
 from .maintenance import backup_ledger, doctor, export_ledger, rebuild_fts
@@ -317,6 +340,249 @@ def build_parser() -> argparse.ArgumentParser:
     summary.add_argument("--cursor")
     summary.add_argument("--limit", type=int, default=50)
     summary.add_argument("--max-bytes", type=int, default=131072)
+
+    capabilities_command = commands.add_parser(
+        "capabilities",
+        help="Agent-facing registry of operations and intent readiness",
+    )
+    capabilities_command.add_argument("--intent", help="Restrict intent readiness to one intent")
+    capabilities_command.add_argument("--format", choices=["agent"], default="agent", help="Output format (only agent)")
+    capabilities_command.add_argument(
+        "--max-bytes", type=int, default=DEFAULT_CONTEXT_MAX_BYTES,
+        help="Output byte ceiling (4096-1048576)",
+    )
+    capabilities_command.set_defaults(agent_output=True)
+
+    context_command = commands.add_parser(
+        "context",
+        help="Bounded agent context envelope for one case",
+    )
+    context_command.add_argument("--case", required=True, dest="case_id", help="Case handle")
+    context_command.add_argument("--intent", help="One of: organize, enrich, cluster, search")
+    context_command.add_argument("--cursor", help="Continue a prior context decisions page")
+    context_command.add_argument(
+        "--max-bytes", type=int, default=DEFAULT_CONTEXT_MAX_BYTES,
+        help="Output byte ceiling (4096-1048576)",
+    )
+    context_command.set_defaults(agent_output=True)
+
+    explain_command = commands.add_parser(
+        "explain",
+        help="Explain one stable PFI_* error code",
+    )
+    explain_command.add_argument("code", help="Error code such as PFI_OUTPUT_TOO_LARGE")
+    explain_command.add_argument("--format", choices=["agent"], default="agent", help="Output format (only agent)")
+    explain_command.set_defaults(agent_output=True)
+
+    start_command = commands.add_parser(
+        "start",
+        help="Task facade: create or resume the durable case for one bounded root",
+        description=(
+            "Register, preview, and case-link one root without scanning content.\n"
+            "Reuses the non-terminal case that already proposed this canonical root\n"
+            "(idempotent); otherwise --objective is required to mint a new case.\n"
+            "Symlinks are never cataloged or followed by any task verb."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    start_command.add_argument("path", help="Bounded root directory to organize")
+    start_command.add_argument("--objective", help="Owner objective recorded on case creation")
+    start_command.add_argument("--case", dest="case_id", help="Resume this exact case handle")
+    start_command.add_argument(
+        "--max-bytes", type=int, default=DEFAULT_TASK_MAX_BYTES,
+        help="Output byte ceiling (4096-1048576)",
+    )
+    start_command.set_defaults(agent_output=True)
+
+    inspect_command = commands.add_parser(
+        "inspect",
+        help="Task facade: bounded baseline index work for the case roots",
+        description=(
+            "Runs or resumes the same durable baseline-index machinery as\n"
+            "pfi index (a complete case-linked run is reused, an incomplete one is\n"
+            "resumed), then reports a compact inventory summary. Hydration stays\n"
+            "local/read-only: iCloud placeholders are recorded, never downloaded."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    inspect_command.add_argument("--case", required=True, dest="case_id", help="Case handle")
+    inspect_command.add_argument(
+        "--max-bytes", type=int, default=DEFAULT_TASK_MAX_BYTES,
+        help="Output byte ceiling (4096-1048576)",
+    )
+    inspect_command.set_defaults(agent_output=True)
+
+    find_command = commands.add_parser(
+        "find",
+        help="Task facade: durable bounded selection of redundant exact duplicates",
+        description=(
+            "Verifies identity only where needed (probe-colliding or unhashed\n"
+            "files; lone probes stay probes and are excluded), groups by verified\n"
+            "SHA-256, and selects only the redundant copies. Keeper policy: per\n"
+            "group the member with the fewest relative-path segments wins, ties\n"
+            "break lexicographically. Placeholders and symlinks are always\n"
+            "excluded. Only --duplicates is supported in this build."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    find_command.add_argument("--case", required=True, dest="case_id", help="Case handle")
+    find_command.add_argument(
+        "--duplicates", action="store_true",
+        help="Select redundant exact-duplicate copies (the only supported mode)",
+    )
+    find_command.add_argument("--subtree", help="Root-relative subtree prefix filter")
+    find_command.add_argument(
+        "--max-bytes", type=int, default=DEFAULT_TASK_MAX_BYTES,
+        help="Output byte ceiling (4096-1048576)",
+    )
+    find_command.set_defaults(agent_output=True)
+
+    enrich_command = commands.add_parser(
+        "enrich",
+        help="Task facade: run bounded providers (not yet supported)",
+    )
+    enrich_command.add_argument("--case", required=True, dest="case_id", help="Case handle")
+    enrich_command.set_defaults(agent_output=True)
+
+    organize_command = commands.add_parser(
+        "organize",
+        help="Task facade: compile the shadow organization proposal for the find selection",
+        description=(
+            "Always compiles and persists a proposal; it never mutates files\n"
+            "(--preview is accepted and is effectively the only mode).\n"
+            "--structure preserve (default) keeps each file's path relative to\n"
+            "the find subtree; --structure flatten lands basename-only with\n"
+            "deterministic 'name (2).ext' collision suffixes bound into the plan\n"
+            "hash. Files inside macOS packages (.app and friends) are refused as\n"
+            "a coded package-protection error. Move destinations may be inside\n"
+            "or outside the root; trash uses the native macOS Trash."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    organize_command.add_argument("--case", required=True, dest="case_id", help="Case handle")
+    organize_command.add_argument(
+        "--effect", choices=["trash", "move"], default="trash",
+        help="Planned effect (default: trash via native macOS Trash)",
+    )
+    organize_command.add_argument(
+        "--destination",
+        help="Move destination directory (absolute, or relative to the case root)",
+    )
+    organize_command.add_argument(
+        "--structure", choices=["preserve", "flatten"], default="preserve",
+        help="Destination naming structure (default: preserve)",
+    )
+    organize_command.add_argument("--subtree", help="Structure base for preserve (defaults to the find subtree)")
+    organize_command.add_argument(
+        "--preview", action="store_true",
+        help="Accepted for explicitness; organize is always preview-only",
+    )
+    organize_command.add_argument(
+        "--max-bytes", type=int, default=DEFAULT_TASK_MAX_BYTES,
+        help="Output byte ceiling (4096-1048576)",
+    )
+    organize_command.set_defaults(agent_output=True)
+
+    review_command = commands.add_parser(
+        "review",
+        help="Task facade: live preflight, consequences, and the exact plan hash",
+        description=(
+            "Read-only live preflight of the case's latest proposal: per-effect\n"
+            "totals, destination samples, warnings (source changed, collisions,\n"
+            "co-movement notes, package protection), unresolved case review\n"
+            "items, the EXACT plan hash, and the apply command to approve it.\n"
+            "Preflight failures appear as warnings; apply is withheld."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    review_command.add_argument("--case", required=True, dest="case_id", help="Case handle")
+    review_command.add_argument(
+        "--max-bytes", type=int, default=DEFAULT_TASK_MAX_BYTES,
+        help="Output byte ceiling (4096-1048576)",
+    )
+    review_command.set_defaults(agent_output=True)
+
+    apply_command = commands.add_parser(
+        "apply",
+        help="Task facade: apply the exact owner-approved plan hash",
+        description=(
+            "The invocation with the exact plan hash IS the owner approval act:\n"
+            "a single-use capability is minted through the existing approval\n"
+            "mechanism bound to that hash, effects, actor, and expiration, then\n"
+            "the live preflight re-runs before the journaled mutation. A hash\n"
+            "mismatch mints nothing and mutates nothing."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    apply_command.add_argument("--case", required=True, dest="case_id", help="Case handle")
+    apply_command.add_argument(
+        "--approved-plan", required=True, dest="approved_plan",
+        help="Exact plan hash from pfi review",
+    )
+    apply_command.add_argument("--actor", required=True, help="Owner approving the mutation")
+    apply_command.add_argument("--trash-dir", help="Override the native macOS Trash destination")
+    apply_command.add_argument(
+        "--expires-minutes", type=int, default=30,
+        help="Capability expiration in minutes (1-1440, default 30)",
+    )
+    apply_command.add_argument(
+        "--max-bytes", type=int, default=DEFAULT_TASK_MAX_BYTES,
+        help="Output byte ceiling (4096-1048576)",
+    )
+    apply_command.set_defaults(agent_output=True)
+
+    verify_command = commands.add_parser(
+        "verify",
+        help="Task facade: validate the applied transaction (read-only)",
+        description=(
+            "Checks the journal, that moved/trashed sources are gone, and that\n"
+            "destinations exist with matching sizes; --deep re-hashes destination\n"
+            "bytes against the plan expectations."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    verify_command.add_argument("--case", required=True, dest="case_id", help="Case handle")
+    verify_command.add_argument("--deep", action="store_true", help="Re-hash destination bytes")
+    verify_command.add_argument(
+        "--max-bytes", type=int, default=DEFAULT_TASK_MAX_BYTES,
+        help="Output byte ceiling (4096-1048576)",
+    )
+    verify_command.set_defaults(agent_output=True)
+
+    undo_command = commands.add_parser(
+        "undo",
+        help="Task facade: journaled reverse of a case transaction",
+        description=(
+            "Reverses the latest (or --transaction) case-linked transaction via\n"
+            "the existing journal-based undo. --approve mirrors the explicit\n"
+            "owner act of transaction-undo."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    undo_command.add_argument("--case", required=True, dest="case_id", help="Case handle")
+    undo_command.add_argument("--transaction", dest="transaction_id", help="Transaction to undo (default: latest case-linked)")
+    undo_command.add_argument(
+        "--approve", action="store_true",
+        help="Explicit owner approval of the reversal",
+    )
+    undo_command.add_argument("--actor", default="owner", help="Actor recorded on the undo")
+    undo_command.add_argument(
+        "--max-bytes", type=int, default=DEFAULT_TASK_MAX_BYTES,
+        help="Output byte ceiling (4096-1048576)",
+    )
+    undo_command.set_defaults(agent_output=True)
+
+    resume_command = commands.add_parser(
+        "resume",
+        help="Task facade: cold-resume continuation state for one case",
+    )
+    resume_command.add_argument("--case", required=True, dest="case_id", help="Case handle")
+    resume_command.add_argument("--actor", default="owner", help="Actor recorded on the resume event")
+    resume_command.add_argument(
+        "--max-bytes", type=int, default=DEFAULT_TASK_MAX_BYTES,
+        help="Output byte ceiling (4096-1048576)",
+    )
+    resume_command.set_defaults(agent_output=True)
 
     hash_command = commands.add_parser("hash", help="Hash active files that lack content identity")
     hash_command.add_argument("--root")
@@ -640,6 +906,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def dispatch(args: argparse.Namespace) -> Any:
     settings = load_settings(args.state_dir)
+    agent_gated = AGENT_COMMANDS + TASK_COMMANDS
+    if args.command in agent_gated and not settings.database_path.exists():
+        raise PFIError("PFI_NOT_INITIALIZED", message="state directory has no initialized ledger")
     with Ledger(settings.database_path) as ledger:
         if args.command == "init":
             settings.quarantine_dir.mkdir(parents=True, exist_ok=True)
@@ -851,6 +1120,56 @@ def dispatch(args: argparse.Namespace) -> Any:
                 ledger, args.identifier, workflow_version=args.version,
                 root_id=resolve_root_id(ledger, args.root), selection_id=args.selection,
                 cursor=args.cursor, limit=args.limit, max_bytes=args.max_bytes,
+            )
+        if args.command == "capabilities":
+            return capabilities(ledger, intent=args.intent, max_bytes=args.max_bytes)
+        if args.command == "context":
+            return case_context(
+                ledger, args.case_id, intent=args.intent, cursor=args.cursor,
+                max_bytes=args.max_bytes,
+            )
+        if args.command == "explain":
+            return explain(args.code)
+        if args.command == "start":
+            return start_task(
+                ledger, args.path, objective=args.objective, case_id=args.case_id,
+                max_bytes=args.max_bytes,
+            )
+        if args.command == "inspect":
+            return inspect_task(ledger, args.case_id, max_bytes=args.max_bytes)
+        if args.command == "find":
+            return find_task(
+                ledger, args.case_id, duplicates=args.duplicates,
+                subtree=args.subtree, max_bytes=args.max_bytes,
+            )
+        if args.command == "enrich":
+            return enrich_task(ledger, args.case_id)
+        if args.command == "organize":
+            return organize_task(
+                ledger, args.case_id, effect=args.effect, destination=args.destination,
+                structure=args.structure, subtree=args.subtree, preview=args.preview,
+                max_bytes=args.max_bytes,
+            )
+        if args.command == "review":
+            return review_task(ledger, args.case_id, max_bytes=args.max_bytes)
+        if args.command == "apply":
+            return apply_task(
+                ledger, args.case_id, args.approved_plan, args.actor,
+                trash_dir=args.trash_dir, expires_minutes=args.expires_minutes,
+                max_bytes=args.max_bytes,
+            )
+        if args.command == "verify":
+            return verify_task(
+                ledger, args.case_id, deep=args.deep, max_bytes=args.max_bytes
+            )
+        if args.command == "undo":
+            return undo_task(
+                ledger, args.case_id, transaction_id=args.transaction_id,
+                approve=args.approve, actor=args.actor, max_bytes=args.max_bytes,
+            )
+        if args.command == "resume":
+            return resume_task(
+                ledger, args.case_id, actor=args.actor, max_bytes=args.max_bytes
             )
         if args.command == "hash":
             return hash_files(
@@ -1208,7 +1527,18 @@ def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        _emit(dispatch(args))
+        result = dispatch(args)
+        if getattr(args, "agent_output", False):
+            # Agent-contract output is exact compact canonical JSON with one
+            # trailing newline so the byte ceiling is deterministic.
+            sys.stdout.write(canonical_json(result) + "\n")
+        else:
+            _emit(result)
+    except PFIError as exc:
+        print(
+            canonical_json(error_envelope(exc, command=args.command)), file=sys.stderr
+        )
+        raise SystemExit(2) from exc
     except (OSError, RuntimeError, ValueError, json.JSONDecodeError) as exc:
         print(canonical_json({"ok": False, "error": str(exc), "command": args.command}), file=sys.stderr)
         raise SystemExit(2) from exc

@@ -5,6 +5,7 @@ from pathlib import Path
 
 
 SKILLS = (
+    "pfi",
     "pfi-index-files",
     "pfi-enrich-files",
     "pfi-search-files",

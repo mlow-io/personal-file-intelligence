@@ -1,36 +1,51 @@
-# Active M12 Owner Pilot & Surface Evolution Status
+# Active M14 Task-Oriented Agent Surface Status
 
-**Updated:** September 9, 2026
+**Updated:** September 19, 2026
 **Branch:** `develop` (mirrored to `main` via fast-forward)
-**Active Head:** Commit `develop` | Schema Migration: `v23`
-**Test Suite:** 224/224 passing in host environment (`PYTHONPATH=src pytest` in 17.65s)
-**Integration Runner:** `python3 scripts/run_owner_pilot.py` (9/9 stages passing in 0.051s)
-**Simulation Harness:** `python3 scripts/simulate_agent_session.py` (100% actor-critic compliance in 0.054s)
+**Active Head:** Commit `develop` | Schema Migration: `v23` (no new migration in M14)
+**Test Suite:** 272/272 passing (`PYTHONPATH=src python3 -m pytest -q`, ~64s)
+**Black-Box Harness:** `python3 scripts/run_agent_trial.py --scenario direct_directory` (plumbing validation only; not an agent-discovery claim)
 
 ---
 
 ## 1. Current Operational Cursor
 
-Milestone M12 (Tracks 12A, 12B, 12C) and Track 13 (Read-Only MCP Server Adapter) are fully implemented, verified, and passing:
+Milestone M14 (five tracks) is implemented and green. Normal agent operation is now task-oriented and case-driven: one canonical skill, ten task verbs, and a versioned byte-bounded context contract. The prior M12/Track 13 work (owner pilot, adversarial fixtures, read-only MCP adapter) remains intact underneath.
 
-1. **Track 12A (Pilot Runner Enhancement & Adversarial Hardening):**
-   - Added `--target <path>` and `--shadow` flags to `scripts/run_owner_pilot.py` enabling real filesystem audits in shadow mode without mutations.
-   - Expanded synthetic fixtures in `create_pilot_dataset` with adversarial edge cases: Unicode characters (`Résumé_2026.pdf`, `Données_financières_2025.txt`), emojis (`📸_vacation_emoji.jpg`), trailing whitespace (`trailing_space .txt`), complex duplicates (`Report (1) copy - 2.pdf`), zero-byte files (`zero_byte_sentinel.dat`), broken symlinks (`broken_link.txt`), and deep nesting (>15 levels: `level_16`).
-   - Gatekeeper performance maintained: 9-step synthetic suite runs in 0.051s (well under the 0.10s ceiling).
+1. **Track A (Correctness Blockers):**
+   - Probe hashes (`probe:<sha256-of-head/tail>`) are never represented, persisted, or consumed as verified content SHA-256: collision promotion is now ledger-global (any root), and every identity assertion filters `probe:%` — `exact_duplicate_groups`, `duplicate_summary`, `build_exact_duplicate_relationships`, cluster exact edges, the "SHA-256 pinned" gates, and content-scoped evidence put/reuse. `doctor` reports `probe_hashed_files` as an advisory count only.
+   - Selective invalidation now flags files that newly satisfy a stored QuerySpec: `specs.file_matches_query_spec` powers a "source file now satisfies this QuerySpec but is absent from the immutable snapshot" reason (selections and saved rules; cluster runs inherit via their pinned selection).
+   - Tests: `tests/test_probe_hash_integrity.py` (5), `tests/test_invalidation_newly_eligible.py` (2).
 
-2. **Track 12B (Real-World Owner Pilot on Uncurated Data `~/Downloads`):**
-   - **Stage 1 (Discovery):** Registered `~/Downloads` root with `.pfiignore` filtering transient files (`.DS_Store`, `*.download`, `*.crdownload`, and archive batches); completed scan in 0.12s.
-   - **Stage 2 (Tree Rollup):** Generated hierarchical tree rollup (`bin/pfi tree --depth 2`) summarizing 47 files (422 MB) without flat file dumping.
-   - **Stage 3 (Micro-DSL Query):** Isolated exact duplicates via `bin/pfi query "duplicate:yes" --format compact-table` identifying redundant multi-megabyte image and resume pairs.
-   - **Stage 4 (Shadow Proposal):** Compiled `--shadow` organization plan bound to plan hash `1a1d2c2a348a2241273a1ace34071ec959e0c8fbb89622b1a3a9a87526fb48f2`.
-   - **Stage 5 (Preflight & Capability):** Ran `proposal-preflight` (ok=true), minted single-use capability token `e1463ef0-7f64-4853-b7a1-d43cedbeb51a`, and executed with `--effect trash` safely recycling duplicate asset via native macOS Foundation `trashItemAtURL`.
-   - **Stage 6 (Undo Trial):** Verified file presence in `~/.Trash`, executed `transaction-undo` restoring the file with 100% byte-for-byte SHA-256 match, and verified zero catalog drift with `bin/pfi doctor` (ok=true).
+2. **Track B (Agent Contract):**
+   - `src/pfi/agentapi.py` + `src/pfi/schemas/agent-{context,capabilities,explain,error}.v1.json` (registered in `contracts.py`).
+   - Commands: `pfi context --case ID [--intent] [--cursor] [--max-bytes]`, `pfi capabilities [--intent]`, `pfi explain CODE`. Compact canonical single-line JSON; the byte ceiling is enforced on the serialized output including the trailing newline; stable cursors; `next_actions` computed from actual case state and never advertising unsupported operations (a test asserts every advertised command exists in the parser).
+   - Stable error taxonomy (`PFIError`, 18 codes) with safe messages and recovery commands; coded errors print `{"ok":false,"error_code":...,"recovery":...}` to stderr, exit 2. Uninitialized ledger → `PFI_NOT_INITIALIZED`.
+   - Tests: `tests/test_agent_contract.py` (10).
 
-3. **Track 12C (Agent Simulation & Actor-Critic Evaluation Harness):**
-   - Built `scripts/simulate_agent_session.py` roleplaying a skeptical owner persona demanding token efficiency, verified plan hashes, and reversible undo.
-   - Automated actor-critic evaluator asserted 7/7 criteria (100% compliance score): token efficiency (tree + micro-DSL), shadow safety, no raw `rm`, exact capability binding, native Trash routing, undo reversibility, and ledger integrity. Added regression test `tests/test_agent_simulation.py`.
+3. **Track C (Task Façade Vertical Slice — nested exact-duplicate organization):**
+   - `src/pfi/tasks.py` + CLI verbs: `start`, `inspect`, `find --duplicates [--subtree]`, `enrich` (honest `PFI_UNSUPPORTED_OPERATION` stub), `organize` (always shadow; `--effect trash|move`, `--destination` inside or outside the root, `--structure preserve|flatten`), `review` (live preflight + exact plan hash), `apply --approved-plan HASH --actor` (hash check → live preflight → capability mint via the existing mechanism → journaled apply), `verify [--deep]`, `undo --approve`, `resume`. Every artifact is linked to the case; agents carry only `--case`.
+   - Keeper policy: fewest relative-path segments, then lexicographic. Identity upgrade only for NULL-hash and probe-colliding candidates; lone probes stay excluded from duplicate claims.
+   - Engine extensions (additive, previously-valid contracts unchanged): `destination_mode` preserve/flatten + `structure_base`, `collision_policy: suffix` (deterministic `name (2).ext`, never overwrite), absolute out-of-root move destinations with EXDEV verified-copy fallback, and a compile fix when a selection contains both members of a compound unit.
+   - Tests: `tests/test_task_facade.py` (18, subprocess-driven) plus a manual full lifecycle verified through `bin/pfi` (apply → verify → byte-identical undo → doctor ok).
 
-4. **Track 13 (Read-Only Model Context Protocol Adapter):**
-   - Implemented `src/pfi/mcp_server.py` and executable wrapper `bin/pfi-mcp` per `docs/evaluations/M12_PRODUCT_SURFACE_DECISION_2026-09-03.md`.
-   - Exposed 4 strictly read-only inspection tools: `pfi_roots`, `pfi_tree`, `pfi_query`, and `pfi_summary`.
-   - Verified strict isolation from write/capability paths with 5/5 unit tests in `tests/test_mcp_server.py`.
+4. **Track D (Canonical Skill):**
+   - `skills/pfi/SKILL.md` is the one operational protocol (session start via `pfi context`, boundaries, owner-approval rules, bounded context discipline, no source inspection during ordinary use).
+   - The five legacy skills are short deprecation redirects (references kept for low-level debugging); `scripts/install_skills.py` installs all six; README/CLAUDE.md updated. Tests: `tests/test_skills_contract.py` (3).
+
+5. **Track E (Black-Box Harness — replaces the self-scored simulation):**
+   - `scripts/pfi_blackbox_harness.py`: subprocess-only (imports no `pfi` — statically enforced by test), `SimulatedOwner` sees only actor-visible payloads, `ScriptedCLIActor` discovers each step from PFI's own `next_actions`, telemetry records every command (exit code, stdout/stderr bytes, parsed `error_code`, elapsed), `token_usage` is `null` unless a real runtime supplies it.
+   - Eight scenarios: direct directory (with symlink + iCloud placeholder guards), subtree isolation, preserve structure, flatten collisions, RAW/Live-Photo companions, permission failure (coded refusal, zero mutation), source changed after compile (`PFI_SOURCE_CHANGED`, zero mutation), and cold resume (fresh second actor continues from the case id alone).
+   - `scripts/run_agent_trial.py` writes telemetry JSON under `.generated/agent_trials/`. The old `scripts/simulate_agent_session.py` and `tests/test_agent_simulation.py` are deleted — their "100% compliance" was self-authored metadata, not evidence.
+   - Tests: `tests/test_blackbox_harness.py` (11).
+   - The harness actor found and fixed two real contract bugs: context's `find` next_action lacked `--duplicates` (not executable as printed), and `plan_compiled` offered no path to `apply` (state-machine dead end).
+
+## 2. Known Gaps (Deferred)
+
+- `enrich` façade is an honest unsupported stub; enrichment remains low-level.
+- `find` requires exactly one admitted case root (multi-root duplicate organization out of slice scope).
+- No real model-actor trials yet (Terra Medium, token telemetry, five-skill vs one-skill A/B): harness and external-actor protocol are ready; no actor has run.
+- Cross-volume move untested on this host (single volume); engine EXDEV verified-copy path exists and quarantine EXDEV tests cover `_copy_verified`.
+- `ready_for_review` context state is not derived (no persisted preflight marker; `plan_compiled` covers it).
+- Undo restores files but may leave empty destination directories behind.
+- Package protection refuses at organize compile (`PFI_PACKAGE_PROTECTED`), which is earlier than review/apply but on the same coded surface.

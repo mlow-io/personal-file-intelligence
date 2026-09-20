@@ -157,7 +157,7 @@ def _file_snapshot(ledger: Ledger, item: dict[str, Any]) -> dict[str, Any]:
     ).fetchone()
     if row is None:
         raise ValueError(f"evaluation file is not active: {file_id}")
-    if not row["content_sha256"]:
+    if not row["content_sha256"] or row["content_sha256"].startswith("probe:"):
         raise ValueError(f"evaluation file must be SHA-256 pinned before use: {file_id}")
     expected = item.get("content_sha256")
     if expected and expected != row["content_sha256"]:
@@ -212,7 +212,11 @@ def create_eval_set(ledger: Ledger, source: str | Path | dict[str, Any]) -> dict
                     "SELECT content_sha256 FROM files WHERE file_id=? AND status='active'",
                     (str(relevant_id),),
                 ).fetchone()
-                if relevant_row is None or not relevant_row["content_sha256"]:
+                if (
+                    relevant_row is None
+                    or not relevant_row["content_sha256"]
+                    or relevant_row["content_sha256"].startswith("probe:")
+                ):
                     raise ValueError(
                         f"retrieval relevance file must be active and SHA-256 pinned: {relevant_id}"
                     )

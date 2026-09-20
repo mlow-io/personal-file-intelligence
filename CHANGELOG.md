@@ -2,6 +2,28 @@
 
 All notable implementation changes are recorded here. Architecture reasoning belongs in `docs/current/DECISIONS.md`; active progress belongs in `docs/current/STATUS.md`.
 
+## Unreleased - Milestone M14 (Task-Oriented Agent Surface)
+
+### Added
+- Agent contract: `pfi context --case`, `pfi capabilities`, `pfi explain` over versioned `agent-{context,capabilities,explain,error}.v1.json` schemas; compact canonical JSON output with an exact `--max-bytes` ceiling (including the trailing newline), stable cursors, and `next_actions` computed from case state (`src/pfi/agentapi.py`).
+- Stable error taxonomy (`PFIError`, 18 codes) with safe messages and recovery commands; coded stderr envelopes; `PFI_NOT_INITIALIZED` gate for agent commands.
+- Task façade (`src/pfi/tasks.py`): `start`, `inspect`, `find --duplicates [--subtree]`, `enrich` (honest unsupported stub), `organize` (shadow-only; trash/move, preserve/flatten, in/out-of-root destinations), `review` (live preflight + exact plan hash), `apply --approved-plan HASH --actor`, `verify [--deep]`, `undo --approve`, `resume`; every artifact case-linked.
+- Engine (additive): `destination_mode`/`structure_base` and `collision_policy: suffix` in OrganizationSpec compilation; absolute out-of-root move destinations with EXDEV verified-copy fallback; fixed double-compilation when a selection contains both members of a compound unit.
+- Black-box harness (`scripts/pfi_blackbox_harness.py`, `scripts/run_agent_trial.py`): subprocess-only scripted actor discovering steps from `next_actions`, simulated owner restricted to actor-visible payloads, per-command telemetry, eight scenarios including cold resume; `token_usage` is recorded only from real runtimes.
+- Canonical `skills/pfi` skill (operational protocol); `tests/test_skills_contract.py`.
+
+### Changed
+- Probe hashes are never treated as verified content identity: collision promotion is ledger-global, and duplicate groupers, exact-duplicate relationships, cluster exact edges, "SHA-256 pinned" gates, and content-scoped evidence exclude/reject `probe:%` values; `doctor` adds an advisory `probe_hashed_files` count.
+- Selective invalidation flags files that newly satisfy a stored QuerySpec (`specs.file_matches_query_spec`; selection and saved-rule reasons; cluster runs inherit via pinned selections).
+- The five `pfi-*-files` skills are deprecation redirects to `skills/pfi`; `scripts/install_skills.py`, README, and CLAUDE.md updated.
+- `pfi context` `next_actions` are executable exactly as printed (`find` includes `--duplicates`; `plan_compiled` offers `review` then `apply`).
+
+### Removed
+- `scripts/simulate_agent_session.py` and `tests/test_agent_simulation.py`: the in-process, self-scored "100% compliance" simulation is superseded by the black-box harness and is no longer cited as agent validation.
+
+### Tests
+- 272/272 passing (`PYTHONPATH=src python3 -m pytest -q`): +5 probe integrity, +2 newly-eligible invalidation, +10 agent contract, +18 task façade, +3 skills contract, +11 black-box harness, −1 removed simulation.
+
 ## Unreleased - Milestone M12 & Track 13 (Real-World Owner Pilot & Surface Evolution)
 
 - **Track 12A (Pilot Runner Enhancement & Adversarial Hardening)**:

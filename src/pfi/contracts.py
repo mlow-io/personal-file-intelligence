@@ -33,6 +33,10 @@ SCHEMA_NAMES = {
     "review-item",
     "review-decision",
     "case-outcome",
+    "agent-context",
+    "agent-capabilities",
+    "agent-explain",
+    "agent-error",
 }
 
 

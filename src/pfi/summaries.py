@@ -225,7 +225,7 @@ def duplicate_summary(
         f"""
         SELECT content_sha256, COUNT(*) AS item_count, MAX(byte_size) AS byte_size
         FROM files WHERE status='active' AND content_sha256 IS NOT NULL
-          AND content_sha256>? {root_clause}
+          AND content_sha256 NOT LIKE 'probe:%' AND content_sha256>? {root_clause}
         GROUP BY content_sha256 HAVING COUNT(*)>1
         ORDER BY content_sha256 LIMIT ?
         """,
@@ -257,7 +257,8 @@ def duplicate_summary(
         SELECT COUNT(*) AS group_count, COALESCE(SUM((item_count-1)*byte_size), 0) AS redundant_bytes
         FROM (
           SELECT COUNT(*) AS item_count, MAX(byte_size) AS byte_size FROM files
-          WHERE status='active' AND content_sha256 IS NOT NULL {root_clause}
+          WHERE status='active' AND content_sha256 IS NOT NULL
+            AND content_sha256 NOT LIKE 'probe:%' {root_clause}
           GROUP BY content_sha256 HAVING COUNT(*)>1
         )
         """,

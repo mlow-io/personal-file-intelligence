@@ -338,3 +338,32 @@ remain serialized by default.
 resume, while singleton claims and whole-stage barriers impose unnecessary
 constant overhead. Temporary batching gains throughput without weakening the
 ledger, single-writer discipline, bounded admission, or interruption safety.
+
+## ADR-037 - The task façade and agent context are the agent-facing surface
+
+**Status:** Accepted
+
+**Decision:** Ordinary agent operation is task-oriented and case-driven. Agents
+work through `pfi start / inspect / find / organize / review / apply / verify /
+undo / resume` and the versioned agent contract (`pfi context`, `pfi
+capabilities`, `pfi explain`); they do not author specs, carry internal
+handles, or reconstruct the low-level state machine. The context envelope is
+versioned, byte-bounded on its serialized output, summarizes before any
+detail, and computes `next_actions` from actual case state — commands are
+executable exactly as printed and never advertise unsupported operations.
+Failures surface as stable error codes with safe messages and recovery
+commands. Cases remain non-authorizing: mutation still requires an immutable
+selection, an exact plan hash, live preflight, and a persisted single-use
+capability minted from the owner's approval of that exact hash. Low-level
+commands and the legacy skills remain as debugging surfaces behind
+deprecation redirects. Probe hashes are never verified content identity
+anywhere identity is asserted. Agent-quality claims must derive from black-box
+subprocess traces and deterministic assertions; self-authored compliance
+scores are not evidence.
+
+**Reason:** Reconstructing the engine's workflow choreography in the agent's
+context window wastes tokens on every run and invites protocol drift across
+overlapping skills. Moving deterministic orchestration, state, and resumability
+into the CLI keeps the agent's latitude over meaning while making the
+agent-facing contract small, bounded, testable, and honest about what is
+supported.

@@ -1,45 +1,48 @@
-# Active M12 Owner Pilot & Surface Execution Plan
+# Active M14 Task-Oriented Agent Surface Plan
 
-**Status:** Active — Tactical Remediation (RM-1..RM-8) complete; Schema v23 active.
-**Updated:** September 9, 2026
+**Status:** M14 complete (all tracks checked); successor scope proposed below.
+**Updated:** September 19, 2026
 **Branch:** `develop` (mirrored to `main`)
 
 ## Objective
-Execute bounded real-world owner pilot trials on uncurated local directories (e.g., `~/Downloads`), harden the pilot harness against adversarial filesystem edge cases, validate agent behavioral compliance via simulation, and implement the approved read-only Model Context Protocol (MCP) server adapter.
+
+Rework PFI so normal agent use is task-oriented and case-driven: the agent interprets owner intent; PFI owns deterministic workflow orchestration, state, resumability, validation, and safe mutation. Fix the known correctness blockers first; prove the slice with black-box evidence, not self-scored simulations.
 
 ## Completed Milestones (Archived)
-- **M1–M8:** Headless streaming pipeline, schema v16, receipts, and crash recovery (`docs/archive/M8_EXECUTION_HARDENING.md`).
-- **M9–M11:** Private embeddings (BGE Small), offline qualification, and agent-guided clustering (`docs/archive/M11_PLAN.md`).
-- **RM-1–RM-8:** Nested root detection, companion co-movement (.xmp/.mov), native macOS Trash (`trash` action), APFS `clonefile`, hierarchical directory rollups (`pfi tree`), probe hashing & `.pfiignore`, query micro-DSL (`pfi query`), and end-to-end pilot verification harness (`scripts/run_owner_pilot.py`).
 
----
+- **M1–M8:** Headless streaming pipeline, schema v16, receipts, crash recovery.
+- **M9–M11:** Private embeddings (BGE Small), offline qualification, agent-guided clustering.
+- **RM-1–RM-8:** Nested roots, companion co-movement, native Trash, APFS clonefile, `pfi tree`, probe hashing + `.pfiignore`, query micro-DSL, pilot harness.
+- **M12:** Owner pilot tracks 12A/12B/12C (adversarial fixtures, `~/Downloads` pilot, agent simulation — since replaced in M14 Track E).
+- **Track 13:** Read-only MCP adapter (`src/pfi/mcp_server.py`, `bin/pfi-mcp`).
 
-## Active Execution Tracks
+## M14 Execution Tracks (complete)
 
-### Track 12A: Pilot Runner Enhancement & Adversarial Hardening
-- [x] **CLI Target Option:** Add `--target <path>` and `--shadow` flags to `scripts/run_owner_pilot.py` to enable live folder audits in read-only mode without mocking.
-- [x] **Adversarial Filesystem Suite:** Expand synthetic fixtures with challenging edge cases:
-  - Unicode characters, emojis, trailing whitespace, and complex naming patterns (`Report (1) copy - 2.pdf`).
-  - Zero-byte files, broken symlinks, deeply nested directory trees (>15 levels), and permission-denied entries.
-- [x] **Gatekeeper Integrity:** Preserve the default synthetic 9-step regression run at <= 0.10s (passing in 0.051s).
+- [x] **Track A — Correctness blockers:** probe hashes never verified identity (global collision promotion; filters at every identity assertion); selective invalidation flags newly eligible files (`file_matches_query_spec`). Regression tests added, not patched.
+- [x] **Track B — Agent contract:** `pfi context` / `pfi capabilities` / `pfi explain`; versioned `agent-*.v1.json` schemas; byte ceiling on serialized output; stable error taxonomy with recovery commands; `next_actions` computed by PFI from case state and never advertising unavailable commands.
+- [x] **Track C — Task façade vertical slice:** nested exact-duplicate organization through `start → inspect → find → organize (shadow) → review → apply (exact hash) → verify → undo`, all case-linked; preserve/flatten structures, in/out-of-root destinations, deterministic collision suffixes, compound-unit co-movement, subtree isolation, package/symlink/placeholder/permission/source-changed safety. Case v1 reused (no new authority, no migration).
+- [x] **Track D — Canonical skill:** `skills/pfi` operational protocol; five legacy skills redirect; install script + README/CLAUDE references updated; contract test guards content.
+- [x] **Track E — Black-box harness:** subprocess-only actor (no `pfi` imports, statically enforced), simulated owner on actor-visible data only, telemetry with real byte/exit/error-code evidence and `token_usage: null`, eight scenarios incl. cold resume; fake self-scored simulation deleted.
 
-### Track 12B: Real-World Owner Pilot on Uncurated Data (`~/Downloads`)
-- [x] **Stage 1 (Discovery):** Register target root with fast-probe hashing; verify `.pfiignore` prunes transient items (`*.download`, `*.crdownload`, `.DS_Store`).
-- [x] **Stage 2 (Tree Rollup):** Run `bin/pfi tree [root] --depth 2` to inspect space consumers and format distribution without dumping flat file lists.
-- [x] **Stage 3 (Micro-DSL Query):** Use `bin/pfi query "name:*(*)*,*-1*,*copy*" --format compact-table` to isolate redundant candidate copies.
-- [x] **Stage 4 (Shadow Proposal):** Compile deduplication plan with `--shadow`, confirming APFS zero-byte cloning for staging and companion co-movement (`.xmp` sidecars).
-- [x] **Stage 5 (Preflight & Capability):** Run `proposal-preflight`, review plan hash with owner, mint single-use capability, and apply with `--effect trash`.
-- [x] **Stage 6 (Undo Trial):** Verify files arrived safely in `~/.Trash`, then run `transaction-undo` on a sample item to prove 100% byte-for-byte SHA-256 restoration.
+## Acceptance (met)
 
-### Track 12C: Agent-Simulation & Actor-Critic Evaluation Harness
-- [x] **Simulation Runner:** Build `scripts/simulate_agent_session.py` (or Antigravity subagent simulation harness).
-- [x] **Owner Persona:** Implement a skeptical owner prompt (worried about losing files, asks about disk savings, refuses to approve without a verified plan hash, and tests undo).
-- [x] **Compliance Scorecard:** Automatically assert:
-  - Token efficiency (used `pfi tree` / `pfi query` instead of dumping flat file lists).
-  - Protocol safety (compiled with `--shadow`, minted plan-hash capability token, routed deletions to macOS Trash, zero raw `rm -rf`).
+1. Both blockers have reproducing regression tests and fixes. ✓
+2. `context`/`capabilities`/`explain` stable and byte-bounded. ✓
+3. Duplicate-organization slice works end to end through the façade (subprocess tests + manual run). ✓
+4. A fresh process continues from a case id with no transcript (harness cold-resume scenario). ✓
+5. Canonical skill installed/redirected; old skills redirect cleanly. ✓
+6. Simulation replaced by a subprocess-only harness; actor path imports no PFI and runs no SQL. ✓
+7. Full suite green: 272/272. ✓
+8. Documentation reflects reality and claims no unimplemented agent validation. ✓
 
-### Track 13: Read-Only Model Context Protocol (MCP) Adapter
-- [x] **MCP Server Foundation:** Implement lightweight, read-only MCP server over existing CLI inspection logic (per `docs/evaluations/M12_PRODUCT_SURFACE_DECISION_2026-09-03.md`).
-- [x] **Exposed Tools:** Expose `pfi_tree`, `pfi_query`, `pfi_summary`, and `pfi_roots`.
-- [x] **Strict Isolation:** Exclude all write, capability, and mutation paths from the MCP surface.
-- [x] **Client Integration:** Validate with Claude Desktop, Cursor, or Antigravity MCP client configuration (`bin/pfi-mcp`, `tests/test_mcp_server.py`).
+## M15 Direction (owner-selected 2026-09-19; not started)
+
+Goal: **semantic organization** ("organize by project/topic/year" over file content) on the task surface, usable across any agent, at small-folder / large-media-tree / whole-home-subset scale. Trials run a GLM-5.3-Flash actor with strict token budgets — plumbing before breadth.
+
+- [ ] **Track 15A — Enrich façade:** make `pfi enrich --case` real orchestration over the existing job/provider machinery (PFI owns cheapest-sufficient ordering: lexical/text extraction before models); bounded progress surfaced through `pfi context`; resumable by case.
+- [ ] **Track 15B — Semantic-organize façade:** `pfi organize --strategy semantic` — content clustering over enriched evidence, owner confirmation of groups through `decisions_needed`/review, then the existing shadow → review → exact-hash apply chain. Depends on 15A.
+- [ ] **Track 15C — Multi-root + scale posture:** multi-root cases and `find` (whole-home subsets); large-media-tree gates — resumable `inspect` over a synthetic multi-GB tree, probe/verified hashing policy tuned so verified identity is bought only where claims need it.
+- [ ] **Track 15D — Agent-agnostic handoffs:** cross-agent cold-resume trials (different actor types continuing one case from case state alone) added to the black-box harness.
+- [ ] **Track 15E — GLM-5.3-Flash trial plumbing (budget-capped):** external-actor adapter per the harness protocol; small fixtures, few scenarios, hard caps on commands/bytes per trial; record real token telemetry; no mass A/B until plumbing is proven.
+
+Gate: land M14 as a commit before building M15 on top. Deferred from M14 that M15 inherits where relevant: empty-dir cleanup after undo, `ready_for_review` derivation, cross-volume host testing.

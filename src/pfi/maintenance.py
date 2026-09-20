@@ -197,6 +197,12 @@ def doctor(ledger: Ledger, *, verify_paths: bool = True) -> dict[str, Any]:
             )
         )
 
+    # Informational only: probe-prefixed hashes are intentional fast-path keys,
+    # not verified content identity; they never make the ledger unhealthy.
+    probe_hashed_files = ledger.connection.execute(
+        "SELECT COUNT(*) FROM files WHERE status='active' AND content_sha256 LIKE 'probe:%'"
+    ).fetchone()[0]
+
     broken_case_links: list[dict[str, Any]] = []
     for link_type, table in sorted(LINK_TARGET_TABLES.items()):
         column = LINK_TARGET_COLUMNS[link_type]
@@ -373,6 +379,7 @@ def doctor(ledger: Ledger, *, verify_paths: bool = True) -> dict[str, Any]:
         "schema_version": ledger.schema_version,
         "supported_schema_version": SCHEMA_VERSION,
         "integrity": integrity,
+        "probe_hashed_files": probe_hashed_files,
         "ok": severity_counts["error"] == 0,
         "severity_counts": severity_counts,
         "issue_count": len(issues),

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pfi.local/schemas/agent-error.v1.json",
+  "title": "PFI agent error envelope v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ok", "error_code", "error", "recovery", "command"],
+  "properties": {
+    "ok": {"const": false},
+    "error_code": {"type": "string", "pattern": "^PFI_[A-Z0-9_]+$"},
+    "error": {"type": "string", "minLength": 1, "maxLength": 4000},
+    "recovery": {"type": ["string", "null"], "minLength": 1, "maxLength": 500},
+    "command": {"type": ["string", "null"], "minLength": 1, "maxLength": 100}
+  }
+}

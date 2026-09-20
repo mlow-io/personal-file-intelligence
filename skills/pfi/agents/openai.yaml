@@ -1,0 +1,4 @@
+interface:
+  display_name: "PFI"
+  short_description: "Case-driven file organization with the PFI task CLI"
+  default_prompt: "Use $pfi to organize a directory safely: start a case, review the plan, and apply it with my approval of the exact plan hash."

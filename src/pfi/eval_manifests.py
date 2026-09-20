@@ -109,7 +109,13 @@ def import_retrieval_manifest(
     ).fetchall()
     by_path = {row["relative_path"]: row for row in rows}
     missing = [value for value in normalized if value not in by_path]
-    unhashed = [value for value in normalized if value in by_path and not by_path[value]["content_sha256"]]
+    unhashed = [
+        value for value in normalized
+        if value in by_path and (
+            not by_path[value]["content_sha256"]
+            or by_path[value]["content_sha256"].startswith("probe:")
+        )
+    ]
     if missing:
         raise ValueError(f"manifest candidates are not active in the indexed root: {missing[:10]}")
     if unhashed:

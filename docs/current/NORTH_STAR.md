@@ -6,15 +6,17 @@
 
 ## Current operating strategy
 
-PFI remains headless and Codex-operated. Codex directly drives the JSON CLI and
-workflow skills while cached local models and deterministic components plug
-into the same provider contracts. The active M10 gate adds bounded,
-source-bound text-segment retrieval before one owner-selected document-copy
-pilot. A separate public-first cloud semantic-evidence qualification may enrich
-later review from bounded text chunks; it does not add a client. M12's future read-only MCP adapter remains the
-selected first client sequence. See `PLAN.md` for the active gate, `STATUS.md`
-for current evidence, `../ROADMAP.md` for phased direction, and
-`../ARCHITECTURE.md` for the canonical technical design.
+PFI remains headless and Codex-operated. The primary agent surface is the
+task-oriented, case-driven CLI (M14): one canonical skill over `pfi start /
+inspect / find / organize / review / apply / verify / undo / resume`, with
+`pfi context` supplying bounded, versioned state and computed next actions.
+Low-level commands remain the engine's debugging surface. Cached local models
+and deterministic components plug into the same provider contracts. A separate
+public-first cloud semantic-evidence qualification may enrich later review from
+bounded text chunks; it does not add a client. M12's read-only MCP adapter
+remains the selected first non-CLI client sequence. See `PLAN.md` for the
+active gate, `STATUS.md` for current evidence, `../ROADMAP.md` for phased
+direction, and `../ARCHITECTURE.md` for the canonical technical design.
 
 ## Objective
 

@@ -94,7 +94,7 @@ bin/pfi proposal-apply PROPOSAL_ID --approval APPROVAL_ID --actor human
 
 Use `--effect copy` or `--effect quarantine` only when the reviewed plan contains those effects. Approvals expire, are single-use, and are bounded to the plan root, item count, and byte count.
 
-Use the returned selection ID to inspect evidence or prepare a proposal. See the installed `pfi-*` skills for the complete agent workflows.
+Agents and humans normally use the task-oriented surface instead of these primitives: `pfi start`, `pfi inspect`, `pfi find`, `pfi organize`, `pfi review`, `pfi apply --approved-plan HASH --actor OWNER`, `pfi verify`, `pfi undo`, and `pfi context`/`pfi capabilities`/`pfi explain` for bounded, versioned agent context. See the installed `pfi` skill for the operating protocol; the five legacy `pfi-*-files` skills redirect to it.
 
 Install or refresh the repository-backed skills without duplicating them:
 

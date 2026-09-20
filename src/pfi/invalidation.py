@@ -16,7 +16,7 @@ from typing import Any
 from .clusters import run_cluster
 from .db import Ledger
 from .plans import create_proposal
-from .specs import run_query_spec, shadow_rule
+from .specs import file_matches_query_spec, run_query_spec, shadow_rule
 from .util import stable_hash
 
 
@@ -49,6 +49,13 @@ def _snapshot_changed(ledger: Ledger, selection_id: str, file_id: str) -> bool:
         or row["device"] != row["current_device"] or row["inode"] != row["current_inode"]
         or row["byte_size"] != row["current_size"] or row["mtime_ns"] != row["current_mtime"]
     )
+
+
+def _in_selection_snapshot(ledger: Ledger, selection_id: str, file_id: str) -> bool:
+    return ledger.connection.execute(
+        "SELECT 1 FROM selection_items WHERE selection_id=? AND file_id=?",
+        (selection_id, file_id),
+    ).fetchone() is not None
 
 
 def _selection_has_identity_drift(ledger: Ledger, selection_id: str) -> bool:
@@ -172,10 +179,21 @@ def impact_report(
     selection_rows = ledger.connection.execute("SELECT * FROM selections ORDER BY created_at, selection_id").fetchall()
     for selection in selection_rows:
         reasons: list[str] = []
+        query = json.loads(selection["query_json"])
         for file_id in source_file_ids:
             if _snapshot_changed(ledger, selection["selection_id"], file_id):
                 reasons.append(f"source identity for {file_id} no longer matches this immutable selection snapshot")
-        query = json.loads(selection["query_json"])
+            elif (
+                selection["query_spec_hash"] is not None
+                and not _in_selection_snapshot(ledger, selection["selection_id"], file_id)
+                and file_matches_query_spec(ledger, source_by_id[file_id], query)
+            ):
+                # The changed file was never a member, but its current row now
+                # falls inside this reproducible QuerySpec: the immutable
+                # snapshot silently under-covers it.
+                reasons.append(
+                    f"source file {file_id} now satisfies this QuerySpec but is absent from the immutable snapshot"
+                )
         for artifact in source_artifacts:
             source = source_by_id[artifact["file_id"]]
             if (
@@ -250,6 +268,14 @@ def impact_report(
                 selection = ledger.connection.execute("SELECT root_id FROM selections WHERE selection_id=?", (last["selection_id"],)).fetchone()
                 if selection and (selection["root_id"] is None or selection["root_id"] == source["root_id"]):
                     reasons.append(f"new {artifact['kind']} evidence is a declared saved-rule query dependency")
+        if last and last["selection_id"] not in selection_reasons:
+            for file_id in source_file_ids:
+                if not _in_selection_snapshot(ledger, last["selection_id"], file_id) and file_matches_query_spec(
+                    ledger, source_by_id[file_id], query
+                ):
+                    reasons.append(
+                        f"source file {file_id} now satisfies this rule's QuerySpec but is absent from the last shadow run snapshot"
+                    )
         if last and (last["selection_id"] in selection_reasons or reasons):
             rule_reasons[rule["rule_id"]] = list(dict.fromkeys(reasons))
     for rule_id, reasons in rule_reasons.items():

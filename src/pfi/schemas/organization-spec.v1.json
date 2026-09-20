@@ -11,6 +11,9 @@
     "summary": {"type": "string", "maxLength": 4000},
     "ambiguity_policy": {"enum": ["first_match", "error"]},
     "unmatched_policy": {"enum": ["leave", "error"]},
+    "destination_mode": {"enum": ["flat", "preserve"]},
+    "collision_policy": {"enum": ["error", "suffix"]},
+    "structure_base": {"type": "string", "minLength": 1, "maxLength": 4000},
     "rules": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"type": "object"}}
   }
 }

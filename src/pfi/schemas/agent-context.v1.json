@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pfi.local/schemas/agent-context.v1.json",
+  "title": "PFI agent context envelope v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "summary_type", "case_id", "intent", "state", "objective", "summary", "decisions_needed", "warnings", "next_actions", "continuation", "byte_count"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "summary_type": {"const": "agent-context"},
+    "case_id": {"type": "string", "minLength": 1, "maxLength": 200},
+    "intent": {"enum": [null, "organize", "enrich", "cluster", "search"]},
+    "state": {"enum": ["new", "inspected", "selection_ready", "plan_compiled", "ready_for_review", "applied", "undone", "completed", "abandoned", "open"]},
+    "objective": {"type": "string", "minLength": 1, "maxLength": 2000},
+    "summary": {"$ref": "#/$defs/summary"},
+    "decisions_needed": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/decision"}},
+    "warnings": {"type": "array", "maxItems": 20, "items": {"type": "string", "minLength": 1, "maxLength": 500}},
+    "next_actions": {"type": "array", "maxItems": 10, "items": {"$ref": "#/$defs/nextAction"}},
+    "continuation": {"type": ["string", "null"], "minLength": 1, "maxLength": 256},
+    "byte_count": {"type": "integer", "minimum": 0}
+  },
+  "$defs": {
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["files_considered", "bytes_considered", "exact_duplicate_groups", "duplicate_items", "unresolved_reviews", "probe_hashed_files"],
+      "properties": {
+        "files_considered": {"type": "integer", "minimum": 0},
+        "bytes_considered": {"type": "integer", "minimum": 0},
+        "exact_duplicate_groups": {"type": "integer", "minimum": 0},
+        "duplicate_items": {"type": "integer", "minimum": 0},
+        "unresolved_reviews": {"type": "integer", "minimum": 0},
+        "probe_hashed_files": {"type": "integer", "minimum": 0}
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["review_item_id", "review_kind", "priority", "reason", "requested_action"],
+      "properties": {
+        "review_item_id": {"type": "string", "minLength": 1, "maxLength": 64},
+        "review_kind": {"type": "string", "minLength": 1, "maxLength": 100},
+        "priority": {"enum": ["low", "normal", "high"]},
+        "reason": {"type": "string", "minLength": 1, "maxLength": 4000},
+        "requested_action": {"type": "string", "minLength": 1, "maxLength": 100}
+      }
+    },
+    "nextAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "command", "mutates_filesystem", "writes_ledger", "description"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 40},
+        "command": {"type": ["string", "null"], "minLength": 1, "maxLength": 500},
+        "mutates_filesystem": {"type": "boolean"},
+        "writes_ledger": {"type": "boolean"},
+        "description": {"type": "string", "minLength": 1, "maxLength": 500}
+      }
+    }
+  }
+}

@@ -659,12 +659,18 @@ def scan_root(
                             else:
                                 p_digest = fast_probe_hash(absolute, file_size=file_stat.st_size)
                                 probe_key = f"probe:{p_digest}"
+                                # A probe digest is a heuristic key, not verified
+                                # content identity: any other active file holding
+                                # the same key anywhere in the ledger (any root,
+                                # including one already holding the verified full
+                                # digest) forces full verification before this
+                                # value may persist.
                                 collision = ledger.connection.execute(
                                     """
-                                    SELECT file_id, relative_path, content_sha256 FROM files
-                                    WHERE root_id=? AND status='active' AND (content_sha256=? OR content_sha256=?)
+                                    SELECT file_id, root_id, relative_path, content_sha256 FROM files
+                                    WHERE status='active' AND (content_sha256=? OR content_sha256=?)
                                     """,
-                                    (root_id, probe_key, p_digest),
+                                    (probe_key, p_digest),
                                 ).fetchone()
                                 if collision is None:
                                     content_hash = probe_key
@@ -692,23 +698,28 @@ def scan_root(
                                         (content_hash, file_stat.st_size, utc_now()),
                                     )
                                     other_hash = collision["content_sha256"]
-                                    if other_hash and other_hash.startswith("probe:"):
-                                        other_abs = root_path / collision["relative_path"]
-                                        try:
-                                            other_digest, other_stat = _stable_sha256(other_abs)
-                                            ledger.connection.execute(
-                                                """
-                                                INSERT OR IGNORE INTO content_objects(sha256, byte_size, first_seen_at)
-                                                VALUES(?, ?, ?)
-                                                """,
-                                                (other_digest, other_stat.st_size, utc_now()),
-                                            )
-                                            ledger.connection.execute(
-                                                "UPDATE files SET content_sha256=? WHERE file_id=?",
-                                                (other_digest, collision["file_id"]),
-                                            )
-                                        except OSError:
-                                            pass
+                                    if other_hash and other_hash.startswith("probe:") and collision["file_id"] != file_id:
+                                        other_root = ledger.connection.execute(
+                                            "SELECT path FROM roots WHERE root_id=?",
+                                            (collision["root_id"],),
+                                        ).fetchone()
+                                        if other_root is not None:
+                                            other_abs = Path(other_root["path"]) / collision["relative_path"]
+                                            try:
+                                                other_digest, other_stat = _stable_sha256(other_abs)
+                                                ledger.connection.execute(
+                                                    """
+                                                    INSERT OR IGNORE INTO content_objects(sha256, byte_size, first_seen_at)
+                                                    VALUES(?, ?, ?)
+                                                    """,
+                                                    (other_digest, other_stat.st_size, utc_now()),
+                                                )
+                                                ledger.connection.execute(
+                                                    "UPDATE files SET content_sha256=? WHERE file_id=?",
+                                                    (other_digest, collision["file_id"]),
+                                                )
+                                            except OSError:
+                                                pass
                         except StaleInputError as exc:
                             stale_inputs += 1
                             record_error(str(absolute), "stale_input", exc)
@@ -1084,7 +1095,10 @@ def exact_duplicate_groups(
     ledger: Ledger, *, root_id: str | None = None, limit: int = 100
 ) -> dict[str, Any]:
     params: list[Any] = []
-    where = "f.status='active' AND f.content_sha256 IS NOT NULL"
+    where = (
+        "f.status='active' AND f.content_sha256 IS NOT NULL "
+        "AND f.content_sha256 NOT LIKE 'probe:%'"
+    )
     if root_id:
         where += " AND f.root_id=?"
         params.append(root_id)

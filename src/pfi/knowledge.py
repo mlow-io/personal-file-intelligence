@@ -165,7 +165,9 @@ def _applies(file_row: Any, specification: dict[str, Any]) -> bool:
     }
     if materialization_states and file_row["materialization_state"] not in materialization_states:
         return False
-    if specification.get("requires_content_sha256") and not file_row["content_sha256"]:
+    if specification.get("requires_content_sha256") and (
+        not file_row["content_sha256"] or file_row["content_sha256"].startswith("probe:")
+    ):
         return False
     return True
 
@@ -490,6 +492,7 @@ def build_exact_duplicate_relationships(ledger: Ledger, root_id: str | None = No
     sql = """
         SELECT content_sha256, GROUP_CONCAT(file_id) AS file_ids, COUNT(*) AS item_count
         FROM files WHERE status='active' AND content_sha256 IS NOT NULL
+          AND content_sha256 NOT LIKE 'probe:%'
     """
     if root_id:
         sql += " AND root_id=?"

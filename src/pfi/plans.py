@@ -39,6 +39,45 @@ def _check_package_boundary(path_str: str) -> None:
             )
 
 
+def ensure_absolute_destination(value: str) -> str:
+    """Validate one absolute destination outside-or-inside the root.
+
+    Additive companion to ``ensure_relative_destination``: an absolute
+    destination must already be normalized (no ``..`` components) so the plan
+    hash binds an unambiguous path.  Only ``move`` operations may use these;
+    copies and engine-scoped effects stay root-relative.
+    """
+    candidate = Path(str(value)).expanduser()
+    if not candidate.is_absolute():
+        raise ValueError(f"destination_absolute must be an absolute path: {value}")
+    if ".." in candidate.parts:
+        raise ValueError(f"destination_absolute must not contain '..': {value}")
+    return str(candidate.resolve(strict=False))
+
+
+def _destination_for(
+    operation: dict[str, Any],
+    root_path: Path,
+    *,
+    quarantine_base: Path,
+    trash_base: Path,
+) -> Path:
+    """Resolve one plan operation's absolute destination path.
+
+    ``quarantine_base`` and ``trash_base`` must already carry the caller's
+    resolved defaults; an optional ``destination_absolute`` plan field overrides
+    the root-relative join for move effects.
+    """
+    if operation["action"] == "quarantine":
+        return quarantine_base / operation["destination_relative_path"]
+    if operation["action"] == "trash":
+        return trash_base / Path(operation["source_relative_path"]).name
+    absolute = operation.get("destination_absolute")
+    if absolute:
+        return Path(absolute)
+    return root_path / operation["destination_relative_path"]
+
+
 _SIDECAR_EXTENSIONS = {".xmp", ".aae", ".srt", ".vtt", ".thm"}
 _RAW_EXTENSIONS = {".arw", ".cr2", ".cr3", ".dng", ".nef", ".orf", ".pef", ".raf", ".rw2", ".srw"}
 _JPEG_EXTENSIONS = {".jpg", ".jpeg"}
@@ -197,14 +236,25 @@ def create_proposal(ledger: Ledger, spec: dict[str, Any]) -> dict[str, Any]:
                                   "reason": "verified co-movement expansion"} for file_id in missing)
                 continue
             target = template.get("destination_relative_path")
+            template_absolute = template.get("destination_absolute")
             if not isinstance(target, str):
                 raise ValueError("co-movement expansion requires a destination for its selected companion")
             folder = str(Path(target).parent)
-            additions.extend({"file_id": file_id, "action": action,
-                              "destination_relative_path": str(Path(folder) / Path(
-                                  ledger.connection.execute("SELECT relative_path FROM files WHERE file_id=?", (file_id,)
-                              ).fetchone()["relative_path"]).name),
-                              "reason": "verified co-movement expansion"} for file_id in missing)
+            for file_id in missing:
+                companion_name = Path(
+                    ledger.connection.execute("SELECT relative_path FROM files WHERE file_id=?", (file_id,)
+                    ).fetchone()["relative_path"]
+                ).name
+                addition: dict[str, Any] = {
+                    "file_id": file_id, "action": action,
+                    "destination_relative_path": str(Path(folder) / companion_name),
+                    "reason": "verified co-movement expansion",
+                }
+                if template_absolute:
+                    addition["destination_absolute"] = ensure_absolute_destination(
+                        str(Path(template_absolute).parent / companion_name)
+                    )
+                additions.append(addition)
         requested_operations = [*requested_operations, *additions]
         from .search import create_selection
         expanded_selection = create_selection(
@@ -242,11 +292,19 @@ def create_proposal(ledger: Ledger, spec: dict[str, Any]) -> dict[str, Any]:
             destination = f".Trash/{selection['root_id']}/{file_id}/{source_name}"
         else:
             destination = ensure_relative_destination(requested.get("destination_relative_path", ""))
+        destination_absolute: str | None = None
+        if action == "move" and requested.get("destination_absolute"):
+            destination_absolute = ensure_absolute_destination(requested["destination_absolute"])
+        elif action != "move" and requested.get("destination_absolute"):
+            raise ValueError("destination_absolute is only valid for move operations")
         _check_package_boundary(selected[file_id]["relative_path"])
         _check_package_boundary(destination)
-        if destination in destinations:
-            raise ValueError(f"duplicate destination in plan: {destination}")
-        destinations.add(destination)
+        if destination_absolute is not None:
+            _check_package_boundary(destination_absolute)
+        destination_key = destination_absolute if destination_absolute is not None else destination
+        if destination_key in destinations:
+            raise ValueError(f"duplicate destination in plan: {destination_key}")
+        destinations.add(destination_key)
         snapshot = selected[file_id]
         op_entry = {
             "file_id": file_id,
@@ -262,6 +320,8 @@ def create_proposal(ledger: Ledger, spec: dict[str, Any]) -> dict[str, Any]:
             },
             "reason": str(requested.get("reason", "agent-proposed organization")),
         }
+        if destination_absolute is not None:
+            op_entry["destination_absolute"] = destination_absolute
         if "co_movement_parent" in requested:
             op_entry["co_movement_parent"] = requested["co_movement_parent"]
         plan_operations.append(op_entry)
@@ -323,6 +383,8 @@ def preflight(
     plan = proposal["plan"]
     root = ledger.connection.execute("SELECT path FROM roots WHERE root_id=?", (plan["root_id"],)).fetchone()
     root_path = Path(root["path"])
+    quarantine_base = Path(quarantine_dir or ledger.path.parent / "quarantine")
+    trash_base = Path(trash_dir or Path.home() / ".Trash")
     issues: list[dict[str, Any]] = []
     assessment = co_movement_assessment(
         ledger, plan["root_id"], {operation["file_id"] for operation in plan["operations"]}
@@ -345,19 +407,15 @@ def preflight(
         try:
             _check_package_boundary(operation["source_relative_path"])
             _check_package_boundary(operation["destination_relative_path"])
+            if operation.get("destination_absolute"):
+                _check_package_boundary(operation["destination_absolute"])
         except InvalidPackageOperationError as exc:
             issues.append({"file_id": operation["file_id"], "kind": "invalidPackageOperation", "error": str(exc)})
         source = root_path / operation["source_relative_path"]
-        if operation["action"] == "quarantine":
-            destination = (
-                Path(quarantine_dir or ledger.path.parent / "quarantine") / operation["destination_relative_path"]
-            )
-        elif operation["action"] == "trash":
-            destination = (
-                Path(trash_dir or Path.home() / ".Trash") / Path(operation["source_relative_path"]).name
-            )
-        else:
-            destination = root_path / operation["destination_relative_path"]
+        destination = _destination_for(
+            operation, root_path,
+            quarantine_base=quarantine_base, trash_base=trash_base,
+        )
         expected = operation["expected"]
         try:
             stat = source.stat()
@@ -374,7 +432,7 @@ def preflight(
             issues.append({"file_id": operation["file_id"], "kind": "sourceMissing", "path": str(source)})
         if operation["action"] != "trash" and destination.exists():
             issues.append({"file_id": operation["file_id"], "kind": "destinationExists", "path": str(destination)})
-        if operation["action"] not in {"quarantine", "trash"}:
+        if operation["action"] not in {"quarantine", "trash"} and not operation.get("destination_absolute"):
             occupied = ledger.connection.execute(
                 "SELECT file_id, status FROM files WHERE root_id=? AND relative_path=? AND file_id<>?",
                 (plan["root_id"], operation["destination_relative_path"], operation["file_id"]),
@@ -604,6 +662,7 @@ def apply_proposal(
     proposal = proposal_details(ledger, proposal_id)
     _approval_for_execution(ledger, proposal, approval_id, actor)
     quarantine_path = Path(quarantine_dir or ledger.path.parent / "quarantine")
+    trash_path = Path(trash_dir or Path.home() / ".Trash")
     report = preflight(ledger, proposal_id, quarantine_dir=quarantine_path, trash_dir=trash_dir)
     if not report["ok"]:
         raise ValueError("preflight failed; proposal was not applied")
@@ -623,12 +682,10 @@ def apply_proposal(
         )
         for ordinal, operation in enumerate(plan["operations"]):
             source = root_path / operation["source_relative_path"]
-            if operation["action"] == "quarantine":
-                destination = quarantine_path / operation["destination_relative_path"]
-            elif operation["action"] == "trash":
-                destination = Path(trash_dir or Path.home() / ".Trash") / Path(operation["source_relative_path"]).name
-            else:
-                destination = root_path / operation["destination_relative_path"]
+            destination = _destination_for(
+                operation, root_path,
+                quarantine_base=quarantine_path, trash_base=trash_path,
+            )
             expected = operation["expected"]
             connection.execute(
                 """
@@ -680,23 +737,42 @@ def apply_proposal(
                 relative = str(destination.relative_to(root_path))
                 result_file_id = _catalog_copy(ledger, operation["file_id"], destination, relative, digest)
             elif action == "move":
-                source.rename(destination)
+                try:
+                    source.rename(destination)
+                except OSError as exc:
+                    if exc.errno != errno.EXDEV:
+                        raise
+                    # Cross-volume moves use the verified copy path (ADR-016).
+                    digest = _copy_verified(source, destination)
+                    source.unlink()
                 digest = sha256_file(destination)
-                relative = str(destination.relative_to(root_path))
                 stat = destination.stat()
-                ledger.connection.execute(
-                    """
-                    UPDATE files SET relative_path=?, device=?, inode=?, byte_size=?, mtime_ns=?,
-                        ctime_ns=?, content_sha256=?, last_seen_at=? WHERE file_id=?
-                    """,
-                    (relative, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns,
-                     stat.st_ctime_ns, digest, utc_now(), operation["file_id"]),
-                )
+                try:
+                    relative = str(destination.relative_to(root_path))
+                except ValueError:
+                    # Destination is outside the registered root: the catalog
+                    # keeps a sentinel like trash/quarantine so undo can restore.
+                    ledger.connection.execute(
+                        """
+                        UPDATE files SET relative_path=?, status='moved_out', content_sha256=?, last_seen_at=? WHERE file_id=?
+                        """,
+                        (f"@moved/{destination}", digest, utc_now(), operation["file_id"]),
+                    )
+                    ledger.connection.execute("DELETE FROM search_fts WHERE file_id=?", (operation["file_id"],))
+                else:
+                    ledger.connection.execute(
+                        """
+                        UPDATE files SET relative_path=?, device=?, inode=?, byte_size=?, mtime_ns=?,
+                            ctime_ns=?, content_sha256=?, last_seen_at=? WHERE file_id=?
+                        """,
+                        (relative, stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns,
+                         stat.st_ctime_ns, digest, utc_now(), operation["file_id"]),
+                    )
+                    ledger.refresh_fts(operation["file_id"], destination.name, relative)
                 ledger.connection.execute(
                     "INSERT OR IGNORE INTO content_objects(sha256, byte_size, first_seen_at) VALUES(?, ?, ?)",
                     (digest, stat.st_size, utc_now()),
                 )
-                ledger.refresh_fts(operation["file_id"], destination.name, relative)
             elif action == "trash":
                 digest = sha256_file(source)
                 actual_trash = _recycle_file(source, trash_dir=trash_dir)
