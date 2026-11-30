@@ -14,4 +14,4 @@ PFI=bin/pfi
 
 Lexical search uses SQLite FTS5 over names, paths, and extracted text. Vector search uses a pinned release and a streaming bounded-memory exact top-k baseline; its result reports candidate count, dimensions, bytes read, and latency.
 
-QuerySpec handles repeatable instructions with exceptions. It supports extension, MIME, path glob, lexical, size/date, current evidence, and typed relationship predicates. Use schema version 1 and a bounded registered root. See `~/personal-file-intelligence/docs/SPEC-CONTRACTS.md` and `examples/query-spec.example.json`.
+QuerySpec handles repeatable instructions with exceptions. It supports extension, MIME, path glob, lexical, size/date, current evidence, and typed relationship predicates. Use schema version 1 and a bounded registered root. See `docs/SPEC-CONTRACTS.md` and `examples/query-spec.example.json`.

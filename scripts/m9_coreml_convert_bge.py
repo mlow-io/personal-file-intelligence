@@ -196,7 +196,7 @@ def validate_toolchain(lock: dict[str, Any]) -> dict[str, Any]:
         or _sha256_file(wheel_manifest) != lock["requirements"]["wheel_manifest_sha256"]
     ):
         raise RuntimeError("pinned Core ML wheel manifest is missing or has changed")
-    wheelhouse = Path(str(lock["requirements"]["wheelhouse"]))
+    wheelhouse = Path(str(lock["requirements"]["wheelhouse"])).expanduser()
     if not wheelhouse.is_dir():
         raise RuntimeError("pinned private Core ML wheelhouse is unavailable")
     wheel_hashes: dict[str, str] = {}

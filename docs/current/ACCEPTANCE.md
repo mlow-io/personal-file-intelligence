@@ -1,14 +1,12 @@
 # Release-Candidate Acceptance Record
 
-**Branch:** `m8-headless-codex-pipeline-lab`
-
 **Accepted:** August 29, 2026
 
 **Scope:** Headless, selected-root, Codex/Claude-operated Personal File Intelligence
 
 ## Outcome
 
-PFI satisfies the M8 release-candidate goal without downloading large models, invoking paid cloud services, building MCP/SwiftUI, introducing managed-vault storage, or mutating personal directories. All mutation acceptance used generated temporary roots.
+PFI satisfies the headless release-candidate goal (internal milestone M8) without downloading large models, invoking paid cloud services, building MCP/SwiftUI, introducing managed-vault storage, or mutating personal directories. All mutation acceptance used generated temporary roots.
 
 ## Requirement evidence
 
@@ -33,10 +31,6 @@ PYTHONPATH=src python3 -m pytest -q
 scripts/rc_demo.py
 swift build --package-path providers/apple-vision-ocr
 swift build --package-path providers/apple-sensitive-content
-python3 ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py skills/pfi-index-files
-python3 ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py skills/pfi-enrich-files
-python3 ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py skills/pfi-search-files
-python3 ~/.codex/skills/.system/skill-creator/scripts/quick_validate.py skills/pfi-organize-files
 ```
 
 Observed release-gate results:
@@ -44,19 +38,9 @@ Observed release-gate results:
 - 62 tests passed.
 - The disposable demo completed baseline, zero-rehash rerun, enrichment, evidence search, immutable selection, proposal, reviewed capability, move, undo, oversized-input refusal, and clean diagnostics.
 - Both Swift packages built successfully.
-- All 18 contract cases and four skills validated.
+- All 18 contract cases validated.
 - A fresh ledger bootstrapped at schema v14 and passed `doctor`.
 - A copied real schema-v8 ledger migrated, re-bootstrapped, and passed schema-v14 `doctor`; the live ledger was not modified.
-
-## Commit sequence
-
-| Commit | Milestone |
-|---|---|
-| `ab99161` | Consolidate documentation authority |
-| `e901562` | Harden incremental scan generations |
-| `271d978` | Add resumable baseline index pipeline |
-| `670e7e7` | Harden evidence execution and agent orchestration |
-| `79dff7b` | Add disposable release-candidate acceptance |
 
 ## Deliberate post-release work
 

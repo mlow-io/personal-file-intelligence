@@ -35,7 +35,7 @@ Decisions are append-only. A later ADR may supersede an earlier one but should n
 ## ADR-006 - Python headless core, Swift product authority later
 
 **Status:** Accepted  
-**Decision:** Python is used for rapid personal tooling and model ecosystem access. RoteOrganizerMac remains the eventual native product/control-plane candidate, and any integration must preserve stable domain contracts rather than duplicate state.  
+**Decision:** Python is used for rapid personal tooling and model ecosystem access. A native Mac client remains a possible future control plane, and any such integration must preserve stable domain contracts rather than duplicate state.  
 **Reason:** This gets a usable system running now without forcing Python to become the final Mac UI architecture.
 
 ## ADR-007 - Ordered forward-only schema migrations

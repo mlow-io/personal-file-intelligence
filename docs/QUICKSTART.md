@@ -1,9 +1,9 @@
-# Immediate Personal Quick Start
+# Extended Quick Start
 
-**Release-candidate note:** the baseline, provider contracts, resource governor, persistent-worker fixture, bounded RunSpec/summary surface, and disposable acceptance lifecycle are implemented. Start with a deliberately bounded root; optional model downloads and private-corpus calibration remain separate choices.
+**Note:** the baseline, provider contracts, resource governor, persistent-worker fixture, bounded RunSpec/summary surface, and disposable acceptance lifecycle are implemented. Start with a deliberately bounded root; optional model downloads and private-corpus calibration remain separate choices.
 
 ```sh
-cd ~/personal-file-intelligence
+cd personal-file-intelligence   # repository root
 mkdir -p /tmp/pfi-demo
 printf 'Example receipt' > /tmp/pfi-demo/receipt.txt
 export PFI_STATE_DIR=/tmp/pfi-state

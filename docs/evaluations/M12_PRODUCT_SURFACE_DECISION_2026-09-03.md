@@ -27,8 +27,7 @@ the limiting step.
   evidence that a native visual client would expose a proven workflow better
   than the existing agent path.
 
-The sources of record are [`../current/STATUS.md`](../current/STATUS.md),
-[`../current/PLAN.md`](../current/PLAN.md),
+The sources of record are
 [`../ROADMAP.md`](../ROADMAP.md), and the CLI/skill boundary described in
 [`../ARCHITECTURE.md`](../ARCHITECTURE.md).
 

@@ -11,6 +11,8 @@ dependencies = [
   "jsonschema>=4.23,<5",
   "numpy>=2.0",
   "pillow>=10.0",
+  # Native macOS Trash (NSFileManager) used by the trash effect
+  "pyobjc-framework-Cocoa>=10.0; sys_platform == 'darwin'",
 ]
 
 [project.optional-dependencies]

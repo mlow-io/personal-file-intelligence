@@ -1,151 +1,84 @@
 # Personal File Intelligence Kit
 
-A rapid, headless personal file-intelligence engine for Codex, Claude, scripts, and a future RoteOrganizerMac adapter.
+A local, agent-operable file intelligence engine. One SQLite ledger holds file identity, content hashes, extracted text, model evidence, embeddings, jobs, immutable selections, proposals, transaction journals, and undo state. A JSON-first `pfi` CLI exposes it to coding agents (Codex, Claude), scripts, and humans.
 
-The headless, Codex-operated M11 clustering and interpretation foundation is
-implemented on `m9-coreml-runtime-qualification`. The reusable v0.2 foundation
-remains on `main` at `35f7bc5`; see the [active plan](docs/current/PLAN.md),
-[status](docs/current/STATUS.md), and canonical [architecture](docs/ARCHITECTURE.md).
+The core design rule: **agents never move files directly.** Every change flows through
 
-`PLAN.md` is the only active implementation checklist. Git history and the changelog preserve completed milestone detail.
+```
+selection  ->  proposal  ->  journaled execution  ->  verified undo
+(immutable)    (hashed)      (single-use capability)
+```
 
-The kit maintains one SQLite ledger containing file identity, content hashes, extracted text, model evidence, embeddings, jobs, immutable selections, proposals, transaction journals, and undo state. Agents call the JSON-first `pfi` CLI through workflow skills. They do not move files directly.
+Skills in [`skills/`](skills/) teach an agent the protocol; the CLI, not the agent, holds mutation authority.
+
+## Safety model
+
+- **No delete, no overwrite.** There is no raw delete command or overwrite mode. Removal means a move to a quarantine or the native macOS Trash, and it is undoable.
+- **Plan-bound capabilities.** Execution needs a persisted, single-use, expiring capability bound to the proposal's exact plan hash, effects, actor, root, item count, and byte count. Approving a different hash mints nothing.
+- **Root locks.** Roots are explicit and disjoint (nested roots are refused). A mutation holds a lock on its root, and a partially failed transaction keeps it until reviewed. Symlinks are never followed and iCloud placeholders are never downloaded.
+- **Journal first, verify after.** Every operation is journaled before it runs. Undo is verified and refuses if a destination changed since execution.
+- **Evidence is advisory.** Model output is versioned evidence with provenance. It never authorizes filesystem changes, and providers never write the ledger directly.
 
 ## What works now
 
-- Incremental directory inventory with best-effort rename continuity
-- Optional SHA-256 content identity and exact-duplicate foundations
-- One resumable `pfi index` operation with durable catalog, hash, media, relationship, and summary stages
-- Text extraction for plain text, PDF, and DOCX
-- SQLite FTS5 lexical/path search
-- Exact-duplicate reports after hashing
-- Versioned JSONL evidence import from owner-directed agents, human review, or local scripts
-- Optional Sentence Transformers embeddings on MPS with brute-force semantic search
-- Configurable multi-tier Hugging Face image-safety escalation on MPS
-- Immutable saved selections
-- Hashed organization proposals
-- Preflight, no-overwrite same-root moves, operation journal, and verified undo
-- Five related Codex/Claude skills sharing the same engine and ledger
-- Ordered ledger migrations, integrity diagnostics, verified backups, portable exports, and FTS repair
-- Workflow evidence requirements with missing/stale/failed/low-confidence coverage reports
-- Provenance edges, non-destructive user corrections, versioned taxonomies, and typed relationships
-- Registered local/command/external providers with per-item attempts, expiring leases, resume, cancel, and confidence-based escalation
-- Typed QuerySpec and OrganizationSpec compilers, immutable selection refresh diffs, saved rules, and mutation-free shadow runs
-- Move, verified copy, and private quarantine plans protected by root locks and expiring plan-bound capabilities
-- Immutable evaluation sets/model releases with classification, retrieval, OCR, calibration, latency, memory, token, cost, upload, and escalation metrics
-- EXIF-normalized thumbnails, deterministic dHash/pHash, and inferred near-duplicate relationships
-- Native Swift Apple Vision structured OCR with a legacy fallback
-- Dependency-aware evidence pipelines and artifact-bound vectors
-- Lazy, revision-pinned Nomic text and SigLIP2 visual/text embedding candidates with vector search
-- Repository-owned JSON Schemas shared by Python, Swift, command, review, evaluation, query, organization, and RunSpec boundaries
-- Immutable provider/workflow releases, atomic append-only evidence completion, and duplicate-byte evidence reuse
-- Interactive/balanced/overnight resource admission with decode, memory, output, and complexity ceilings
-- A supervised persistent JSONL worker protocol and lightweight no-download fixture
-- Bounded multi-root `runspec-run` orchestration plus cursor/byte-bounded `summary` inspection
-- Fully offline persistent BGE Small and EmbeddingGemma workers with pinned preprocessing contracts
-- Root-relative hash-pinned retrieval evaluation imported into the canonical ledger
-- Release-specific vector ranking with persisted quality, latency, memory, throughput, storage, and privacy measurements
-- Bounded immutable cluster runs, interpretations, derived revisions, and cluster-backed selections that retain the ordinary shadow-planning and approval boundary
+- **Indexing:** incremental, resumable inventory with scan generations, rename continuity, SHA-256 identity, and exact-duplicate detection.
+- **Extraction and search:** text extraction (plain text, PDF, DOCX), FTS5 lexical search, and embedding search over document segments with offline, hash-pinned local models.
+- **Evidence pipeline:** versioned provider/workflow releases, persistent JSONL worker protocol, resource-bounded admission, atomic append-only evidence, and JSONL import from agents or reviewers.
+- **Media:** deterministic thumbnails and dHash/pHash near-duplicates, Apple Vision OCR, and sensitive-media review with independent local consensus.
+- **Organization:** typed query and organization specs, immutable selections, hashed proposals, preflight, move/copy/quarantine plans, and verified undo; case-driven clustering with agent interpretation.
+- **Agent surface:** a task-oriented CLI (`start`, `inspect`, `find`, `organize`, `review`, `apply`, `verify`, `undo`, `resume`) with bounded `context`, `capabilities`, and `explain` output, a read-only MCP adapter, and a subprocess-only black-box test harness.
 
-There is deliberately no raw delete command, overwrite mode, autonomous purge, cross-volume move, whole-Mac scan, direct cloud provider, or UI.
+## Quickstart (disposable synthetic data)
 
-## Start on disposable data
-
-The hardened baseline and generic enrichment runtime are usable on disposable or deliberately bounded roots. Exercise the current surface with:
+Requires Python 3.11+, macOS (for the native Trash path), and `jq`. Nothing here touches personal files, and the ledger lives in a temp directory.
 
 ```sh
-cd ~/personal-file-intelligence
-mkdir -p /tmp/pfi-demo
-printf 'Example receipt' > /tmp/pfi-demo/receipt.txt
-export PFI_STATE_DIR=/tmp/pfi-state
+python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
+
+export PFI_STATE_DIR="$(mktemp -d)"
+DEMO="$(mktemp -d)"
+mkdir -p "$DEMO/inbox/old"
+printf 'Grocery receipt: apples, coffee, bread.' > "$DEMO/inbox/receipt.txt"
+cp "$DEMO/inbox/receipt.txt" "$DEMO/inbox/old/receipt.txt"     # exact duplicate
+printf 'Flight to Seattle on June 8.' > "$DEMO/inbox/trip.txt"
+
 bin/pfi init
-bin/pfi index /tmp/pfi-demo
-bin/pfi extract-text --root /tmp/pfi-demo
-bin/pfi search receipt --root /tmp/pfi-demo --save-selection
-bin/pfi summary duplicates --root /tmp/pfi-demo
-bin/pfi doctor
+bin/pfi index "$DEMO/inbox"                          # catalog + hash + duplicates
+bin/pfi extract-text --root "$DEMO/inbox"
+bin/pfi search receipt --root "$DEMO/inbox"          # lexical search
+
+# Task surface: dedupe through a case
+CASE=$(bin/pfi start "$DEMO/inbox" --objective "Review duplicate receipts" | jq -r .case_id)
+bin/pfi inspect --case "$CASE" > /dev/null
+bin/pfi find --case "$CASE" --duplicates             # selects only the redundant copy
+bin/pfi organize --case "$CASE" --effect move --destination "$DEMO/duplicates"  # shadow plan only
+PLAN=$(bin/pfi review --case "$CASE" | jq -r .plan_hash)
+bin/pfi apply --case "$CASE" --approved-plan "$PLAN" --actor me   # the hash is the approval
+bin/pfi verify --case "$CASE"
+bin/pfi undo --case "$CASE" --approve --actor me     # restores the original tree
 ```
 
-The index result contains a stable `run_id`. Inspect it with `bin/pfi run-show RUN_ID`; after interruption, resume the immutable run with `bin/pfi index --resume RUN_ID`. The default `local_only` hydration policy does not deliberately download cloud placeholders.
+`scripts/rc_demo.py` runs a larger generated lifecycle (baseline, enrichment, search, selection, proposal, move, undo, limits, diagnostics) and cleans up after itself. Agent protocol: [`skills/pfi/SKILL.md`](skills/pfi/SKILL.md); `python3 scripts/install_skills.py` links the skills into local agent directories.
 
-Run the complete generated release-candidate lifecycle—baseline, reuse, enrichment, search, selection, reviewed proposal/capability, move, undo, limits, and diagnostics—without touching personal data:
+## Tests
 
 ```sh
-scripts/rc_demo.py
+PYTHONPATH=src python3 -m pytest -q    # 272 tests, roughly three minutes
 ```
 
-Add `--keep` only when you want to inspect the generated temporary workspace afterward.
+Tests use generated temporary roots and need no network or model downloads.
 
-Reproduce the repository-safe M9 text qualification from a fresh ledger with already-cached model weights:
+## Status
 
-```sh
-qualification_state=$(mktemp -d /tmp/pfi-m9-qualification.XXXXXX)
-HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 scripts/m9_text_qualification.py \
-  --state-dir "$qualification_state" \
-  --report docs/evaluations/M9_TEXT_EMBEDDING_PHASE1_2026-08-29.md
-```
+Active prototype and work in progress, built as a research vehicle for safe agent-driven file organization. The ledger schema (v23) and CLI are still changing. Internal milestone codes (M8, M9, ...) in the changelog and `docs/` are development phases; [`docs/ROADMAP.md`](docs/ROADMAP.md) explains them.
 
-Mutation is deliberately a separate step. After reviewing `proposal-show` and `proposal-preflight`, persist the exact authority and then execute it:
+## Limits
 
-```sh
-bin/pfi approval-create PROPOSAL_ID --plan-hash PLAN_HASH --effect move --actor human
-bin/pfi proposal-apply PROPOSAL_ID --approval APPROVAL_ID --actor human
-```
-
-Use `--effect copy` or `--effect quarantine` only when the reviewed plan contains those effects. Approvals expire, are single-use, and are bounded to the plan root, item count, and byte count.
-
-Agents and humans normally use the task-oriented surface instead of these primitives: `pfi start`, `pfi inspect`, `pfi find`, `pfi organize`, `pfi review`, `pfi apply --approved-plan HASH --actor OWNER`, `pfi verify`, `pfi undo`, and `pfi context`/`pfi capabilities`/`pfi explain` for bounded, versioned agent context. See the installed `pfi` skill for the operating protocol; the five legacy `pfi-*-files` skills redirect to it.
-
-Install or refresh the repository-backed skills without duplicating them:
-
-```sh
-python3 scripts/install_skills.py
-```
-
-## Optional local ML
-
-Create a virtual environment before installing the larger ML stack:
-
-```sh
-python3 -m venv .venv
-.venv/bin/pip install -e '.[ml,dev]'
-.venv/bin/pfi embed-text --root /path/to/bounded-root --model MODEL_ID --device mps
-```
-
-The sensitive-media configuration intentionally contains placeholders. Model choice, labels, calibration, and false-negative tolerance must be benchmarked rather than hidden in the architecture.
-
-## Agent boundary
-
-```text
-Codex / Claude / another agent
-            │
-       workflow skill
-            │
-       JSON-first CLI
-            │
-  SQLite ledger + policies
-      │          │
- evidence      proposals
- workers       transactions
-```
-
-The future Rote integration should call the same domain contracts or import the ledger data. It should not copy these skills' business logic into another manifest.
+- macOS-first: Apple Vision OCR, APFS clonefile, and the native Trash are macOS-only.
+- Semantic organization is not wired into the task surface yet (`pfi enrich` reports unsupported); `find` supports exact duplicates only. Clustering and vector search work through low-level commands.
+- Brute-force vector search suits personal-scale corpora. Local model weights are optional (`pip install -e '.[ml]'`) and download lazily.
+- No UI, no cloud providers, no whole-disk indexing, no cross-volume moves.
 
 ## Documentation
 
-- [North Star](docs/current/NORTH_STAR.md)
-- [Canonical architecture](docs/ARCHITECTURE.md) ([PDF](docs/ARCHITECTURE.pdf))
-- [Immediate quick start](docs/QUICKSTART.md)
-- [Active release-candidate plan](docs/current/PLAN.md)
-- [Build status ledger](docs/current/STATUS.md)
-- [Release-candidate acceptance record](docs/current/ACCEPTANCE.md)
-- [Local model inventory](docs/current/LOCAL_MODEL_INVENTORY.md)
-- [Architecture decisions](docs/current/DECISIONS.md)
-- [Changelog](CHANGELOG.md)
-- [Retired M8 design RFC](docs/archive/M8_EXECUTION_HARDENING.md)
-- [What MediaVault added](docs/MEDIAVAULT-DELTA.md)
-- [Evidence contract](docs/EVIDENCE-CONTRACT.md)
-- [Typed spec contracts](docs/SPEC-CONTRACTS.md)
-- [Transaction and capability contract](docs/TRANSACTIONS.md)
-- [Provider add-ins](docs/PROVIDERS.md)
-- [Roadmap and current limits](docs/ROADMAP.md)
+[Architecture](docs/ARCHITECTURE.md) · [Quick start (extended)](docs/QUICKSTART.md) · [North star](docs/current/NORTH_STAR.md) · [Decision records](docs/current/DECISIONS.md) · [Transactions](docs/TRANSACTIONS.md) · [Evidence contract](docs/EVIDENCE-CONTRACT.md) · [Spec contracts](docs/SPEC-CONTRACTS.md) · [Providers](docs/PROVIDERS.md) · [Roadmap](docs/ROADMAP.md) · [Acceptance record](docs/current/ACCEPTANCE.md) · [Changelog](CHANGELOG.md)

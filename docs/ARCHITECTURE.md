@@ -2,9 +2,9 @@
 
 ## Purpose
 
-This repository is the hardened headless implementation of the shared RoteOrganizerMac and MediaVault direction. It optimizes for useful personal operation through Codex, Claude, scripts, and the JSON CLI before investing in a native UI.
+This repository is a headless, local-first file-intelligence engine. It optimizes for useful personal operation through coding agents, scripts, and the JSON CLI before investing in a native UI.
 
-This document describes the implemented schema-v23 headless system. The retired M8 design RFC is historical context, not active authority; [`current/PLAN.md`](current/PLAN.md) and [`current/STATUS.md`](current/STATUS.md) record completion evidence and deliberate post-release work.
+This document describes the implemented schema-v23 headless system. Forward-looking work is tracked in [`ROADMAP.md`](ROADMAP.md); release-candidate evidence is in [`current/ACCEPTANCE.md`](current/ACCEPTANCE.md).
 
 ## Authority order
 
@@ -195,7 +195,7 @@ Moves stay inside the registered root. Compound-file units (RAW+JPEG, Live Photo
 
 ## Agent tools and progressive disclosure
 
-The CLI follows the useful parts of Rote's tool contract:
+The CLI follows a typed, bounded tool contract:
 
 - compact JSON and Markdown tables
 - stable handles

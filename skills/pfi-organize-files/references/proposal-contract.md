@@ -32,4 +32,4 @@ PFI=bin/pfi
 
 Use `action: copy` for a verified retained-source copy. Use `action: quarantine` without a destination; the engine chooses the private path. There is no delete action.
 
-The capability is bound to proposal, exact plan hash, actor, effects, root, limits, and expiration, and is consumed once. If source identity/content or destination state changes, preflight or execution blocks. Undo blocks if a transaction destination changed or the original path became occupied. See `~/personal-file-intelligence/docs/TRANSACTIONS.md`.
+The capability is bound to proposal, exact plan hash, actor, effects, root, limits, and expiration, and is consumed once. If source identity/content or destination state changes, preflight or execution blocks. Undo blocks if a transaction destination changed or the original path became occupied. See `docs/TRANSACTIONS.md`.

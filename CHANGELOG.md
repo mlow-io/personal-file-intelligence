@@ -1,6 +1,6 @@
 # Changelog
 
-All notable implementation changes are recorded here. Architecture reasoning belongs in `docs/current/DECISIONS.md`; active progress belongs in `docs/current/STATUS.md`.
+All notable implementation changes are recorded here. Architecture reasoning belongs in `docs/current/DECISIONS.md`.
 
 ## Unreleased - Milestone M14 (Task-Oriented Agent Surface)
 
@@ -15,7 +15,7 @@ All notable implementation changes are recorded here. Architecture reasoning bel
 ### Changed
 - Probe hashes are never treated as verified content identity: collision promotion is ledger-global, and duplicate groupers, exact-duplicate relationships, cluster exact edges, "SHA-256 pinned" gates, and content-scoped evidence exclude/reject `probe:%` values; `doctor` adds an advisory `probe_hashed_files` count.
 - Selective invalidation flags files that newly satisfy a stored QuerySpec (`specs.file_matches_query_spec`; selection and saved-rule reasons; cluster runs inherit via pinned selections).
-- The five `pfi-*-files` skills are deprecation redirects to `skills/pfi`; `scripts/install_skills.py`, README, and CLAUDE.md updated.
+- The five `pfi-*-files` skills are deprecation redirects to `skills/pfi`; `scripts/install_skills.py` and the README updated.
 - `pfi context` `next_actions` are executable exactly as printed (`find` includes `--duplicates`; `plan_compiled` offers `review` then `apply`).
 
 ### Removed

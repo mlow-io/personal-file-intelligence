@@ -2,7 +2,7 @@
 
 **Status:** Canonical product and architecture contract  
 **Started:** August 25, 2026  
-**Primary user:** A single Mac owner using Codex, Claude, scripts, and eventually RoteOrganizerMac
+**Primary user:** A single Mac owner using coding agents (Codex, Claude), scripts, and eventually a native client
 
 ## Current operating strategy
 
@@ -14,9 +14,8 @@ Low-level commands remain the engine's debugging surface. Cached local models
 and deterministic components plug into the same provider contracts. A separate
 public-first cloud semantic-evidence qualification may enrich later review from
 bounded text chunks; it does not add a client. M12's read-only MCP adapter
-remains the selected first non-CLI client sequence. See `PLAN.md` for the
-active gate, `STATUS.md` for current evidence, `../ROADMAP.md` for phased
-direction, and `../ARCHITECTURE.md` for the canonical technical design.
+remains the selected first non-CLI client sequence. See `../ROADMAP.md` for phased
+direction and `../ARCHITECTURE.md` for the canonical technical design.
 
 ## Objective
 
@@ -84,7 +83,7 @@ Files remain in user-controlled folders. The system indexes and safely reorganiz
 
 ### Managed-vault mode
 
-Imported originals enter protected content-addressed storage. Logical assets, resources, collections, relationships, and generated views become the organizational layer. This is the future MediaVault extension, not a requirement for ordinary Desktop organization.
+Imported originals enter protected content-addressed storage. Logical assets, resources, collections, relationships, and generated views become the organizational layer. This is a possible future extension, not a requirement for ordinary Desktop organization.
 
 ## Immediate success condition
 

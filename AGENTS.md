@@ -1,24 +1,21 @@
-# Personal File Intelligence Kit
+# Contributor and Agent Guide
 
-This repository is the rapid headless companion to RoteOrganizerMac. It is a personal tool and experimental proving ground, not a second product authority.
+Personal File Intelligence Kit (PFI) is a headless, local-first file-intelligence engine. This file is the working guide for human contributors and coding agents.
 
-## Durable Project State
+## Where to read first
 
-Read these before substantial work:
-
-- `docs/current/NORTH_STAR.md` - product purpose, boundaries, and end state
-- `docs/ARCHITECTURE.md` - canonical implemented resource, scan, contract, persistence, and orchestration design
-- `docs/current/PLAN.md` - the only active implementation checklist and acceptance criteria
-- `docs/current/STATUS.md` - current cursor, completed work, validation, and known risks
+- `README.md` - overview, safety model, quickstart
+- `docs/ARCHITECTURE.md` - canonical design: resources, scanning, contracts, persistence, orchestration
+- `docs/current/NORTH_STAR.md` - product purpose and boundaries
 - `docs/current/DECISIONS.md` - append-only architecture decision ledger
-- `docs/ROADMAP.md` - phased product and engineering direction beyond the active plan
-- `CHANGELOG.md` - user-visible implementation history
+- `docs/ROADMAP.md` - what is implemented, planned, deferred, and out of scope
+- `CHANGELOG.md` - implementation history
 
-Update `STATUS.md` and `CHANGELOG.md` at coherent implementation milestones, not after every command. Add or supersede an ADR only when an architectural invariant or expensive-to-reverse contract changes.
+Update `CHANGELOG.md` at coherent milestones, not after every command. Add or supersede an ADR only when an architectural invariant or an expensive-to-reverse contract changes.
 
 ## Invariants
 
-- Remain headless and Codex-operated through M9; do not introduce MCP or SwiftUI as a prerequisite for pipeline work.
+- The core stays headless; no UI or network service is a prerequisite for pipeline work.
 - SQLite is the canonical ledger. Model outputs are versioned evidence, never filesystem truth.
 - Work admission is resource-bounded; dependency eligibility alone never grants unbounded parallelism.
 - Providers return validated results to the engine and never write the canonical ledger directly.
@@ -26,21 +23,17 @@ Update `STATUS.md` and `CHANGELOG.md` at coherent implementation milestones, not
 - Search and enrichment are read-only.
 - Organization begins from an immutable selection snapshot.
 - No raw delete or overwrite command exists.
-- A proposal must pass preflight and execution requires a persisted single-use capability bound to its exact plan, effects, actor, root, limits, and expiration.
-- Execution is journaled before mutation and can be undone when destinations remain unchanged.
+- A proposal must pass preflight, and execution requires a persisted single-use capability bound to its exact plan, effects, actor, root, limits, and expiration.
+- Execution is journaled before mutation and can be undone while destinations remain unchanged.
 - Provider-specific model objects never enter proposal or transaction schemas.
+
+Agents must never bypass proposal, preflight, exact-hash approval, the transaction journal, or undo checks with raw shell mutation. The canonical operating protocol for agents is `skills/pfi/SKILL.md`.
 
 ## Commands
 
 ```sh
 bin/pfi --help
-python3 -m pytest
+PYTHONPATH=src python3 -m pytest -q
 ```
 
-Use a disposable directory for mutation tests. Do not test organization commands against Desktop or another valuable directory.
-
-## Codex-only instructions
-
-If you are OpenAI Codex, read and follow `CODEX.md` in the repository root in addition to these shared instructions.
-
-If you are Google Antigravity / Gemini or another agent, ignore this Codex-only section. `CODEX.md` is not your instruction file.
+Use a disposable directory for any mutation test. Never point organization commands at Desktop, Documents, or another directory you care about. Keep real ledgers, evidence exports, and evaluation manifests built from private files outside the repository (`out/`, `state/`, and `trash/` are git-ignored for this reason).

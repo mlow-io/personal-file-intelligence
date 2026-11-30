@@ -9,8 +9,9 @@
   "config": {
     "command": [
       "/usr/bin/python3",
-      "~/personal-file-intelligence/examples/providers/keyword_document_classifier.py"
+      "examples/providers/keyword_document_classifier.py"
     ],
+    "repository_relative": true,
     "timeout_seconds": 30
   }
 }
